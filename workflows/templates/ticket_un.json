@@ -185,9 +185,9 @@
    {
     "name": "liens",
     "step_type": {
-     "type": "ApiCall"
+     "type": "BatchApiCall"
     },
-    "description": "Pose les liens dans Jira (update.issuelinks : inwardIssue « is blocked by », outwardIssue « blocks », vus du ticket créé) ; rien à lier : un PUT {\"fields\": {}}, sans effet (un corps vide vaut un 400). Après resultat : le ticket est noté créé même si un lien échoue. returnIssue=true : sans lui Jira répond 204 sans corps (KT-689).",
+    "description": "Pose les liens dans Jira, un PUT par lien (Jira refuse plus d'une opération issuelinks par requête : « Trop d'opérations (3) ») ; update.issuelinks : inwardIssue « is blocked by », outwardIssue « blocks », vus du ticket créé. Rien à lier : liste vide, aucun appel, étape réussie (un PUT vide était refusé : « one of 'fields' or 'update' required »). Après resultat : le ticket est noté créé même si un lien échoue. returnIssue=true : sans lui Jira répond 204 sans corps (KT-689).",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -196,6 +196,8 @@
     "output_format": {
      "type": "FreeText"
     },
+    "batch_items_from": "{{steps.liens_corps.data.sources.l.items}}",
+    "batch_concurrent_limit": 1,
     "api_plugin_slug": "mcp-atlassian",
     "api_config_id": "@@jira.config_id@@",
     "api_endpoint_path": "/rest/api/2/issue/{{steps.creer.data.key}}",
@@ -204,7 +206,7 @@
      "fields": "issuelinks",
      "returnIssue": "true"
     },
-    "api_body": "{{steps.liens_corps.data.sources.l.body}}",
+    "api_body": "{{batch.item.body}}",
     "external_effect": true
    }
   ],

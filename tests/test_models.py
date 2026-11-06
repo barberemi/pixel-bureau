@@ -523,8 +523,12 @@ exit 0
         self.assertEqual(list(un), ["sprints", "champs", "creer", "points_board", "resultat", "liens_corps", "liens"],
                          "chaque ticket : sa création, noté créé, puis ses liens « Blocks » avec ceux déjà créés")
         self.assertNotIn("on_result", un["resultat"], "les liens viennent après")
+        self.assertEqual((un["liens"]["step_type"]["type"], un["liens"]["batch_items_from"]),
+                         ("BatchApiCall", "{{steps.liens_corps.data.sources.l.items}}"), "un PUT par lien ; aucun lien, aucun appel")
         self.assertEqual((un["liens"]["api_method"], un["liens"]["api_endpoint_path"], un["liens"]["api_body"]),
-                         ("PUT", "/rest/api/2/issue/{{steps.creer.data.key}}", "{{steps.liens_corps.data.sources.l.body}}"))
+                         ("PUT", "/rest/api/2/issue/{{steps.creer.data.key}}", "{{batch.item.body}}"))
+        self.assertEqual(un["liens"]["batch_concurrent_limit"], 1, "même ticket : un appel à la fois")
+        self.assertTrue(un["liens"]["external_effect"])
         self.assertEqual(un["liens_corps"]["collect_api_data"]["sources"][0]["quick_exec"]["args"][2:], ["lot", "liens", "{{steps.creer.data.key}}"])
         st = un
         self.assertEqual(st["points_board"]["api_body"], {"fields": {"customfield_200": "{{steps.champs.data.sources.f.board_sp}}"}})

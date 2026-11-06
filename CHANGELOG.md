@@ -69,6 +69,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- Créer un ticket : un ticket bloqué par plusieurs autres garde tous ses liens « Blocks ». Jira refuse plus d'une opération `issuelinks` par requête (un ticket avait été créé sans ses trois liens) : un appel par lien, et aucun quand il n'y a rien à lier. Après la mise à jour : `python3 tools/upgrade.py`.
 - **« ✕ Revenir » ferme la scène même quand le métro passe derrière** : une rame cliquable (mise en prod, PR mergée) prenait le clic du bouton, et la scène continuait. Elle ne répond plus qu'aux clics sur le plan.
 - **Une scène lancée pendant la loupe ne fige plus l'heure** : la loupe met le rejeu en pause le temps de son médaillon ; une scène jouée à ce moment-là rendait cette pause à la fin, et l'heure ne repartait plus.
 - **La barrière de l'atelier dit ce qui attend** : quand la chaîne s'arrête sur la PR à relire, la pastille du bureau écrit « ✋ La PR » ; elle écrivait « ✋ Ton plan » dans tous les cas.
