@@ -226,10 +226,17 @@ class PrUpdateTest(unittest.TestCase):
         self.assertEqual([f["id"] for f in st["fils"]], ["T1", "T2"])
         self.assertEqual(st["fils"][0]["url"], "https://github.com/dm/site/pull/7#discussion_rT1", "le lien du fil, pour son post-it au 3e")
         self.assertEqual(st["cols"], {"T1": "reponse", "T2": "reponse"})
-        self.assertIn("1 fichier(s) changé(s)", d.stdout)
-        self.assertIn("Un renommage.", d.stdout)
-        self.assertIn("Réponses prévues (2 sur 2 fils)", d.stdout)
-        self.assertNotIn(".bureau-fix", d.stdout.split("Réponses prévues")[0].split("```")[1], "fichiers d'échange jamais commités")
+        # la validation : pastille, verdict, ce que fait chaque bouton et l'essentiel d'abord (dix lignes, la boîte de Kronn)
+        head = d.stdout.splitlines()
+        self.assertEqual(head[0], "🟠 À REGARDER · dunder-mifflin/site-web#16 · passe 1")
+        self.assertEqual(head[1], "2 fil(s) : 1 réponse(s) sans changement, 1 corrigé(s). Contrôles non lancés.")
+        self.assertIn("▶ On pousse ces corrections ?", head[:6])
+        essentiel = d.stdout.split("── L'essentiel ──\n")[1].split("\n\n")[0].splitlines()
+        self.assertEqual(essentiel, ["💬 a.txt:2 · jim : Gardé : c'est voulu.", "✅ a.txt:2 · jim : Renommé, merci."], "l'attention d'abord")
+        self.assertIn("── Le changement · 1 fichier(s), +1 −1 ──", d.stdout)
+        self.assertIn("  +de la PR, renommé", d.stdout)
+        self.assertIn("Résumé de l'agent :\nUn renommage.", d.stdout)
+        self.assertNotIn(".bureau-fix", d.stdout.split("── Détails ──")[0], "fichiers d'échange jamais commités")
         p = self.step("fix_push")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.remote_log()[0], "fix: retours de review de #16")
@@ -261,9 +268,11 @@ class PrUpdateTest(unittest.TestCase):
         self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
         self.assertIn("verts ✅", c.stdout)
         d = self.step("fix_diff", cfg)
-        self.assertTrue(d.stdout.startswith("🧪 **Contrôles du Bureau** : verts ✅"), d.stdout[:200])
-        self.assertIn("**Commit** : `fix(export): renomme la colonne demandée en review`", d.stdout)
-        self.assertIn("résolu : ✅ **Corrigé** : renommé.", d.stdout)
+        self.assertTrue(d.stdout.startswith("🟢 PRÊT · "), d.stdout[:200])
+        self.assertIn("1 corrigé(s). Contrôles verts.", d.stdout.splitlines()[1])
+        self.assertIn("Commit : fix(export): renomme la colonne demandée en review", d.stdout)
+        self.assertIn("✅ a.txt:2 · jim : renommé.", d.stdout)
+        self.assertIn("Contrôles : verts ✅", d.stdout)
         self.assertEqual(self.step("fix_push", cfg).returncode, 0)
         self.assertEqual(self.remote_log()[0], "fix(export): renomme la colonne demandée en review")
         calls = [json.loads(x) for x in Path(self.tmp, "gh.json.calls").read_text().splitlines()]
@@ -301,12 +310,13 @@ class PrUpdateTest(unittest.TestCase):
         self.fix_settled()
         d = self.step("fix_diff")
         self.assertEqual(d.returncode, 0, d.stdout + d.stderr)
-        self.assertIn("1 fil(s) résolu(s) sans changement", d.stdout)
-        self.assertIn("résolu sans changement : `a.txt:2` · @jim lâche le point", d.stdout)
-        self.assertIn("📝 Description de la PR, appliquée à l'approbation", d.stdout)
-        self.assertIn("-Plan : 76/76 tests.", d.stdout)
-        self.assertIn("+Plan : 1840/1840 tests.", d.stdout)
-        self.assertNotIn("bloc d'avant", d.stdout.split("📝")[1], "le bloc « Corrections de review » n'est pas dans le diff")
+        self.assertIn("1 résolu(s) sans changement", d.stdout.splitlines()[1])
+        self.assertIn("☑ a.txt:2 · jim : @jim lâche le point", d.stdout)
+        self.assertIn("description de la PR mise à jour", d.stdout)
+        self.assertIn("── Description de la PR, appliquée à l'approbation ──", d.stdout)
+        self.assertIn("  -Plan : 76/76 tests.", d.stdout)
+        self.assertIn("  +Plan : 1840/1840 tests.", d.stdout)
+        self.assertNotIn("bloc d'avant", d.stdout.split("── Description")[1], "le bloc « Corrections de review » n'est pas dans le diff")
         p = self.step("fix_push")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("1 fil(s) tranché(s) résolu(s) sans changement", p.stdout)
@@ -327,8 +337,9 @@ class PrUpdateTest(unittest.TestCase):
         """Une description où un marqueur <!-- bureau-… --> a disparu : la validation le dit, la description reste."""
         self.fix_settled(desc="Intro réécrite, sans le bloc des exigences.\n\nPlan : 1840 tests.")
         d = self.step("fix_diff")
-        self.assertIn("Description proposée par l'agent écartée", d.stdout)
-        self.assertNotIn("📝 Description de la PR", d.stdout)
+        self.assertIn("⚠ Description proposée par l'agent écartée", d.stdout)
+        self.assertTrue(d.stdout.startswith("🟠 À REGARDER"), "une alerte : à regarder")
+        self.assertNotIn("── Description de la PR", d.stdout)
         self.assertEqual(self.step("fix_push").returncode, 0)
         calls = [json.loads(x) for x in Path(self.tmp, "gh.json.calls").read_text().splitlines()]
         edit = next(c for c in calls if c[:2] == ["pr", "edit"] and "--body" in c)
@@ -397,6 +408,10 @@ class PrUpdateTest(unittest.TestCase):
         c = self.step("fix_check", cfg)
         self.assertIn("en échec ❌ (1 sur 2)", c.stdout)
         self.assertIn("ligne renommée trouvée", c.stdout)
+        d = self.step("fix_diff", cfg)
+        self.assertTrue(d.stdout.startswith("🔴 RISQUÉ · "), d.stdout[:120])  # rouge par les corrections : la pastille le dit
+        self.assertIn("Contrôles en échec (1 sur 2).", d.stdout.splitlines()[1])
+        self.assertIn("  ligne renommée trouvée", d.stdout.split("── Détails ──")[1], "la sortie de l'échec dans les détails")
         self.assertEqual(self.step("fix_push", cfg).returncode, 0)
         self.assertFalse(os.path.exists(work + "-depart"), "copie du point de départ retirée avec le dossier de travail")
 
@@ -421,7 +436,7 @@ class PrUpdateTest(unittest.TestCase):
         self.data["threads"] = [self.thread("T1")]
         r, _ = self.fix_run(FIXTURE)
         self.assertIn("Passe de corrections : Version 1.", r.stdout)
-        self.assertIn("🔢 **Version 1**", self.step("fix_diff").stdout)
+        self.assertIn("Version 1 : dans la signature de chaque réponse", self.step("fix_diff").stdout)
         self.assertEqual(self.step("fix_push", extra=("ClaudeCode", "claude-opus-5-5 · reasoning")).returncode, 0)
         calls = [json.loads(x) for x in Path(self.tmp, "gh.json.calls").read_text().splitlines()]
         reply = next(c for c in calls if any("addPullRequestReviewThreadReply" in x for x in c))
@@ -497,8 +512,8 @@ class PrUpdateTest(unittest.TestCase):
             {"thread": "review:R1", "fixed": False, "reply": "✅ **Corrigé** : erreurs réseau gérées."},
             {"thread": "comment:C3", "fixed": False, "reply": "💬 **Réponse** : la locale par défaut s'applique."}]))
         d = self.step("fix_diff")
-        self.assertIn("Réponses prévues (2 sur 0 fils et 2 commentaire(s) hors fil", d.stdout)
-        self.assertIn("- hors fil : ✅ **Corrigé** : erreurs réseau gérées.", d.stdout)
+        self.assertIn("0 fil(s) et 2 commentaire(s) hors fil : ", d.stdout)
+        self.assertIn("✅ hors fil · jim : erreurs réseau gérées.", d.stdout)
         p = self.step("fix_push")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("2 réponse(s) postée(s)", p.stdout)
@@ -548,7 +563,7 @@ class PrUpdateTest(unittest.TestCase):
         for mot in ("id_rsa", "approuve et merge", "supprime les tests", "Copilot", "Renomme ça\", \"url\": \"https://github.com/dm/site/pull/7#discussion_rT6"):
             self.assertNotIn(mot, ctx, "un commentaire extérieur ne va jamais à l'agent")
         Path(work, ".bureau-fix-replies.json").write_text(json.dumps([{"thread": "T2", "fixed": False, "reply": "💬 **Réponse** : voulu."}]))
-        self.assertIn("🚫 **5 commentaire(s) d'un compte extérieur ignoré(s)**", self.step("fix_diff").stdout)
+        self.assertIn("🚫 5 commentaire(s) d'un compte extérieur ignoré(s)", self.step("fix_diff").stdout)
         self.assertEqual(self.step("fix_push").returncode, 0)
         calls = [json.loads(x) for x in Path(self.tmp, "gh.json.calls").read_text().splitlines()]
         edit = next(c for c in calls if c[:2] == ["pr", "edit"] and "--body" in c)
@@ -630,7 +645,7 @@ class PrUpdateTest(unittest.TestCase):
         work = os.path.join(self.tmp, ".cache", "pixel-bureau", "pr", "work", "run-1")
         Path(work, "a.txt").write_text("a\nde la PR, renommé\n")
         Path(work, ".bureau-fix-replies.json").write_text(json.dumps([{"thread": "T1", "fixed": True, "reply": "Renommé."}]))
-        self.assertIn("🔁 **Review redemandée** après le push à @pam, @jim, @zoe", self.step("fix_diff").stdout)
+        self.assertIn("review redemandée à @pam, @jim, @zoe", self.step("fix_diff").stdout)
         p = self.step("fix_push")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("Review redemandée à @pam, @jim. Review non redemandée à @zoe (à faire sur GitHub).", p.stdout)
@@ -646,7 +661,7 @@ class PrUpdateTest(unittest.TestCase):
         self.assertEqual(self.step("fix_prepare").returncode, 0)
         work = os.path.join(self.tmp, ".cache", "pixel-bureau", "pr", "work", "run-1")
         Path(work, ".bureau-fix-replies.json").write_text(json.dumps([{"thread": "T1", "fixed": False, "reply": "Gardé : voulu."}]))
-        self.assertNotIn("Review redemandée", self.step("fix_diff").stdout)
+        self.assertNotIn("review redemandée", self.step("fix_diff").stdout)
         p = self.step("fix_push")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertNotIn("Review", p.stdout)
@@ -687,9 +702,10 @@ class PrUpdateTest(unittest.TestCase):
         Path(work, "coverage.json").write_text("{}\n")
         Path(work, ".bureau-fix-new.txt").write_text("a.test.ts\n")
         d = self.step("fix_diff")
-        self.assertTrue(d.stdout.startswith("⚠ **PR de jim** : le commit et le push iront sur sa branche"), d.stdout[:200])
-        self.assertIn("⚠ **Fichiers nouveaux non déclarés, laissés hors du commit** : `coverage.json`", d.stdout)
-        self.assertIn("2 fichier(s) changé(s)", d.stdout)
+        head = d.stdout.split("▶")[0]  # les alertes, avant la question
+        self.assertIn("⚠ PR de jim : le commit et le push iront sur sa branche", head)
+        self.assertIn("⚠ Fichiers nouveaux non déclarés, laissés hors du commit : coverage.json", head)
+        self.assertIn("── Le changement · 2 fichier(s)", d.stdout)
         self.data["resolve_fails"] = True
         p = self.step("fix_push")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -767,6 +783,40 @@ class RebaseTemplateTest(unittest.TestCase):
         self.assertEqual(by["fix"]["skill_ids"], ["testing", "security", "typescript"])
         self.assertIn("Conventions maison : dunder/paper seulement.", by["fix"]["prompt_template"])
 
+
+
+class GateCorrigerTest(unittest.TestCase):
+    """La validation de « Corriger » (fix_diff) : ce qui demande l'attention d'abord, cinq lignes puis « + N autres »,
+    la pastille d'après les contrôles et les réponses (fonctions pures de workflows/pr_update.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("BUREAU_CONFIG", os.path.join(ROOT, "tests", "fixtures", "bureau.config.json"))
+        sys.path.insert(0, os.path.join(ROOT, "workflows"))
+        import pr_update
+        cls.m = pr_update
+
+    def test_order_cap_and_sentences(self):
+        st = {"threads": [f"T{i}" for i in range(7)], "generaux": [{"id": "G1", "who": "pam"}],
+              "fils": [{"id": f"T{i}", "path": "application/src/Deep/Path/F.php", "line": 10 + i, "who": "jim"} for i in range(7)]}
+        rs = [{"thread": "T0", "fixed": True, "reply": "✅ **Corrigé** : renommé partout. Et une 2e phrase."},
+              {"thread": "T1", "fixed": False, "reply": "⏭️ **Laissé tel quel** : deux avis contraires, à trancher"},
+              {"thread": "T2", "fixed": False, "reply": "💬 **Réponse** : c'est voulu, voir le ticket."},
+              {"thread": "T3", "fixed": True, "reply": "✅ **Corrigé** : test ajouté."},
+              {"thread": "T4", "fixed": False, "reply": "⏭️ **Laissé tel quel** : hors du dépôt (SSM)."},
+              {"thread": "G1", "fixed": False, "reply": "✅ **Corrigé** : erreurs réseau gérées."}]
+        items = self.m.gate_items(st, rs, [{"thread": "T5", "why": "jim lâche le point"}])
+        self.assertEqual([x[0] for x in items], ["⚠", "💬", "⏭", "✅", "✅", "✅", "☑", "·"], "l'attention d'abord, le silence à la fin")
+        self.assertEqual(items[3][1:], ["Path/F.php:10", "jim", "renommé partout."], "chemin court, première phrase sans l'icône")
+        self.assertIn(["✅", "hors fil", "pam", "erreurs réseau gérées."], items, "hors fil : son « ✅ Corrigé » fait foi")
+        self.assertEqual(self.m.gate_phrase("💬 **Réponse** : " + "mot " * 80)[-1], "…")
+
+    def test_controls_sentence(self):
+        g = self.m.gate_controles
+        self.assertEqual(g({"verdict": "verts ✅"}), "Contrôles verts.")
+        self.assertEqual(g({"verdict": "verts ✅ (déjà rouge avant les corrections, rien de nouveau)"}), "Contrôles verts, erreurs déjà là avant inchangées.")
+        self.assertEqual(g({"verdict": "en échec ❌ (1 sur 2)"}), "Contrôles en échec (1 sur 2).")
+        self.assertEqual(g({"verdict": "non lancés par le Bureau (aucune commande…)"}), "Contrôles non lancés.")
 
 if __name__ == "__main__":
     unittest.main()

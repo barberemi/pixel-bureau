@@ -383,6 +383,24 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--line
 .gatecard .gw{font-size:var(--fs-panel)}
 .gatecard .gm{font-size:var(--fs-sec);margin:6px 0;padding:6px 8px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}
 .gatecard .gs{font-size:var(--fs-meta);color:var(--muted)}
+/* gate en carte de décision (gateFmt, 55-actions.js) : pastille, verdict, boutons, l'essentiel ouvert, le reste replié, diff */
+.gatecard .gf{white-space:normal;display:grid;gap:6px}
+.gatecard .gf-v{display:flex;gap:8px;align-items:flex-start}.gatecard .gf-v b{line-height:1.35}
+.gatecard .gf-pill{flex:none;font-weight:700;font-size:var(--fs-meta);padding:2px 6px;white-space:nowrap}
+.gatecard .gf-ok{background:var(--ok);color:var(--on-accent)}.gatecard .gf-warn{background:var(--warn);color:var(--on-warn)}.gatecard .gf-err{background:var(--err);color:var(--on-err,#fff)}
+.gatecard .gf-ref{font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-w{color:var(--warn)}
+.gatecard .gf-q{font-weight:700;margin-top:2px}
+.gatecard .gf-b{display:grid;gap:2px;font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-s{border-top:1px solid var(--line);padding-top:6px}
+.gatecard .gf-t{font-weight:700;font-size:var(--fs-meta);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;cursor:default}
+.gatecard details>summary.gf-t{cursor:pointer}
+.gatecard .gf-i{overflow-wrap:anywhere}
+.gatecard .gf-diff{font-family:var(--font-mono);font-size:var(--fs-meta);overflow-x:auto;margin-top:4px}
+.gatecard .gf-f{font-weight:700;margin-top:4px}
+.gatecard .gf-l{white-space:pre;padding:0 4px}
+.gatecard .gf-a{background:color-mix(in srgb,var(--ok) 22%,transparent)}.gatecard .gf-d{background:color-mix(in srgb,var(--err) 22%,transparent)}
+.gatecard .gf-h{color:var(--info)}
 /* trois décisions directes (#45) : Approuver et Rejeter côte à côte, Changements dessous ; la décision choisie
    s'affiche dans l'en-tête de la fenêtre centrée (kronnModal, 55-actions.js) */
 .gatecard .gq{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.gatecard .gq>.qslot:last-child{grid-column:1/3}
@@ -983,7 +1001,7 @@ body.tv .mtbar{display:none}
 .atelier .fa-files td.fa-age{text-align:right;color:var(--muted);font-size:var(--fs-meta);width:44px;white-space:nowrap}
 .atelier .fa-do .p{color:var(--ok)}.atelier .fa-do .m{color:var(--err)}
 .atelier .fa-none{margin:8px 0 2px;padding:5px 8px;border:1px dashed var(--line);color:var(--muted);font-size:var(--fs-sec)}
-.atelier .fa-verdict{font-weight:700;padding:4px 8px;margin:0 0 6px;background:var(--ok);color:var(--on-accent)}.atelier .fa-verdict.bloq{background:var(--err);color:var(--on-err)}.atelier .fa-verdict.skip{background:var(--chip);color:var(--ink)}
+.atelier .fa-verdict{font-weight:700;padding:4px 8px;margin:0 0 6px;background:var(--ok);color:var(--on-accent)}.atelier .fa-verdict.bloq{background:var(--err);color:var(--on-err,#fff)}.atelier .fa-verdict.skip{background:var(--chip);color:var(--ink)}
 .atelier .fa-res{margin:0 0 6px}.atelier .fa-fix{color:var(--muted)}
 .atelier .fa-c{border-left:4px solid var(--warn);background:var(--chip);padding:4px 8px;margin:0 0 6px}.atelier .fa-c.bloq{border-color:var(--err)}
 .atelier .fa-det summary{display:block;list-style:none;cursor:pointer;font-weight:600;margin:6px 0 2px}.atelier .fa-det summary::-webkit-details-marker{display:none}.atelier .fa-det[open] summary{margin-bottom:4px}

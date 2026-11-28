@@ -634,12 +634,6 @@ def a_resoudre(st):
     return res
 
 
-def ou(st, tid):
-    """« fichier:ligne » d'un fil, pour la validation."""
-    f = next((x for x in st.get("fils") or [] if x.get("id") == tid), {})
-    return f"`{f.get('path') or '?'}:{f.get('line') or '·'}`"
-
-
 def declares(st):
     """Les fichiers nouveaux que l'agent a déclarés (.bureau-fix-new.txt, un chemin par ligne) : seuls ceux-là sont commités."""
     try:
@@ -666,8 +660,90 @@ def staged(st):
     return run("git", "diff", "--cached", "--name-only", cwd=work).splitlines()
 
 
+# la validation (gate) : du texte brut, lu dans une boîte de 240 px dans Kronn ; ce qui sert à décider tient dans les dix
+# premières lignes (pastille, verdict, ce que fait chaque bouton, l'essentiel), le reste suit par sections « ── titre ── »
+# que la page du Bureau reconnaît (gateFmt, 55-actions.js) : pastille colorée, diff rouge et vert, détails repliés
+GATE_ORDRE = "⚠💬⏭✅☑·"  # ce qui demande l'attention d'abord
+GATE_ETATS = {"⚠": "à trancher", "💬": "réponse(s) sans changement", "⏭": "laissé(s) de côté", "✅": "corrigé(s)",
+              "☑": "résolu(s) sans changement", "·": "sans réponse"}
+GATE_VUS = 5  # lignes de l'essentiel visibles, le reste dans les détails
+GATE_DIFF = 3500  # caractères de diff montrés
+
+
+def gate_phrase(txt, n=170):
+    """La première phrase d'une réponse, sans son icône de section ni le markdown : une ligne de l'essentiel."""
+    t = re.sub(r"\*\*|`", "", str(txt or "")).strip().split("\n")[0]
+    t = re.sub(r"^\s*(✅|🧪|⏭️?|💬)\s*(Corrigé|Test|Laissé tel quel|Réponse)\s*:\s*", "", t).strip()
+    m = re.search(r"[.!?](\s|$)", t[:n])
+    t = t[:m.end()].strip() if m else t
+    return t if len(t) <= n else t[:n - 1].rstrip() + "…"
+
+
+def gate_etat(r, hors_fil=False):
+    """L'état d'un fil d'après la réponse prévue : corrigé, à trancher (deux avis), laissé de côté, ou réponse. Un
+    commentaire hors fil n'a rien à résoudre (fixed toujours faux) : son « ✅ Corrigé » fait foi."""
+    t = str(r.get("reply") or "")
+    corrige = r.get("fixed") or hors_fil and t.lstrip().startswith("✅")
+    return "✅" if corrige else "⚠" if "à trancher" in t else "⏭" if "⏭" in t else "💬"
+
+
+def gate_items(st, rs, sol):
+    """Chaque fil et commentaire hors fil, une ligne : [état, où, qui, phrase], dans l'ordre de GATE_ORDRE."""
+    fils = {f["id"]: f for f in st.get("fils") or []}
+    gens = {g["id"]: g for g in st.get("generaux") or []}
+    court = lambda p: "/".join(str(p or "?").split("/")[-2:])  # noqa: E731
+    out, vus = [], set()
+    for r in rs:
+        f, g = fils.get(r["thread"]), gens.get(r["thread"])
+        ou_ = f"{court(f.get('path'))}:{f.get('line') or '·'}" if f else "hors fil"
+        out.append([gate_etat(r, bool(g)), ou_, (f or g or {}).get("who") or "?", gate_phrase(r["reply"])])
+        vus.add(r["thread"])
+    for x in sol:
+        f = fils.get(x["thread"], {})
+        out.append(["☑", f"{court(f.get('path'))}:{f.get('line') or '·'}", f.get("who") or "?", x["why"] or "tranché dans le fil"])
+        vus.add(x["thread"])
+    for t in st.get("threads", []):
+        if t not in vus:
+            f = fils.get(t, {})
+            out.append(["·", f"{court(f.get('path'))}:{f.get('line') or '·'}", f.get("who") or "?", "pas de réponse : rien à faire selon l'agent"])
+    return sorted(out, key=lambda x: GATE_ORDRE.index(x[0]))
+
+
+def gate_controles(c):
+    v = str(c.get("verdict") or "")
+    if v.startswith("en échec"):
+        return "Contrôles " + v.replace(" ❌", "") + "."
+    if v.startswith("verts"):
+        return "Contrôles verts" + (", erreurs déjà là avant inchangées." if "déjà rouge" in v else ".")
+    return "Rien à contrôler." if v.startswith("rien") else "Contrôles non lancés."
+
+
+def gate_diff(work, files):
+    """Le diff fichier par fichier, le plus gros d'abord, sans les en-têtes git ; ce qui dépasse GATE_DIFF est seulement listé."""
+    stats = []
+    for ln in run("git", "diff", "--cached", "--numstat", cwd=work).splitlines():
+        a, d, f = (ln.split("\t") + ["", "", ""])[:3]
+        if f:
+            stats.append((f, int(a) if a.isdigit() else 0, int(d) if d.isdigit() else 0))
+    stats.sort(key=lambda x: -(x[1] + x[2]))
+    plus, moins = sum(x[1] for x in stats), sum(x[2] for x in stats)
+    out, reste = [], GATE_DIFF
+    for f, a, d in stats:
+        out.append(f"{f}  +{a} −{d}")
+        if reste <= 0:
+            continue
+        body = [ln for ln in run("git", "diff", "--cached", "-U2", "--", f, cwd=work).splitlines()
+                if not ln.startswith(("diff --git", "index ", "--- ", "+++ ", "new file", "deleted file", "similarity", "rename "))]
+        txt = "\n".join("  " + ln for ln in body)
+        if len(txt) > reste:
+            txt = txt[:reste].rsplit("\n", 1)[0] + "\n  (… coupé)"
+        reste -= len(txt)
+        out.append(txt)
+    return f"{len(stats)} fichier(s), +{plus} −{moins}", "\n".join(out)
+
+
 def fix_diff(repo, n, run_id):
-    """Ce que la validation montre : fichiers changés, diff tronqué, réponse prévue à chaque fil ; rien du tout : code 9."""
+    """Ce que la validation montre (voir GATE_ORDRE) ; rien changé ni répondu : code 9."""
     st = load(run_id)
     files, rs, desc, sol = staged(st), replies(st), description(st), a_resoudre(st)
     by = {r["thread"]: r["reply"] for r in rs}
@@ -677,35 +753,60 @@ def fix_diff(repo, n, run_id):
     if not files and not rs and not desc and not sol:
         cleanup(st)
         fail(9, "L'agent n'a rien changé ni rien répondu : rien à pousser.")
-    diff = run("git", "diff", "--cached", "--stat", cwd=st["work"]) + "\n\n" + run("git", "diff", "--cached", "-U2", cwd=st["work"])
     try:
         summary = lit(st["work"], ".bureau-fix-summary.md").strip()[:1200]
     except OSError:
         summary = ""
     c = st.get("check") or {}
-    head = check_line(st) + (f"\n```\n{c['tail'][-800:]}\n```" if c.get("tail") and not c["verdict"].startswith("verts") else "")
-    msg = commit_message(st)
+    items = gate_items(st, rs, sol)
     gids = {g["id"] for g in st.get("generaux") or []}
-    lines = [f"- {'hors fil' if r['thread'] in gids else 'résolu' if r.get('fixed') else 'laissé ouvert'} : {str(r['reply']).strip()[:300]}" for r in rs]
-    ver = f"🔢 **Version {st['version']}** : dans la signature de chaque réponse, passe n° {st['version']} de corrections sur cette PR\n\n" if st.get("version") else ""
-    autre = st.get("author") and st.get("me") and st["author"].lower() != st["me"].lower()
-    warn = (f"⚠ **PR de {st['author']}** : le commit et le push iront sur sa branche, signés de ton nom.\n\n" if autre else "") + (
-        "⚠ **Fichiers nouveaux non déclarés, laissés hors du commit** : " + ", ".join(f"`{x}`" for x in st["ecartes"]) + "\n\n" if st.get("ecartes") else "")
-    if st.get("ignores"):
-        warn += f"🚫 **{ignores(st['ignores'])}** (ni membre ni collaborateur du dépôt, hors de l'équipe) : jamais donnés à l'agent.\n\n"
+    nb = {k: sum(1 for x in items if x[0] == k) for k in GATE_ORDRE}
+    warn = []
+    if st.get("author") and st.get("me") and st["author"].lower() != st["me"].lower():
+        warn.append(f"⚠ PR de {st['author']} : le commit et le push iront sur sa branche, signés de ton nom.")
+    if st.get("ecartes"):
+        warn.append("⚠ Fichiers nouveaux non déclarés, laissés hors du commit : " + ", ".join(st["ecartes"]))
     if st.get("desc_refus"):
-        warn += "⚠ **Description proposée par l'agent écartée** : un bloc tenu par le Bureau y a disparu ou bougé ; la description reste telle quelle.\n\n"
-    lines += [f"- résolu sans changement : {ou(st, x['thread'])} · {x['why'] or 'tranché'}" for x in sol]
-    old = sans_bloc(lit(st["work"], ".bureau-pr-body.md")) if desc else ""
-    dd = "\n".join(difflib.unified_diff(old.splitlines(), desc.splitlines(), "avant", "après", lineterm="", n=1)) if desc else ""
-    print(warn + (head + "\n\n" if head else "") + ver + (summary + "\n\n" if summary else "")
-          + (f"**Commit** : `{msg.splitlines()[0]}`\n\n" if files else "")
-          + (f"🔁 **Review redemandée** après le push à {', '.join('@' + x for x in st['reviewers'])}\n\n" if files and st.get("reviewers") else "")
-          + f"**{len(files)} fichier(s) changé(s)**\n```\n{diff[:5000]}\n```\n\n"
-          + f"**Réponses prévues ({len(rs)} sur {len(st.get('threads', []))} fils"
-          + (f" et {len(st.get('generaux') or [])} commentaire(s) hors fil, regroupés en un commentaire de la PR" if st.get("generaux") else "")
-          + (f", {len(sol)} fil(s) résolu(s) sans changement" if sol else "") + ")**\n" + "\n".join(lines)
-          + (f"\n\n**📝 Description de la PR, appliquée à l'approbation**\n```diff\n{dd[:4000]}\n```" if desc else ""))
+        warn.append("⚠ Description proposée par l'agent écartée : un bloc tenu par le Bureau y a disparu ou bougé.")
+    if st.get("ignores"):
+        warn.append(f"🚫 {ignores(st['ignores'])} (ni membre ni collaborateur du dépôt) : jamais donnés à l'agent.")
+    rouge, sans = str(c.get("verdict") or "").startswith("en échec"), not str(c.get("verdict") or "").startswith(("verts", "rien"))
+    regarder = nb["⚠"] or nb["💬"] or nb["⏭"] or warn or (files and sans)
+    pastille = "🔴 RISQUÉ" if rouge else "🟠 À REGARDER" if regarder else "🟢 PRÊT"
+    compte = ", ".join(f"{nb[k]} {GATE_ETATS[k]}" for k in GATE_ORDRE if nb[k] and k != "·")
+    qui = f"{len(st.get('threads', []))} fil(s)" + (f" et {len(gids)} commentaire(s) hors fil" if gids else "")
+    out = [f"{pastille} · {repo}#{n}" + (f" · passe {st['version']}" if st.get("version") else ""),
+           f"{qui} : {compte or 'rien à traiter'}. {gate_controles(c)}"]
+    if warn:
+        out += [""] + warn
+    oui = (["commit signé, push"] if files else []) + ["une réponse par fil (résolu s'il est corrigé)"] \
+        + (["description de la PR mise à jour"] if desc else []) + (["CI relancée"] if files else []) \
+        + ([f"review redemandée à {', '.join('@' + x for x in st['reviewers'])}"] if files and st.get("reviewers") else [])
+    out += ["", "▶ " + ("On pousse ces corrections ?" if files else "On poste ces réponses ?"),
+            "  ✅ Approuver : " + ", ".join(oui),
+            "  ✏️ Changements : ton commentaire repart à l'agent, rien n'est poussé",
+            "  ⛔ Rejeter : rien n'est poussé ni posté",
+            "", "── L'essentiel ──"]
+    out += [f"{e} {o} · {w} : {t}" for e, o, w, t in items[:GATE_VUS]]
+    if len(items) > GATE_VUS:
+        out.append(f"+ {len(items) - GATE_VUS} autre(s), dans les détails")
+    if files:
+        titre, corps = gate_diff(st["work"], files)
+        out += ["", f"── Le changement · {titre} ──", "Commit : " + commit_message(st).splitlines()[0], corps]
+    if desc:
+        old = sans_bloc(lit(st["work"], ".bureau-pr-body.md"))
+        dd = "\n".join("  " + ln for ln in difflib.unified_diff(old.splitlines(), desc.splitlines(), lineterm="", n=1)
+                       if not ln.startswith(("---", "+++")))
+        out += ["", "── Description de la PR, appliquée à l'approbation ──", dd[:3000]]
+    out += ["", "── Détails ──", "Tous les fils :"] + [f"{e} {o} · {w} : {t}" for e, o, w, t in items]
+    out += ["", f"Contrôles : {c.get('verdict') or 'aucun'}" + (f" ({c['cmd']})" if c.get("cmd") else "")]
+    if c.get("tail") and rouge:
+        out += ["  " + ln for ln in c["tail"][-800:].splitlines()]
+    if st.get("version"):
+        out.append(f"Version {st['version']} : dans la signature de chaque réponse, passe n° {st['version']} de corrections sur cette PR.")
+    if summary:
+        out += ["", "Résumé de l'agent :", summary]
+    print("\n".join(out))
 
 
 def commit_message(st):

@@ -30,6 +30,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Modifié
 
+- **La validation de « Corriger » se lit en 20 secondes** : une pastille (prêt, à regarder, risqué), le verdict en une phrase, ce que fait chaque bouton, puis l'essentiel, un fil par ligne, ce qui demande ton attention d'abord ; le diff fichier par fichier et les détails ensuite. Kronn affiche une gate en texte brut dans une boîte de 240 px : tout ce qui sert à décider tient dans les dix premières lignes. Dans la fiche du Bureau, la même gate s'affiche en carte : pastille colorée, diff rouge et vert, détails repliés.
 - **Le Nazgûl redessiné** : le messager de l'Œil vient d'une planche générée (cavalier encapuchonné sur sa monture ailée, battement d'ailes, piqué ailes repliées, le parchemin dans les griffes), au lieu du dessin en code. **L'amiral Ackbar redessiné** lui aussi, d'une planche générée (marche, attente où il cligne des yeux) ; devant une grosse PR, il crie bras levés. Les portraits de Palpatine, de Yoda et d'Ackbar, plus petits que les personnages LPC, sont recadrés dans le panneau : la tête n'est plus collée en bas du cadre.
 - **Yoda redessiné, en chibi comme l'équipe** : sa planche n'est plus composée de calques LPC mais générée puis découpée (`sprites/decoupe.py`) ; même scène au plateau TV après une mise en prod. La planche de Palpatine (marche et lancer d'éclairs) arrive aussi, pour le rejeu ; aucun personnage ne la porte encore. La marche d'un personnage à canne ou à robe longue n'est plus signalée « figée » à tort.
 
