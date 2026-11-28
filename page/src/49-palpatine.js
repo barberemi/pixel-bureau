@@ -7,6 +7,9 @@
 // note (run.res, relue dans l'étape range par le cron : _lib.rejeu_res) 5 min ; en panne, la salle passe en alarme.
 // Les images de lancer viennent de sprites/common/<sprite>/<sprite>-cast.png (SPR[<sprite>_cast], decoupe.py eclairs).
 const PALP_NOTE_MS=5*60e3, PALP_CYCLE=4000, PALP_CHARGE=1600; // la bulle de fin ; une rafale : charge, puis éclairs
+// « UNLIMITED POWER! » : ses 20 premières secondes de foudre, puis une rafale sur dix (calée sur l'horloge des éclairs)
+const PALP_POWER='⚡ UNLIMITED POWER!', PALP_POWER_MS=20e3, PALP_POWER_EVERY=10;
+const palpPower=(t,s0)=>s0!=null&&t-s0<PALP_POWER_MS||Math.floor(t/PALP_CYCLE)%PALP_POWER_EVERY===PALP_POWER_EVERY-1;
 // main de chaque image de lancer ([x, y] dans sa case de 128 × 64, corps calé à x = 30 ; palpatine-cast.json)
 const PALP_HANDS=[null,[44,36],[41,41],[50,40],[50,40],[50,40],[50,40],[50,40],[50,40]];
 // hold : la rafale figée à cet instant de son cycle (captures, tools/shots.py) ; sinon elle suit l'horloge
@@ -54,7 +57,8 @@ function palpState(c,s,t){
   const pl=palpPlace();if(!pl)return s;
   const at=(dir)=>({zone:'visit',visit:[pl.tile[0],pl.tile[1],dir]}), m=palpMoment(t), tk=m&&m.ticket?m.ticket+' · ':'';
   if(m&&m.mode==='cast'){const n=palpStepName(m.step);
-    return {...s,...at(pl.face),st:'work',label:'Rejoue '+(m.ticket||'un ticket livré')+' : '+n,bubble:'⚡ '+tk+n,palp:{mode:m.mode}};}
+    const s0=m.x?m.x.s:SCENE_DEMO&&SCENE_DEMO.s;
+    return {...s,...at(pl.face),st:'work',label:'Rejoue '+(m.ticket||'un ticket livré')+' : '+n,bubble:palpPower(t,s0)?PALP_POWER:'⚡ '+tk+n,palp:{mode:m.mode}};}
   if(m&&m.mode==='lance')return {...s,...at(pl.face),st:'work',label:'Rejoue '+m.ticket,bubble:'⚡ Je rejoue '+m.ticket,palp:{mode:'lance'}};
   if(m&&m.mode==='note')return {...s,...at('down'),st:'idle',label:(m.ticket||'Rejeu')+' rejoué : '+palpNote(m.res),
     bubble:'⚡ '+tk+palpNote(m.res),big:true,palp:{mode:'note'}};

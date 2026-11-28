@@ -18,7 +18,7 @@ Les deux boutons sont grisés pendant un rejeu : un seul à la fois.
 ## Ce qu'on voit
 
 - **Il attend** toujours dans la salle des serveurs, de face ; de temps en temps, une étincelle bleue à la main.
-- **Pendant le rejeu**, il se tourne vers la baie, les lumières de la salle baissent, et par rafales il la foudroie : sa main se charge, puis les éclairs, un flash dans la salle, des arcs sur la baie, des étincelles qui rebondissent au sol, les voyants qui s'affolent ; la baie fume de chaleur entre deux rafales. Sa bulle suit l'étape du run (« ⚡ DM-2041 · ⌨ Code »). La loupe s'ouvre quand un rejeu commence.
+- **Pendant le rejeu**, il se tourne vers la baie, les lumières de la salle baissent, et par rafales il la foudroie : sa main se charge, puis les éclairs, un flash dans la salle, des arcs sur la baie, des étincelles qui rebondissent au sol, les voyants qui s'affolent ; la baie fume de chaleur entre deux rafales. Sa bulle suit l'étape du run (« ⚡ DM-2041 · ⌨ Code ») ; elle crie « ⚡ UNLIMITED POWER! » pendant ses 20 premières secondes de foudre, puis le temps d'une rafale sur dix. La loupe s'ouvre quand un rejeu commence.
 - **À la fin**, sa bulle donne la note 5 minutes (« ⚡ DM-2041 · 82/100 · cible atteinte »), et une ligne part dans le fil.
 - **En panne**, la salle passe en alarme rouge et sa bulle dit à quelle étape ; la ligne du fil est importante.
 
