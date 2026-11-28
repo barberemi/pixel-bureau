@@ -60,5 +60,5 @@ test('l\'essentiel ouvert, le changement et les détails repliés ; diff rouge e
 test('pastille verte ou rouge ; une autre gate : null (texte brut, comme avant)', () => {
   assert.match(fmt(MSG.replace('🟠 À REGARDER', '🟢 PRÊT')), /gf-pill gf-ok">PRÊT/);
   assert.match(fmt(MSG.replace('🟠 À REGARDER', '🔴 RISQUÉ')), /gf-pill gf-err">RISQUÉ/);
-  assert.equal(fmt('## ✋ Plan pour EW-1 (mode complet)\n\n### Ce que j\'ai compris'), null);
+  assert.equal(fmt('## ✋ Plan pour DM-1 (mode complet)\n\n### Ce que j\'ai compris'), null);
 });
