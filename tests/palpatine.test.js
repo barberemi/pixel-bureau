@@ -67,6 +67,19 @@ test('pendant un run impl_rejeu : tourné vers la baie, sa bulle suit l\'étape 
   assert.equal(J('loupeKind(byKey.palpatine)'), null, 'au repos : rien à montrer');
 });
 
+test('« UNLIMITED POWER! » : ses 20 premières secondes de foudre, puis une rafale sur dix', () => {
+  run(`AT_RUNS = [${row('Running', null)}];`);
+  const B = ms => J(`stateAt(byKey.palpatine, ${ms}).bubble`);
+  const t0 = Date.parse(at('10:00'));
+  assert.equal(B(t0 + 5e3), '⚡ UNLIMITED POWER!', 'il commence à foudroyer');
+  const t1 = Date.parse(at('10:20'));  // une minute pile : rafale n° 15 × k, jamais la 10e
+  assert.equal(B(t1), '⚡ DM-2041 · ⌨ Code');
+  const k = J(`(${t1} / PALP_CYCLE) % 10`), tenth = t1 + ((9 - k + 10) % 10) * 4000;
+  assert.equal(B(tenth + 2000), '⚡ UNLIMITED POWER!', 'la 10e rafale');
+  assert.equal(B(tenth + 4000), '⚡ DM-2041 · ⌨ Code', 'la suivante : l\'étape revient');
+  assert.equal(J(`stateAt(byKey.palpatine, ${tenth + 2000}).label`), 'Rejoue DM-2041 : ⌨ Code', 'sa fiche garde l\'étape');
+});
+
 test('fini : sa note 5 min (run.res), cible ou pas, puis il attend ; une ligne au fil', () => {
   run(`AT_RUNS = [${row('Success', '10:50', ", res: {ticket: 'DM-2041', pr: 2041, note: 82, cible: 80, atteint: true, parts: {tests: 100, fichiers: 67, lignes: 40, juge: 70}}")}];`);
   const s = S('10:52');
