@@ -172,7 +172,7 @@
      "type": "Gate"
     },
     "description": "Le boss valide le diff et les réponses avant tout push.",
-    "gate_message": "🛠 {{repo}}#{{pr}} : corrections des retours de review.\n\n{{steps.diff.data.stdout}}\n\n**Approuver** : commit signé, push protégé, une réponse dans chaque fil traité (résolu s'il est corrigé), bloc « Corrections de review » dans la description de la PR, CI relancée. **Rejeter** ou **Changements** : rien n'est poussé ni posté.",
+    "gate_message": "{{steps.diff.data.stdout}}",
     "gate_request_changes_target": "abort"
    },
    {

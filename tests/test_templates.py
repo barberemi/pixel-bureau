@@ -46,6 +46,7 @@ class TemplatesTest(unittest.TestCase):
             code = templates.script_code(rel, cfg)
             self.assertLess(len(code.encode()), templates.MAX_SCRIPT, rel)
             compile(code, rel, "exec")
+        self.assertNotIn("consigne de revue", templates.script_code("workflows/pr_update.py", cfg), "« Corriger » ne lit pas les consignes")
         chaine = templates.script_code("workflows/chaine.py", cfg)
         self.assertNotIn("consigne de revue", chaine)  # pas la config des autres
         ticket = templates.script_code("workflows/ticket.py", cfg)

@@ -125,6 +125,30 @@ function renderLoneGate(side,run){
   if(!g){const n=document.createElement('div');n.className='note';n.textContent='Cette validation n\'attend plus (déjà décidée).';side.appendChild(n);return;}
   gateCard(side,{run:g.run,wf_name:g.wf_name,_s:ms(g.since)},null);
 }
+// une gate écrite en « carte de décision » (pr_update.fix_diff) : 1re ligne « 🟠 À REGARDER · <réf> », le verdict, des
+// alertes ⚠, « ▶ <question> » et la conséquence de chaque bouton, puis des sections « ── titre ── » ; ici : pastille
+// colorée, verdict en gras, l'essentiel ouvert, le reste replié, diff rouge et vert. Une autre gate : null (texte brut)
+const GATE_PILL={'🟢':'ok','🟠':'warn','🔴':'err'};
+function gateFmt(msg){
+  const lines=String(msg||'').split('\n'), m=/^(🟢|🟠|🔴) (.+?) · (.+)$/u.exec(lines[0]||'');
+  if(!m)return null;
+  const secs=[{title:null,lines:[]}];
+  for(const ln of lines.slice(1)){const h=/^── (.+) ──$/.exec(ln);if(h)secs.push({title:h[1],lines:[]});else secs[secs.length-1].lines.push(ln);}
+  const top=secs[0].lines, qi=top.findIndex(l=>l.startsWith('▶ ')), head=qi<0?top:top.slice(0,qi);
+  const verdict=head.find(l=>l.trim()&&!/^(⚠|🚫)/u.test(l))||'', warns=head.filter(l=>/^(⚠|🚫)/u.test(l));
+  const btns=qi<0?[]:top.slice(qi+1).filter(l=>/^\s+\S/.test(l)).map(l=>l.trim());
+  // une ligne de diff (indentée de deux espaces) : ajout, retrait, en-tête de bloc ; sinon le fichier ou le commit
+  const dl=l=>{if(!/^ {2}/.test(l))return `<div class="gf-f">${esc(l)}</div>`;const t=l.slice(2);
+    const k=/^\+/.test(t)?'a':/^-/.test(t)?'d':/^@@/.test(t)?'h':'';return `<div class="gf-l${k?' gf-'+k:''}">${esc(t)||'&nbsp;'}</div>`;};
+  const body=sec=>{const ls=sec.lines.filter((l,i,a)=>l.trim()||i<a.length-1&&a[i+1].trim());
+    return /^(Le changement|Description)/.test(sec.title)?`<div class="gf-diff">${ls.map(dl).join('')}</div>`
+      :ls.map(l=>`<div class="gf-i">${esc(l)||'&nbsp;'}</div>`).join('');};
+  return `<div class="gm gf"><div class="gf-v"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><b>${esc(verdict)}</b></div>`
+    +`<div class="gf-ref">${esc(m[3])}</div>`+warns.map(w=>`<div class="gf-w">${esc(w)}</div>`).join('')
+    +(qi<0?'':`<div class="gf-q">${esc(top[qi].slice(2))}</div><div class="gf-b">${btns.map(b=>`<div>${esc(b)}</div>`).join('')}</div>`)
+    +secs.slice(1).map((sec,i)=>i===0?`<div class="gf-s"><div class="gf-t">${esc(sec.title)}</div>${body(sec)}</div>`
+      :`<details class="gf-s"><summary class="gf-t">${esc(sec.title)}</summary>${body(sec)}</details>`).join('')+'</div>';
+}
 // carte de décision d'une gate : trois boutons directs (approuver, rejeter, changements, #45), chacun lié à sa ligne de
 // gates.grows ; chacun ouvre la carte Kronn (workflow « Le Bureau · décision gate ») pour un commentaire et Lancer
 function gateCard(parent,run,who){
@@ -132,7 +156,7 @@ function gateCard(parent,run,who){
   const box=document.createElement('div');box.className='gatecard';
   const since=g&&g.since?ms(g.since):run._s, mins=Math.max(0,Math.round((T-since)/60e3)); // à l'heure de la page (rejeu compris)
   box.innerHTML=`<div class="gt">✋ Validation demandée${who?' · '+esc(who):''}</div><div class="gw">${esc(clean(run.wf_name))}${g?' · étape <b>'+esc(g.gate)+'</b>':''}</div>`+
-    (g&&g.message?`<div class="gm">${esc(g.message)}</div>`:'')+`<div class="gs">En attente depuis ${hm(since)}${mins?' ('+fmtDur(mins*60e3)+')':''}</div>`;
+    (g&&g.message?gateFmt(g.message)||`<div class="gm">${esc(g.message)}</div>`:'')+`<div class="gs">En attente depuis ${hm(since)}${mins?' ('+fmtDur(mins*60e3)+')':''}</div>`;
   // une réponse ne vaut que pour cette ouverture du tampon : après « Changements », le run revient au même tampon (même
   // run, même étape) et la réponse d'avant ne doit plus cacher les boutons
   const dk=g?g.run+'|'+g.gate:null, opened=g&&Date.parse(g.since||'')||0, decided=g&&DECIDED[dk]>=opened?DECIDED[dk]:0;
