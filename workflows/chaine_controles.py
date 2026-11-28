@@ -224,6 +224,15 @@ def cmd_bilan_controles():
          "tours": etat().get("tours", 0), **({"essai_rejoue": rejoue().strip()} if etat().get("depart") else {})})  # tout ce que l'orchestrateur lit, sans fichier à ouvrir
 
 
+POURQUOI = {"hors_depot": "hors du dépôt", "environnement": "environnement", "choix_produit": "choix produit"}
+
+
+def hors_code(d=None):
+    """Ce que le Code ne peut pas régler, selon l'orchestrateur : [{quoi, pourquoi}] (hors_depot, environnement, choix_produit)."""
+    d = d if d is not None else load("orchestrateur.json") or {}
+    return [x for x in d.get("hors_code") or [] if isinstance(x, dict) and x.get("quoi")]
+
+
 def cmd_aiguillage():
     d = parse(read_stdin()) or {}
     e = etat()
@@ -232,6 +241,10 @@ def cmd_aiguillage():
     write_json(dossier("orchestrateur.json"), d)
     dec = str(d.get("decision") or "").lower()
     maxt = int(impl().get("max_tours") or 3)
+    tranche = [x for x in hors_code(d) if x.get("pourquoi") != "hors_depot"]
+    if dec == "livrer" and tranche:  # tests qu'on ne peut pas faire tourner, choix produit : jamais livré sans un humain
+        dec = "humain"
+        print(f"Livraison refusée : {len(tranche)} point(s) qu'un humain doit trancher ({', '.join(POURQUOI.get(x.get('pourquoi'), str(x.get('pourquoi'))) for x in tranche)}).")
     if dec == "livrer":
         avance("livraison")
         print(f"Tour {e['tours']} : l'orchestrateur livre.")
@@ -256,6 +269,7 @@ def cmd_fin_essai():
     bl = [x for x in c.get("bloquants") or [] if isinstance(x, dict)]
     lignes = [f"- ({NOMS.get(x.get('poste'), x.get('poste'))}) " + (f"{x.get('fichier')} : " if x.get("fichier") else "")
               + cellule(x.get("probleme"), 300) for x in bl[:15]]
+    lignes += [f"- (hors du code, {POURQUOI.get(x.get('pourquoi'), x.get('pourquoi'))}) " + cellule(x.get("quoi"), 300) for x in hors_code()[:8]]
     note = f"escalade en essai : bloquants restants {len(bl)}" + (" (" + ", ".join(sorted({str(x.get('poste')) for x in bl})) + ")" if bl else "")
     e = etat()
     e.update(note_fin=note, refus="escalade_essai")

@@ -481,6 +481,29 @@
        },
        "resume": {
         "type": "string"
+       },
+       "hors_code": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "quoi": {
+           "type": "string"
+          },
+          "pourquoi": {
+           "type": "string",
+           "enum": [
+            "hors_depot",
+            "environnement",
+            "choix_produit"
+           ]
+          }
+         },
+         "required": [
+          "quoi",
+          "pourquoi"
+         ]
+        }
        }
       },
       "required": [
@@ -495,7 +518,7 @@
      "type": "Agent"
     },
     "description": "L'orchestrateur lit les contrôles : livrer, renvoyer au Code avec des consignes, ou appeler un humain.",
-    "prompt_template": "Tu es l'orchestrateur de la chaîne. Le poste Code a écrit le plan, les postes de contrôle ont rendu leurs rapports.\n\nBilan des contrôles, commits du poste Code et tours déjà faits (tout est là, aucun fichier à ouvrir) :\n{{steps.controles.data.last_output ?? \"(absent)\"}}\n\nTu ne modifies aucun fichier.\n\n- `livrer` : aucun bloquant (des avis peuvent rester, ils iront dans la PR).\n- `retour_code` : des bloquants à corriger ; `consignes` = la liste ordonnée et dédoublonnée de ce que le Code doit faire (fichier, problème, correction), en écartant ce qui se contredit entre postes. Un bloquant 📚 doc : dis quelle doc corriger et quoi y écrire (le Code met la doc à jour comme le code).\n- `humain` : un bloquant qu'un nouveau tour ne réglera pas (choix produit, conflit entre postes, rien n'a été écrit), ou le même bloquant revient après correction.\n`resume` : 3 lignes pour l'humain.\n\nRéponds par le JSON demandé, complet, sans texte autour.",
+    "prompt_template": "Tu es l'orchestrateur de la chaîne. Le poste Code a écrit le plan, les postes de contrôle ont rendu leurs rapports.\n\nBilan des contrôles, commits du poste Code et tours déjà faits (tout est là, aucun fichier à ouvrir) :\n{{steps.controles.data.last_output ?? \"(absent)\"}}\n\nTu ne modifies aucun fichier.\n\nTrie d'abord chaque bloquant : le Code peut-il le régler en modifiant le dépôt ? Ceux qu'il ne peut pas régler vont dans `hors_code` ; ils ne bloquent jamais la correction des autres.\n\n- `livrer` : plus aucun bloquant que le Code peut régler, et `hors_code` ne contient que des actions `hors_depot` (des avis peuvent rester ; tout ira dans la PR).\n- `retour_code` : au moins un bloquant que le Code peut régler, même s'il en reste d'autres qu'il ne peut pas régler. `consignes` = la liste ordonnée et dédoublonnée de ce que le Code doit faire (fichier, problème, correction), seulement ce qu'il peut régler, en écartant ce qui se contredit entre postes. Un bloquant 📚 doc : dis quelle doc corriger et quoi y écrire (le Code met la doc à jour comme le code).\n- `humain` : plus rien que le Code peut régler, et il reste un point qu'un humain doit trancher (`environnement`, `choix_produit`, conflit entre postes, rien n'a été écrit), ou le même bloquant revient après correction. `consignes` = ce qui bloque.\n`hors_code` : la liste de ce que le Code ne peut pas régler, vide sinon ; chaque élément `{quoi, pourquoi}`, `pourquoi` parmi `hors_depot` (une action ailleurs : Apollo, Jira, config d'un service, déploiement), `environnement` (des tests ou outils qui ne peuvent pas tourner ici : on ne sait pas si le code marche) et `choix_produit`.\n`resume` : 3 lignes pour l'humain.\n\nRéponds par le JSON demandé, complet, sans texte autour.",
     "_poste": "orchestrateur",
     "retry": {
      "max_retries": 1,
