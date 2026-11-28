@@ -670,6 +670,36 @@ class ChaineScriptTest(unittest.TestCase):
         self.sh("pr", stdin=json.dumps({"title": "t", "body": body}))  # une PR remise à jour ne double pas les blocs
         self.assertEqual(Path(self.wt, ".kronn", "chaine", "pr_body.md").read_text().count("## Ce que le ticket demandait"), 1)
 
+    def test_orchestrator_fixes_what_it_can_and_lists_the_rest(self):
+        """Ce que le Code ne peut pas régler (hors_code) ne bloque plus le reste : rejeux de #2039 (une action Apollo) et
+        #2015 (tests impossibles dans l'environnement), arrêtés au tour 1 avec des bloquants corrigeables. Une action
+        hors du dépôt se livre et se liste dans la PR ; un environnement cassé ou un choix produit va à un humain, même si
+        l'orchestrateur dit livrer."""
+        self.prepare()
+        Path(self.wt, ".kronn", "chaine", "controles.json").write_text(json.dumps({"bloquants": [], "avis": []}))
+        apollo = {"quoi": "Retirer les clés slugMigration* dans Apollo", "pourquoi": "hors_depot"}
+        env = {"quoi": "Les tests du contrôleur ne démarrent pas ici (paquet absent du vendor)", "pourquoi": "environnement"}
+        code, outp = self.sh("aiguillage", stdin=json.dumps({"decision": "livrer", "consignes": "", "resume": "r", "hors_code": [apollo]}))
+        self.assertEqual(code, 3, outp)  # livre : l'action Apollo va dans la PR
+        self.sh("pr", stdin=json.dumps({"title": "t", "body": "corps"}))
+        body = Path(self.wt, ".kronn", "chaine", "pr_body.md").read_text()
+        self.assertIn("- **À faire hors du dépôt** : Retirer les clés slugMigration* dans Apollo", body)
+        code, outp = self.sh("aiguillage", stdin=json.dumps({"decision": "livrer", "consignes": "", "resume": "r", "hors_code": [apollo, env]}))
+        self.assertEqual(code, 0, outp)  # pas livré : la gate d'escalade
+        self.assertIn("Livraison refusée : 1 point(s) qu'un humain doit trancher (environnement)", outp)
+        self.assertNotIn("À faire hors du dépôt** : Les tests", Path(self.wt, ".kronn", "chaine", "pr_body.md").read_text())
+        e = self.dossier("etat.json")
+        e["mode"] = "essai"
+        Path(self.wt, ".kronn", "chaine", "etat.json").write_text(json.dumps(e))
+        self.assertEqual(self.sh("aiguillage", stdin=json.dumps({"decision": "humain", "consignes": "c", "resume": "r", "hors_code": [env]}))[0], 6)
+        code, outp = self.sh("fin_essai")
+        self.assertIn("- (hors du code, environnement) Les tests du contrôleur ne démarrent pas ici", outp)
+        o = [x for x in steps("impl_chain")["orchestrateur"]["prompt_template"].split("\n") if "ne bloquent jamais" in x]
+        self.assertTrue(o, "la consigne trie ce que le Code peut régler")
+        sch = steps("impl_chain")["orchestrateur"]["output_format"]["schema"]
+        self.assertEqual(sch["properties"]["hors_code"]["items"]["properties"]["pourquoi"]["enum"], ["hors_depot", "environnement", "choix_produit"])
+        self.assertNotIn("hors_code", sch["required"])  # une réponse sans le champ reste valide
+
     def test_recap_for_the_pr_gate_lists_postes_and_flags_names_missing_from_the_branch(self):
         """Ta gate PR : un récap poste par poste (pas le JSON brut de la livraison), et les chemins ou noms cités par un
         poste mais absents de la branche (essai DM-7545 : Besoin et Sécurité inventaient SharedSecretHeaderTokenProvider)."""

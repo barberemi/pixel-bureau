@@ -256,6 +256,8 @@ def points_md():
             rows.append(f"- {'**Bloquant** ' if kind == 'bloquant' else ''}({NOMS.get(x.get('poste'), x.get('poste'))}) {where}"
                         f"{cellule(x.get('probleme'), 600)}" + (f" ; piste : {cellule(x.get('correction'), 600)}" if x.get("correction") else ""))
     rows += [f"- (Code) `{f}` : doc refusée par le garde-fou de Kronn (faux positif possible), à relire" for f in docs_rejetees()]
+    rows += [f"- **À faire hors du dépôt** : {cellule(x.get('quoi'), 600)}" for x in (load("orchestrateur.json") or {}).get("hors_code") or []
+             if isinstance(x, dict) and x.get("quoi") and x.get("pourquoi") == "hors_depot"]
     if not rows:
         return ""
     more = f"\n- … et {len(rows) - 15} autres (rapports des contrôles)" if len(rows) > 15 else ""
