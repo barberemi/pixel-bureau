@@ -11,6 +11,7 @@ Kronn 0.15.1 affiche le message d'une gate en **texte brut**, dans une boîte de
 ```
 🟠 À REGARDER · <référence>
 <le verdict en une phrase, les comptes>
+◦ ✓ <puce> · ⚠ <puce> · <puce>
 
 ⚠ <alerte, une par ligne, s'il y en a>
 
@@ -29,9 +30,20 @@ Kronn 0.15.1 affiche le message d'une gate en **texte brut**, dans une boîte de
 
 - **La pastille** : 🟢 (prêt), 🟠 (à regarder), 🔴 (risqué). Le libellé est libre (« 2 LEÇONS », « RÉPONSE PRÊTE ») ; la page colore d'après l'emoji.
 - **Le verdict** dit ce que l'agent propose et ce qui doit faire hésiter, sans chemin complet ni commande.
+- **Les puces** (facultatives, `carte(…, puces=[(ton, texte)])`) : quelques tags courts sous le verdict, « ✓ » vert (ce qui va bien), « ⚠ » orange (ce qui demande l'attention), sans signe : neutre. Kronn les montre telles quelles, la page en pastilles.
 - **Les boutons** disent la conséquence réelle (« postée en fil sous ton nom », « rien n'est créé dans Jira »).
 - **L'essentiel** : une icône par nature (⚠ à trancher, 💬 réponse, ⏭ hors périmètre, ✅ fait…), triée par attention.
-- **Les sections** suivent l'essentiel : dans la page du Bureau, l'essentiel est ouvert et les autres sections sont repliées.
+- **Les sections** suivent l'essentiel. Le titre « nom · compte » : dans la page, le compte passe à droite (+N en vert, −N en rouge).
+
+## Dans la page du Bureau
+
+`gateFmt` met la carte en page, au plus près de la maquette des gates lisibles : pastille, référence et temps de lecture estimé, verdict (coupé à trois lignes), puces, alertes, l'essentiel en colonne (icône, « réf : texte » sur deux lignes), puis les sections, la première ouverte, les autres repliées. **La question et les conséquences des boutons ne s'affichent pas** : elles servent à Kronn, qui n'a que le texte ; dans la page, les vrais boutons sont en bas de la carte (`gateCard`).
+
+Rendus reconnus dans une section :
+- **le diff** : une ligne « chemin  +N −M » ouvre la barre du fichier ; les numéros de ligne sont lus dans les `@@` ;
+- **« Ce qui sera posté »** : une bulle Teams, sous ton nom, avec la mention 🤖 ;
+- **des étapes** « 1. … » : une par ligne, « : ta validation » devient « toi » à droite, sinon « auto » ;
+- **les tickets** : un essentiel fait de lignes « 🎫 T1 · titre · type · points · composant » devient des cartes de ticket, et « ━━ T1 ━━ » dans une section aussi.
 
 ## Écrire une gate
 

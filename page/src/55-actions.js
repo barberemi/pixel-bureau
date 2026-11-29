@@ -125,30 +125,64 @@ function renderLoneGate(side,run){
   if(!g){const n=document.createElement('div');n.className='note';n.textContent='Cette validation n\'attend plus (déjà décidée).';side.appendChild(n);return;}
   gateCard(side,{run:g.run,wf_name:g.wf_name,_s:ms(g.since)},null);
 }
-// une gate écrite en « carte de décision » (pr_update.fix_diff) : 1re ligne « 🟠 À REGARDER · <réf> », le verdict, des
-// alertes ⚠, « ▶ <question> » et la conséquence de chaque bouton, puis des sections « ── titre ── » ; ici : pastille
-// colorée, verdict en gras, l'essentiel ouvert, le reste replié, diff rouge et vert. Une autre gate : null (texte brut)
+// une gate écrite en « carte de décision » (_gate.carte, docs/conventions/gates.md) : 1re ligne « 🟠 À REGARDER · <réf> »,
+// le verdict, les puces « ◦ ✓ a · ⚠ b · c », des alertes, « ▶ <question> » et la conséquence de chaque bouton, puis des
+// sections « ── titre ── ». Ici, comme la maquette : pastille, référence et temps de lecture, verdict, puces colorées,
+// alertes, l'essentiel en colonne (icône, texte) ; la question et les conséquences, pour Kronn qui n'a que le texte, ne
+// s'affichent pas : les vrais boutons sont en bas de la carte (gateCard). Puis les sections, la première ouverte : titre
+// avec son compte à droite, diff à barre de fichier et numéros de ligne, et des aperçus (bulle Teams de « Ce qui sera
+// posté », cartes de ticket, étapes de « La suite »). Une autre gate : null (texte brut)
 const GATE_PILL={'🟢':'ok','🟠':'warn','🔴':'err'};
 function gateFmt(msg){
   const lines=String(msg||'').split('\n'), m=/^(🟢|🟠|🔴) (.+?) · (.+)$/u.exec(lines[0]||'');
   if(!m)return null;
   const secs=[{title:null,lines:[]}];
   for(const ln of lines.slice(1)){const h=/^── (.+) ──$/.exec(ln);if(h)secs.push({title:h[1],lines:[]});else secs[secs.length-1].lines.push(ln);}
-  const top=secs[0].lines, qi=top.findIndex(l=>l.startsWith('▶ ')), head=qi<0?top:top.slice(0,qi);
-  const verdict=head.find(l=>l.trim()&&!/^(⚠|🚫)/u.test(l))||'', warns=head.filter(l=>/^(⚠|🚫)/u.test(l));
-  const btns=qi<0?[]:top.slice(qi+1).filter(l=>/^\s+\S/.test(l)).map(l=>l.trim());
-  // une ligne indentée de deux espaces : du diff (ajout, retrait, en-tête de bloc), dans toute section ; sinon du texte,
-  // ou le fichier et le commit dans « Le changement » et « Description »
-  const files=t=>/^(Le changement|Description)/.test(t);
-  const dl=(l,t)=>{if(!/^ {2}/.test(l))return `<div class="${files(t)?'gf-f':'gf-i'}">${esc(l)||'&nbsp;'}</div>`;const x=l.slice(2);
-    const k=/^\+/.test(x)?'a':/^-/.test(x)?'d':/^@@/.test(x)?'h':'';return `<div class="gf-l${k?' gf-'+k:''}">${esc(x)||'&nbsp;'}</div>`;};
-  const body=sec=>{const ls=sec.lines.filter((l,i,a)=>l.trim()||i<a.length-1&&a[i+1].trim());
-    return `<div class="gf-diff">${ls.map(l=>dl(l,sec.title)).join('')}</div>`;};
-  return `<div class="gm gf"><div class="gf-v"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><b>${esc(verdict)}</b></div>`
-    +`<div class="gf-ref">${esc(m[3])}</div>`+warns.map(w=>`<div class="gf-w">${esc(w)}</div>`).join('')
-    +(qi<0?'':`<div class="gf-q">${esc(top[qi].slice(2))}</div><div class="gf-b">${btns.map(b=>`<div>${esc(b)}</div>`).join('')}</div>`)
-    +secs.slice(1).map((sec,i)=>i===0?`<div class="gf-s"><div class="gf-t">${esc(sec.title)}</div>${body(sec)}</div>`
-      :`<details class="gf-s"><summary class="gf-t">${esc(sec.title)}</summary>${body(sec)}</details>`).join('')+'</div>';
+  const top=secs[0].lines, qi=top.findIndex(l=>l.startsWith('▶ ')), head=(qi<0?top:top.slice(0,qi)).filter(l=>l.trim());
+  // le verdict, les puces, puis chaque ligne avant la question est une alerte (⚠, 🚫, ⚡ annonce du rejeu, ℹ, ✂, 🔎, 🧪 simulation…)
+  const verdict=head[0]||'', chipL=head.slice(1).find(l=>l.startsWith('◦ ')), warns=head.slice(1).filter(l=>l!==chipL);
+  const chips=chipL?chipL.slice(2).split(' · ').map(c=>{const k=c.startsWith('✓ ')?'ok':c.startsWith('⚠ ')?'warn':'';
+    return `<span class="gf-c${k?' gf-c-'+k:''}">${esc(k?c.slice(2):c)}</span>`;}).join(''):'';
+  // le titre d'une section : le nom à gauche, ce qui suit le dernier « · » à droite ; +N en vert, −N en rouge
+  const pm=s=>esc(s).replace(/\+(\d+)/g,'<b class="gf-na">+$1</b>').replace(/−(\d+)/g,'<b class="gf-nd">−$1</b>');
+  const tt=t=>{const i=t.lastIndexOf(' · ');return i<0?`<span>${esc(t)}</span>`:`<span>${esc(t.slice(0,i))}</span><span class="gf-tc">${pm(t.slice(i+3))}</span>`;};
+  // un élément de l'essentiel : l'icône dans sa colonne, « réf : texte » en deux lignes ; « + N autre(s) » en note
+  const item=l=>{const x=/^(\S+)\s+(.*)$/u.exec(l);if(!x||/^[+\w]/.test(x[1]))return `<div class="gf-n">${esc(l)}</div>`;
+    const r=/^(.{1,70}?) : (.+)$/.exec(x[2]);
+    return `<div class="gf-it"><i>${esc(x[1])}</i><span>${r?`<small>${esc(r[1])}</small>`:''}${esc(r?r[2]:x[2])}</span></div>`;};
+  // une carte de ticket (ticket.apercus) : « 🎫 T1 · titre · Story · 8 pts · composant[ · bloqué par T1] »
+  const tcard=l=>{const p=l.replace(/^🎫\s*/u,'').split(' · '), blk=p.find(x=>x.startsWith('bloqué'));
+    return `<div class="gf-tk"><div class="gf-tk-top"><span>${esc([p[0],p[2],p[4]].filter(Boolean).join(' · '))}</span><span>${esc(p[3]||'')}</span></div><b>${esc(p[1]||'')}</b>${blk?`<span class="gf-c gf-c-warn">${esc(blk)}</span>`:''}</div>`;};
+  // du texte et du diff (ligne indentée de deux espaces) : une barre par fichier (« chemin  +N −M ») et le numéro de chaque
+  // ligne, lu dans les @@ (l'ancien pour un retrait, le nouveau sinon)
+  const diff=ls=>{let o='',bar=null,box=[],n=0,a=0,hk=false;
+    const flush=()=>{if(box.length)o+=`<div class="gf-dx">${bar?`<div class="gf-fh"><span>${esc(bar[0])}</span><span>${pm(bar[1])}</span></div>`:''}${box.join('')}</div>`;box=[];};
+    for(const l of ls){
+      const f=/^(\S.*?) {2}(\+\d+ −\d+)$/.exec(l);
+      if(f){flush();bar=[f[1],f[2]];hk=false;continue;}
+      if(!/^ {2}/.test(l)){flush();bar=null;hk=false;if(l.trim())o+=`<div class="${/^Commit : /.test(l)?'gf-cm':'gf-i'}">${esc(l)}</div>`;continue;}
+      const x=l.slice(2), h=/^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(x);
+      if(h){n=+h[1];a=+h[2];hk=true;box.push(`<div class="gf-r gf-rh"><span class="gf-ln">⋯</span><span>${esc(x)}</span></div>`);continue;}
+      const k=x[0]==='+'?'a':x[0]==='-'?'d':'', ln=!hk?'':k==='d'?n++:k==='a'?a++:(n++,a++);
+      box.push(`<div class="gf-r${k?' gf-r'+k:''}"><span class="gf-ln">${ln}</span><span>${esc(x)||'&nbsp;'}</span></div>`);}
+    flush();return o;};
+  const full=sec=>sec.lines.filter(l=>l.trim());
+  const body=sec=>{const ls=sec.lines.filter((l,i,a)=>l.trim()||i<a.length-1&&a[i+1].trim()), fl=full(sec);
+    if(/^Ce qui sera posté/.test(sec.title))return `<div class="gf-teams"><div class="gf-from"><span class="gf-av">Toi</span><span>réponse dans le fil Teams</span></div>${fl.map(l=>`<div>${esc(l)}</div>`).join('')}<div class="gf-sig">Généré de manière automatique 🤖</div></div>`;
+    if(fl.length&&fl.every(l=>/^\d+\. /.test(l)))return `<div class="gf-steps">${fl.map(l=>{const y=/^(\d+)\. (.+?)(?: : (ta validation))?$/.exec(l);
+      return `<div><span class="gf-sn">${y[1]}</span><span>${esc(y[2])}</span><span class="gf-st${y[3]?' gf-st-me':''}">${y[3]?'toi':'auto'}</span></div>`;}).join('')}</div>`;
+    if(fl.some(l=>/^━━ /.test(l))){const cs=[];for(const l of fl){if(/^━━ /.test(l))cs.push([l.replace(/━/g,'').trim()]);else if(cs.length)cs[cs.length-1].push(l);}
+      return `<div class="gf-tks">${cs.map(c=>`<div class="gf-tk"><div class="gf-tk-top"><span>${esc(c[0])}${c[2]?' · '+esc(c[2]):''}</span></div><b>${esc((c[1]||'').replace(/^🎫\s*/u,''))}</b>${c.slice(3).map(x=>`<span class="gf-tkd">${esc(x)}</span>`).join('')}</div>`).join('')}</div>`;}
+    return diff(ls);};
+  const ess=secs[1]&&/^L'essentiel/.test(secs[1].title)?secs[1]:null, el=ess?full(ess):[], tk=el.length&&el.every(l=>/^🎫/u.test(l));
+  // le temps de lecture de ce qui est ouvert d'office : verdict, puces, alertes, l'essentiel (≈ 18 caractères par seconde)
+  const lu=[verdict,chipL||'',...warns,...el].join(' ').length, s=Math.max(5,Math.round(lu/18/5)*5);
+  const v=verdict.length>220?`<details class="gf-more"><summary><span class="gf-v gf-clamp">${esc(verdict)}</span><span class="gf-lt">Lire tout</span></summary></details>`
+    :`<div class="gf-v">${esc(verdict)}</div>`;
+  return `<div class="gm gf"><div class="gf-head"><div class="gf-h1"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><span class="gf-ref">${esc(m[3])}</span><span class="gf-rt">lecture ≈ ${s} s</span></div>${v}${chips?`<div class="gf-chips">${chips}</div>`:''}</div>`
+    +warns.map(w=>`<div class="gf-w${/^(⚠|🚫)/u.test(w)?' gf-wa':''}">${esc(w)}</div>`).join('')
+    +(ess?`<div class="gf-s"><div class="gf-t">${tt((tk?'Les tickets':ess.title)+' · '+el.filter(l=>!/^\+ \d/.test(l)).length)}</div>${tk?`<div class="gf-tks">${el.map(tcard).join('')}</div>`:`<div class="gf-key">${el.map(item).join('')}</div>`}</div>`:'')
+    +secs.slice(ess?2:1).map((sec,i)=>`<details class="gf-s"${i===0?' open':''}><summary class="gf-t">${tt(sec.title)}</summary>${body(sec)}</details>`).join('')+'</div>';
 }
 // carte de décision d'une gate : trois boutons directs (approuver, rejeter, changements, #45), chacun lié à sa ligne de
 // gates.grows ; chacun ouvre la carte Kronn (workflow « Le Bureau · décision gate ») pour un commentaire et Lancer

@@ -492,6 +492,7 @@ def mep_carte(step, p, st, dry, sortie):
     tag, ref = st.get("tag") or "?", f"{p['short']}#{st.get('pr')} · mise en prod" + (" · simulation" if dry == "oui" else "")
     al = ["🧪 Simulation : rien n'est poussé, mergé, créé ni déployé ; Jira n'est pas touché."] if dry == "oui" else []
     det = [("Détails", sortie)]
+    sim = [("warn", "simulation")] if dry == "oui" else []
     if step == "tag":
         ok, rv = st.get("review") == "APPROVED", REVUE.get(st.get("review"), st.get("review") or "pas de relecture")
         suite = "\n".join(["1. Rebase et squash sur " + (st.get("base") or "main") + ", annonce Teams", "2. La CI, puis le merge : ta validation",
@@ -502,24 +503,25 @@ def mep_carte(step, p, st, dry, sortie):
                       ("✏️", "Changements", "relance la lecture de la PR"), REFUS],
                      [f"🎫 Ticket {st.get('ticket')} · {st.get('type') or 'type inconnu (fonctionnalité)'}", f"🌿 {st.get('branch')} → {st.get('base')}",
                       f"🚀 Déploiements : {p['staging_workflow'] or 'pas de staging'} puis {p['prod_workflow']}"],
-                     [("La suite", suite)] + det, al + ([] if ok else [f"⚠ PR {rv} : vérifie les approbations avant de lancer."]))
+                     [("La suite", suite)] + det, al + ([] if ok else [f"⚠ PR {rv} : vérifie les approbations avant de lancer."]),
+                     puces=[("ok" if ok else "warn", f"PR {rv}"), (None, f"{st.get('ticket')} ({st.get('type') or '?'})"), (None, f"{st.get('tag_prev')} → {tag}")] + sim)
     if step == "citest":
         ci = p["mep"].get("ci_workflow")
         return carte("pret" if ci else "regarder", ref, f"La CI {ci} est verte sur le commit final. Vérifie les approbations de la PR." if ci
                      else "Pas de CI déclarée pour ce projet (mep.ci_workflow) : rien n'a été testé ici.", "On merge la PR (rebase) ?",
                      [("✅", "Approuver", f"{p['short']}#{st.get('pr')} mergée en rebase sur {st.get('base')}"), REFUS],
-                     sections=det, alertes=al, libelle="TESTS VERTS" if ci else "SANS CI")
+                     sections=det, alertes=al, libelle="TESTS VERTS" if ci else "SANS CI", puces=[(None, tag)] + sim)
     if step == "merge":
         return carte("pret", ref, f"{p['short']}#{st.get('pr')} mergée en rebase sur {st.get('base')}.", f"On crée la release {tag} et on déploie en staging ?",
                      [("✅", "Approuver", f"release « {tag} - {st.get('ticket')} » (notes générées), puis {p['staging_workflow'] or 'pas de staging'}"), REFUS],
-                     sections=det, alertes=al, libelle="MERGÉE")
+                     sections=det, alertes=al, libelle="MERGÉE", puces=[(None, tag)] + sim)
     if step == "staging":
         url = p["mep"].get("staging_url")
         return carte("pret" if p["staging_workflow"] else "regarder", ref,
                      (f"Staging déployé ({p['staging_workflow']}, tag {tag})." if p["staging_workflow"] else "Pas de staging pour ce projet.")
                      + (f" À vérifier : {url}" if url else ""), "On déploie en PRODUCTION ?",
                      [("✅", "Approuver", f"{p['prod_workflow']} lancé avec le tag {tag}"), REFUS],
-                     sections=det, alertes=al, libelle="STAGING DÉPLOYÉ" if p["staging_workflow"] else "SANS STAGING")
+                     sections=det, alertes=al, libelle="STAGING DÉPLOYÉ" if p["staging_workflow"] else "SANS STAGING", puces=[(None, tag)] + sim)
     prs = [ln[2:] for ln in sortie.splitlines() if ln.startswith("- ")]
     ouvertes = [x for x in prs if "encore ouverte" in x]
     return carte("regarder" if ouvertes else "pret", ref, f"{p['short']}#{st.get('pr')} est en prod ({tag}). Le ticket {st.get('ticket')} est-il terminé ?",
@@ -527,7 +529,8 @@ def mep_carte(step, p, st, dry, sortie):
                  [("✅", "Approuver", "ticket terminé : retour IA, puis statut de fin (en simulation, rien n'est écrit dans Jira)"),
                   ("✏️", "Changements", "pas encore : le ticket reste en l'état, le run finit en succès"),
                   ("⛔", "Rejeter", "à éviter : le run finirait en échec alors que la mise en prod a réussi")],
-                 [f"⚠ {x.replace('**', '')}" for x in ouvertes] + [f"✅ {x}" for x in prs if x not in ouvertes], det, al, libelle="EN PROD")
+                 [f"⚠ {x.replace('**', '')}" for x in ouvertes] + [f"✅ {x}" for x in prs if x not in ouvertes], det, al, libelle="EN PROD",
+                 puces=[("ok", f"en prod {tag}"), ("warn", f"{len(ouvertes)} PR encore ouverte(s)" if ouvertes else "")] + sim)
 
 
 CARTES = ("tag", "citest", "merge", "staging", "prod")

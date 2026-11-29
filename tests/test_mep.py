@@ -95,6 +95,7 @@ class MepTest(unittest.TestCase):
         head = r.stdout.splitlines()
         self.assertRegex(head[0], r"^(🟢 PRÊT|🟠 À REGARDER) · site-web#16 · mise en prod$")
         self.assertIn("Release 2.4.0 → 2.4.1", head[1])
+        self.assertRegex(head[2], r"^◦ (✓|⚠) PR .+ · DM-7801 \(.+\) · 2\.4\.0 → 2\.4\.1$", "les puces sous le verdict")
         self.assertIn("▶ On lance la mise en prod ?", r.stdout.split("── L'essentiel ──")[0])
         self.assertLess(r.stdout.index("── La suite ──"), r.stdout.index("── Détails ──"))
         r = self.mep("rebase")
