@@ -374,7 +374,7 @@
      "type": "Gate"
     },
     "description": "✋ Ton plan : ce que la chaîne a compris, les questions à trancher et le plan ; rien n'est codé ni écrit dans Jira avant ton accord.",
-    "gate_message": "## ✋ Plan pour {{ticket}} (mode {{mode}})\n\n### Ce que j'ai compris\n\n{{steps.compris.data.stdout ?? \"(absent)\"}}\n\n### Le plan\n\n{{steps.orchestrateur_plan.data.apercu ?? \"(absent)\"}}\n\n**Contrôles prévus** : {{steps.orchestrateur_plan.data.postes ?? \"(absent)\"}}\n\n---\n**Approuver** : en Plan seulement, le plan part en commentaire du ticket ; en mode complet ou essai, le code commence. **Changements** : corrige, réponds aux questions ou précise ; le poste Plan repart avec ton message, puis l'orchestrateur refait le plan (autant de tours que tu veux). **Rejeter** : on arrête (ou ce dépôt n'est pas concerné).",
+    "gate_message": "🟠 TON PLAN · {{ticket}} · mode {{mode}}\n{{steps.orchestrateur_plan.data.resume ?? \"Le plan de l'orchestrateur, à relire.\"}}\n\n▶ On part sur ce plan ?\n  ✅ Approuver : en Plan seulement, le plan part en commentaire du ticket ; en mode complet ou essai, le code commence\n  ✏️ Changements : corrige, réponds aux questions ou précise ; le poste Plan repart avec ton message, puis l'orchestrateur refait le plan (autant de tours que tu veux)\n  ⛔ Rejeter : on arrête (ou ce dépôt n'est pas concerné)\n\n── Ce que j'ai compris ──\n{{steps.compris.data.stdout ?? \"(absent)\"}}\n\n── Le plan ──\n{{steps.orchestrateur_plan.data.apercu ?? \"(absent)\"}}\n\n── Contrôles prévus ──\n{{steps.orchestrateur_plan.data.postes ?? \"(absent)\"}}",
     "gate_request_changes_target": "cadrage"
    },
    {
@@ -584,7 +584,7 @@
      "type": "Gate"
     },
     "description": "La chaîne ne s'en sort pas seule : à toi de trancher.",
-    "gate_message": "## 🧑‍⚖️ {{ticket}} : la chaîne demande un humain\n\n{{steps.orchestrateur.data.resume ?? \"(absent)\"}}\n\n**Ce qui bloque** :\n{{steps.orchestrateur.data.consignes ?? \"(absent)\"}}\n\n---\n**Approuver** : on livre quand même en PR brouillon (les bloquants y sont listés). **Changements** : ta consigne repart au poste Code. **Rejeter** : on arrête (la branche reste locale).",
+    "gate_message": "🔴 À TRANCHER · {{ticket}} · la chaîne demande un humain\n{{steps.orchestrateur.data.resume ?? \"(absent)\"}}\n\n▶ On livre quand même ?\n  ✅ Approuver : on livre quand même en PR brouillon (les bloquants y sont listés)\n  ✏️ Changements : ta consigne repart au poste Code\n  ⛔ Rejeter : on arrête (la branche reste locale)\n\n── Ce qui bloque ──\n{{steps.orchestrateur.data.consignes ?? \"(absent)\"}}",
     "gate_request_changes_target": "code"
    },
    {
@@ -639,7 +639,7 @@
      "type": "Gate"
     },
     "description": "Relis la PR brouillon (revue IA traitée) avant qu'elle parte en relecture humaine.",
-    "gate_message": "## 👀 PR de {{ticket}} prête en brouillon\n\n{{steps.recap.data.stdout ?? \"(absent)\"}}\n\n---\n**Approuver** : la PR sort du brouillon, les relecteurs sont demandés, le lien va dans le ticket. **Changements** : ta consigne repart au poste Code (puis contrôles et livraison). **Rejeter** : on s'arrête là, la PR reste en brouillon.",
+    "gate_message": "🟢 PR PRÊTE · {{ticket}} · en brouillon\n{{steps.orchestrateur.data.resume ?? \"La PR est livrée en brouillon ; le récap des postes suit.\"}}\n\n▶ On sort la PR du brouillon ?\n  ✅ Approuver : la PR sort du brouillon, les relecteurs sont demandés, le lien va dans le ticket\n  ✏️ Changements : ta consigne repart au poste Code (puis contrôles et livraison)\n  ⛔ Rejeter : on s'arrête là, la PR reste en brouillon\n\n── Le récap des postes ──\n{{steps.recap.data.stdout ?? \"(absent)\"}}",
     "gate_request_changes_target": "code"
    },
    {

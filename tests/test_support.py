@@ -250,9 +250,10 @@ class SupportTest(unittest.TestCase):
         self.assertEqual(body["project_id"], FIXTURE["kronn"]["project_id"], "la discussion du run est dans son projet (room_id)")
         self.assertIn("Le flux RSS FR est vide", body["initial_prompt"])
         r = self.run_("draft", "run-1", stdin="**🔎 Cause : le cron a échoué à 8h.**\n\n🛠️ Action : relancé à 11h20.\n_Généré de manière automatique 🤖_\n")
-        self.assertEqual(r.stdout, "🔎 Cause : le cron a échoué à 8h.\n🛠️ Action : relancé à 11h20.\n", "mention retirée, ajoutée au post")
+        self.assertTrue(r.stdout.startswith("🟢 RÉPONSE PRÊTE · Support · réponse au fil Teams\n🔎 Cause : le cron a échoué à 8h."), r.stdout[:120])
+        self.assertEqual(r.stdout.split("── Ce qui sera posté ──\n")[1].split("\n\n── ")[0].strip(), "🔎 Cause : le cron a échoué à 8h.\n🛠️ Action : relancé à 11h20.", "mention retirée, ajoutée au post")
         r = self.run_("draft", "run-1", stdin="J'ai terminé l'investigation. Voici la réponse :\n🔎 Cause : x.\n❓ Question : et en QAT ?\nJe publie cette réponse ?\n")
-        self.assertEqual(r.stdout, "🔎 Cause : x.\n❓ Question : et en QAT ?\n", "rien avant la première section ni après la dernière")
+        self.assertEqual(r.stdout.split("── Ce qui sera posté ──\n")[1].split("\n\n── ")[0].strip(), "🔎 Cause : x.\n❓ Question : et en QAT ?", "rien avant la première section ni après la dernière")
         r = self.run_("draft", "run-1", stdin="L'agent d'exploration tourne en arrière-plan, j'attends ses résultats.")
         self.assertEqual(r.returncode, 3, "des notes d'avancement ne sont pas une réponse : retour à l'agent (exit_3)")
         self.run_("draft", "run-1", stdin="🔎 Cause : x")
@@ -315,11 +316,14 @@ class SupportTest(unittest.TestCase):
         self.run_("rapport", "relecture", "101", stdin="VERDICT : revoir\nEncore.")
         r = self.run_("draft", "run-1", "101")
         self.assertEqual(r.returncode, 0, "deux renvois au plus : la réponse part à ta validation")
-        self.assertTrue(r.stdout.startswith("🔎 Cause : le cron de 8h a échoué.\n🛠️ Action : relancé."))
-        self.assertIn("Remarques de la relecture restées :\nEncore.", r.stdout)
+        self.assertTrue(r.stdout.startswith("🟠 À RELIRE · "), r.stdout[:80])
+        self.assertTrue(r.stdout.split("── Ce qui sera posté ──\n")[1].split("\n\n── ")[0].strip().startswith("🔎 Cause : le cron de 8h a échoué.\n🛠️ Action : relancé."))
+        self.assertIn("── Remarques de la relecture restées ──\nEncore.", r.stdout)
         self.assertEqual(self.cache()["runs"]["run-1"]["draft"], "🔎 Cause : le cron de 8h a échoué.\n🛠️ Action : relancé.")
         self.assertEqual(self.run_("post", "run-1", stdin=r.stdout).returncode, 0)
         self.assertNotIn("Remarques", self.srv.st["posts"][-1][1]["body"]["content"], "les remarques ne partent jamais dans Teams")
+        self.assertNotIn("À RELIRE", self.srv.st["posts"][-1][1]["body"]["content"], "la carte de la gate ne part jamais dans Teams")
+        self.assertIn("le cron de 8h a échoué", self.srv.st["posts"][-1][1]["body"]["content"], "la réponse seule")
         # la caserne : l'état des postes d'après les étapes du parent
         self.srv.st["runs"] = [{"id": "run-9", "status": "Running", "started_at": ago(0), "trigger_context": {"type": "manual", "message_id": "102"},
                                 "step_results": [{"step_name": "open", "status": "Success"}, {"step_name": "tri", "status": "Success"},
@@ -436,7 +440,7 @@ class SupportTest(unittest.TestCase):
         cfg2 = dict(cfg, support=dict(cfg["support"], postes={"cause": {"tier": "reasoning", "model": "opus", "skills": ["debugging"]}}))
         cause = templates.render(json.loads(Path(ROOT, "workflows", "templates", "support_cause.json").read_text()), cfg2)["steps"][1]
         self.assertEqual((cause["agent_settings"]["tier"], cause["agent_settings"]["model"], cause["skill_ids"]), ("reasoning", "opus", ["debugging"]))
-        self.assertTrue(steps["gate"]["gate_message"].startswith("{{steps.draft.data.stdout}}\n\n---\n"), "la page coupe au ---")
+        self.assertEqual(steps["gate"]["gate_message"], "{{steps.draft.data.stdout}}", "la carte de décision écrite par draft")
         # le dataset support est un vrai objet (sortie JSON d'une étape CollectApiData), jamais le texte d'un stdout : Kronn y
         # relit la ligne cliquée (threads.find(id)) pour la liaison de « Investiguer », sinon « expected an object at threads »
         self.assertEqual(steps["draft"]["on_result"][0]["action"], {"type": "Goto", "step_name": "reponse", "max_iterations": 4})

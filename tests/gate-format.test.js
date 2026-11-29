@@ -48,7 +48,7 @@ test('la carte : pastille, verdict, alerte, question et conséquence des boutons
 
 test('l\'essentiel ouvert, le changement et les détails repliés ; diff rouge et vert, texte échappé', () => {
   const h = fmt(MSG);
-  assert.match(h, /<div class="gf-s"><div class="gf-t">L&#39;essentiel<\/div><div class="gf-i">💬 Path/);
+  assert.match(h, /<div class="gf-s"><div class="gf-t">L&#39;essentiel<\/div><div class="gf-diff"><div class="gf-i">💬 Path/);
   assert.match(h, /<details class="gf-s"><summary class="gf-t">Le changement · 1 fichier\(s\), \+1 −1<\/summary>/);
   assert.match(h, /<details class="gf-s"><summary class="gf-t">Détails<\/summary>/);
   assert.match(h, /<div class="gf-l gf-d">-de la PR<\/div>/);
@@ -61,4 +61,14 @@ test('pastille verte ou rouge ; une autre gate : null (texte brut, comme avant)'
   assert.match(fmt(MSG.replace('🟠 À REGARDER', '🟢 PRÊT')), /gf-pill gf-ok">PRÊT/);
   assert.match(fmt(MSG.replace('🟠 À REGARDER', '🔴 RISQUÉ')), /gf-pill gf-err">RISQUÉ/);
   assert.equal(fmt('## ✋ Plan pour DM-1 (mode complet)\n\n### Ce que j\'ai compris'), null);
+});
+
+test('une fiche de la mémoire du soir : ses lignes indentées en diff, dans une section à son nom', () => {
+  const h = fmt(['🟢 1 LEÇON · Mémoire du soir du 29/11', '1 leçon à valider : la revue cite le ticket.', '',
+    '▶ Les agents lisent ces fiches dès leur prochain run ?', '  ✅ Approuver : fiches réécrites', '', '── L\'essentiel ──',
+    '📝 Fiche revue : bloquant de #2105', '', '── Fiche revue · +1 −0 ──', '  @@ -1,2 +1,3 @@', '   # Mémoire · revue',
+    '  +- [avis] Cite le critère tel qu\'il est écrit dans Jira'].join('\n'));
+  assert.match(h, /gf-pill gf-ok">1 LEÇON</);
+  assert.match(h, /<summary class="gf-t">Fiche revue · \+1 −0<\/summary><div class="gf-diff"><div class="gf-l gf-h">@@/);
+  assert.match(h, /<div class="gf-l gf-a">\+- \[avis\] Cite le critère/);
 });

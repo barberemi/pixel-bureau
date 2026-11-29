@@ -48,6 +48,7 @@ critique, tes retours datés et les tickets créés. Jamais au prix de l'étape 
 """
 import datetime, glob, json, os, re, sys, unicodedata
 from _lib import CFG, get, read_json, readable, refresh, write_json
+from _gate import carte
 from _memoire import MEM_TITRE, memoire_texte
 
 SPRINTS = {"backlog": "Backlog", "next": "Sprint suivant"}
@@ -924,67 +925,66 @@ GATE_FULL = 3500  # au-delà, la gate ne garde que le récap (le relevé des gat
 
 
 def apercus(run):
-    """Le message du tampon : le récap des tickets (une ligne chacun) et les réserves de la critique, puis leur détail
-    s'il tient en GATE_FULL caractères ; sinon le détail de chaque ticket est au 2e étage du Bureau, au clic sur sa carte."""
-    d, t = dget(run, "demande.json") or {}, (dget(run, "tickets.json") or {}).get("tickets") or []
-    pts = lambda x: str(x.get("points") or d.get("points") or "1")
-    comp = lambda x: str(x.get("composant") or "") or ((d.get("composants") or [""])[0])
-    print(f"{len(t)} ticket(s) à créer :")
+    """Le message du tampon, en carte de décision (_gate, docs/conventions/gates.md) : un ticket par ligne, les réserves de
+    la critique en alertes, puis les écarts avec Jira, les doublons, les conseils, le registre et le détail des tickets
+    s'il tient en GATE_FULL caractères (sinon au 2e étage du Bureau, au clic sur sa carte)."""
+    d, tj = dget(run, "demande.json") or {}, dget(run, "tickets.json") or {}
+    t = tj.get("tickets") or []
+    pts = lambda x: str(x.get("points") or d.get("points") or "1")  # noqa: E731
+    comp = lambda x: str(x.get("composant") or "") or ((d.get("composants") or [""])[0])  # noqa: E731
+    lignes = [f"🎫 T{i + 1} · {(x.get('summary') or '(sans titre)').strip()} · {d.get('type') or '?'} · {number(pts(x)):g} pts · "
+              f"{comp(x) or 'sans composant'}{bloque(x)}" for i, x in enumerate(t)]
+    total = sum(number(pts(x)) for x in t)
+    alertes, sections, motifs = [], [], []
     if d.get("parent_de"):
-        print(f"Parent : {d.get('parent')}, l'épic de {d['parent_de']} (Jira n'accepte qu'une épic pour parent)")
-    for i, x in enumerate(t):
-        print(f"T{i + 1} · {(x.get('summary') or '(sans titre)').strip()} · {d.get('type') or '?'} · {number(pts(x)):g} pts · {comp(x) or 'sans composant'}{bloque(x)}")
-    hors = (dget(run, "tickets.json") or {}).get("hors_liste") or []
+        alertes.append(f"ℹ Parent : {d.get('parent')}, l'épic de {d['parent_de']} (Jira n'accepte qu'une épic pour parent)")
+    hors = tj.get("hors_liste") or []
     if hors:
-        print(f"\n✂ {len(hors)} livrable(s) hors de cette liste ({MAX_TICKETS} tickets au plus par intention), à lancer dans une autre intention :")
-        for x in hors:
-            print(f"- {x}")
-        print()
-    if any(x.get("bloque_par") for x in t):
-        print(f"Liens Jira « {link_type()} » posés à la création, dans ce sens (« bloqué par » : à livrer avant).")
-    if labels():
-        print("Labels : " + ", ".join(labels()))
+        alertes.append(f"✂ {len(hors)} livrable(s) hors de cette liste ({MAX_TICKETS} tickets au plus), à lancer dans une autre intention : "
+                       + " ; ".join(str(x) for x in hors))
+        motifs.append(f"{len(hors)} livrable(s) laissé(s) hors liste")
     c = dget(run, "critique.json") or {}
-    if c.get("version") == (dget(run, "tickets.json") or {}).get("version"):
+    if c.get("version") == tj.get("version"):
         qui = lambda n: "découpage" if n.get("ticket") in (0, "0") else "T" + str(n.get("ticket"))  # noqa: E731
-        if c.get("verdict") == "a_retoucher":
-            # tours épuisés sans accord : la critique garde ses réserves, le tampon les montre plutôt que de les taire
-            print("\n⚠ La critique a encore des réserves bloquantes (à toi de trancher, « Changements » pour les corriger) :")
-            for n in c.get("notes") or []:
-                if n.get("gravite") != "conseil":
-                    print(f"- {qui(n)} : {n.get('note')}")
+        if c.get("verdict") == "a_retoucher":  # tours épuisés sans accord : les réserves restent, à toi de trancher
+            res = [n for n in c.get("notes") or [] if n.get("gravite") != "conseil"]
+            alertes += [f"⚠ Réserve de la critique · {qui(n)} : {n.get('note')}" for n in res]
+            motifs.append(f"la critique garde {len(res)} réserve(s)")
         if c.get("ecarts"):
-            print("\n⚠ Écarts avec Jira (non bloquants, à toi de trancher) :")
-            for e in c["ecarts"]:
-                print(f"- {qui(e)} · {e.get('source')} : {e.get('ecart')}")
+            sections.append(("Écarts avec Jira · non bloquants, à toi de trancher", "\n".join(
+                f"- {qui(e)} · {e.get('source')} : {e.get('ecart')}" for e in c["ecarts"])))
+            motifs.append(f"{len(c['ecarts'])} écart(s) avec Jira")
         conseils = [n for n in c.get("notes") or [] if n.get("gravite") == "conseil"]
         if conseils:
-            print("\n💡 Conseils de la critique (non bloquants) :")
-            for n in conseils:
-                print(f"- {qui(n)} : {n.get('note')}")
-    tj = dget(run, "tickets.json") or {}
+            sections.append(("Conseils de la critique · non bloquants", "\n".join(f"- {qui(n)} : {n.get('note')}" for n in conseils)))
+    proches = dget(run, "doublons.json", [])[:3]
+    if proches:
+        sections.insert(0, ("Tickets Jira ouverts proches · doublons possibles", "\n".join(
+            f"- {x['key']} · {x['summary']} ({x.get('status') or '?'})" for x in proches)))
+        motifs.append(f"{len(proches)} doublon(s) possible(s)")
     reg = [x for x in (dget(run, "recherche.json") or {}).get("registre") or [] if x["id"][0] in "DQ"]
     if reg and "non_places" in tj:
         np_ = tj["non_places"]
-        print(f"\n🧾 Registre de l'investigation : {len(reg) - len(np_)}/{len(reg)} décisions et questions placées dans les tickets"
-              + "".join(f"\n- sans place · {x['id']} : {x['texte']}" for x in reg if x["id"] in np_))
-    ab = tj.get("absents") or []
-    if ab:
-        print("\n🔎 Noms de la discussion absents des tickets (contrôle sans IA) : " + ", ".join(ab))
-    proches = dget(run, "doublons.json", [])[:3]
-    if proches:
-        print("\n🔎 Tickets Jira ouverts proches (doublons possibles) :")
-        for x in proches:
-            print(f"- {x['key']} · {x['summary']} ({x.get('status') or '?'})")
-    full = []
-    for i, x in enumerate(t):
-        full.append(f"\n━━ T{i + 1} ━━\n🎫 {(x.get('summary') or '(sans titre)').strip()}\n"
-                    f"{meta(d.get('type') or '', pts(x), [comp(x)] if comp(x) else [], d.get('sprint') or '', d.get('parent') or '')}\n\n"
-                    + readable(x.get("description") or ""))
-    if sum(len(f) for f in full) <= GATE_FULL:
-        print("\n".join(full))
-    else:
-        print("\nLe détail de chaque ticket : au 2e étage du Bureau, clic sur sa carte à la table ou sur sa ligne du panneau.")
+        sections.append((f"Registre de l'investigation · {len(reg) - len(np_)}/{len(reg)} placées", "\n".join(
+            f"- sans place · {x['id']} : {x['texte']}" for x in reg if x["id"] in np_) or "Toutes les décisions et questions sont placées."))
+        if np_:
+            motifs.append(f"{len(np_)} décision(s) ou question(s) sans place")
+    if tj.get("absents"):
+        alertes.append("🔎 Noms de la discussion absents des tickets (contrôle sans IA) : " + ", ".join(tj["absents"]))
+    full = [f"━━ T{i + 1} ━━\n🎫 {(x.get('summary') or '(sans titre)').strip()}\n"
+            f"{meta(d.get('type') or '', pts(x), [comp(x)] if comp(x) else [], d.get('sprint') or '', d.get('parent') or '')}\n\n"
+            + readable(x.get("description") or "") for i, x in enumerate(t)]
+    sections.append(("Les tickets en entier", "\n\n".join(full) if sum(len(f) for f in full) <= GATE_FULL
+                     else "Le détail de chaque ticket : au 2e étage du Bureau, clic sur sa carte à la table ou sur sa ligne du panneau."))
+    oui = ["créés dans Jira l'un après l'autre"] + ([f"liens « {link_type()} » posés"] if any(x.get("bloque_par") for x in t) else []) \
+        + ([f"labels {', '.join(labels())}"] if labels() else [])
+    print(carte("regarder" if motifs or alertes else "pret", "Créer un ticket" + (f" · {', '.join(d.get('composants') or [])}" if d.get("composants") else ""),
+                f"{len(t)} ticket(s) à créer, {total:g} pts" + (" ; " + ", ".join(motifs) if motifs else "") + ".",
+                f"On crée {'ce ticket' if len(t) == 1 else f'ces {len(t)} tickets'} dans Jira ?",
+                [("✅", "Approuver", ", ".join(oui)),
+                 ("✏️", "Changements", "dis ce qui change (« retire T2 », « fusionne T1 et T3 », « T2 : 5 points ») ; la rédaction reprend"),
+                 ("⛔", "Rejeter", "rien n'est créé dans Jira")],
+                lignes, sections, alertes, libelle=f"{len(t)} TICKET{'S' if len(t) > 1 else ''}", vus=8))
 
 
 def link_type():

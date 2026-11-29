@@ -58,8 +58,8 @@ class TicketChainTest(unittest.TestCase):
         self.t("rapport", "redaction", "r3", stdin='{"tickets": [{"summary": "A", "description": "h2. Contexte", "composant": "dm/site", "points": 1}]}')
         self.t("rapport", "critique", "r3", stdin='{"verdict": "a_retoucher", "notes": [{"ticket": 1, "note": "alt existe déjà"}]}')
         ap = self.t("apercus", "r3").stdout
-        self.assertIn("⚠ La critique a encore des réserves bloquantes", ap)
-        self.assertIn("- T1 : alt existe déjà", ap)
+        self.assertIn("⚠ Réserve de la critique · ", ap.split("▶")[0])  # en alerte, avant la question
+        self.assertIn("⚠ Réserve de la critique · T1 : alt existe déjà", ap)
         self.t("rapport", "redaction", "r3", stdin='{"tickets": [{"summary": "B", "description": "h2. Contexte", "composant": "dm/site", "points": 1}]}')
         self.assertNotIn("réserves", self.t("apercus", "r3").stdout)
 
@@ -101,7 +101,8 @@ class TicketChainTest(unittest.TestCase):
                              {"summary": "B", "description": "h2. Contexte\nCourt", "composant": "dm/api", "points": 2}]}
         self.t("rapport", "redaction", "r6", stdin=json.dumps(short))
         ap = self.t("apercus", "r6").stdout
-        self.assertIn("2 ticket(s) à créer :\nT1 · A · Story · 1 pts · dm/site\nT2 · B · Story · 2 pts · dm/api", ap)
+        self.assertIn("── L'essentiel ──\n🎫 T1 · A · Story · 1 pts · dm/site\n🎫 T2 · B · Story · 2 pts · dm/api", ap)
+        self.assertTrue(ap.startswith("🟢 2 TICKETS · Créer un ticket"), ap[:60])
         self.assertIn("━━ T2 ━━", ap)
         long = {"tickets": [{"summary": f"T{k}", "description": "h2. Contexte\n" + "x" * 1500, "composant": "dm/site", "points": 1} for k in range(4)]}
         self.t("rapport", "redaction", "r6", stdin=json.dumps(long))
@@ -124,7 +125,7 @@ class TicketChainTest(unittest.TestCase):
                       self.t("poste", "critique", "r12").stdout)
         ap = self.t("apercus", "r12").stdout
         self.assertIn("8 ticket(s) à créer", ap)
-        self.assertIn("✂ 3 livrable(s) hors de cette liste (8 tickets au plus par intention), à lancer dans une autre intention :\n- Page 9", ap)
+        self.assertIn("✂ 3 livrable(s) hors de cette liste (8 tickets au plus), à lancer dans une autre intention : Page 9", ap)
         self.assertNotIn("bloqué par", ap, "un lien vers un ticket mis de côté est retiré")
         self.t("rapport", "critique", "r12", stdin='{"verdict": "ok", "notes": []}')
         self.t("aiguillage", "r12")
@@ -264,7 +265,7 @@ class TicketChainTest(unittest.TestCase):
         self.assertIn("✓ relu", r.stdout, "que des conseils : rien à retoucher, quoi que dise le verdict")
         self.assertEqual(self.t("aiguillage", "c1").returncode, 0)
         ap = self.t("apercus", "c1").stdout
-        self.assertIn("💡 Conseils de la critique (non bloquants) :\n- T1 : titre plus court", ap)
+        self.assertIn("── Conseils de la critique · non bloquants ──\n- T1 : titre plus court", ap)
         self.assertNotIn("réserves", ap)
         # un bloquant : retour à la rédaction, qui le voit à corriger et le conseil à part, et répond
         self.t("rapport", "critique", "c1", stdin=json.dumps({"verdict": "a_retoucher", "notes": [
@@ -284,7 +285,7 @@ class TicketChainTest(unittest.TestCase):
         self.t("rapport", "critique", "c1", stdin='{"verdict": "a_retoucher", "notes": [{"ticket": 1, "note": "composant faux"}]}')
         self.assertEqual(self.t("aiguillage", "c1").returncode, 3)
         self.assertEqual(self.t("aiguillage", "c1").returncode, 0, "3 tours au plus")
-        self.assertIn("⚠ La critique a encore des réserves bloquantes", self.t("apercus", "c1").stdout)
+        self.assertIn("⚠ Réserve de la critique · ", self.t("apercus", "c1").stdout)
         # tes « Changements » : la critique les reçoit comme tranchés, et peut encore renvoyer une fois
         self.t("poste", "redaction", "c1", "garde le composant dm/site")
         self.assertIn("## Retours du boss à la validation (tranchés : ne les conteste pas)\n- garde le composant dm/site",
@@ -316,7 +317,7 @@ class TicketChainTest(unittest.TestCase):
         self.assertIn("- DM-3 · Serve keywords by prefix (En cours)", self.t("poste", "critique", "d1", cfg=cfg).stdout)
         self.assertNotIn("Tickets Jira ouverts", self.t("poste", "recherche", "d1", cfg=cfg).stdout)
         self.t("rapport", "redaction", "d1", stdin='{"tickets": [{"summary": "A", "description": "h2. Contexte", "composant": "dm_api", "points": 3}]}', cfg=cfg)
-        self.assertIn("🔎 Tickets Jira ouverts proches (doublons possibles) :\n- DM-1 ·", self.t("apercus", "d1", cfg=cfg).stdout)
+        self.assertIn("── Tickets Jira ouverts proches · doublons possibles ──\n- DM-1 ·", self.t("apercus", "d1", cfg=cfg).stdout)
         # Jira en erreur (le Goto de l'étape passe un texte d'erreur) : aucun, sans échec
         r = self.t("doublons", "d1", "HTTP 400 on GET", cfg=cfg)
         self.assertEqual(r.returncode, 0)
@@ -416,7 +417,7 @@ class TicketChainTest(unittest.TestCase):
             {"ticket": 1, "source": "DM-7954", "ecart": "le point 5 prévoit une PR après l'export Tools"}]}))
         self.assertIn("⚠ ticket 1 · DM-7954 : le point 5", r.stdout)
         ap = self.t("apercus", "b1").stdout
-        self.assertIn("⚠ Écarts avec Jira (non bloquants, à toi de trancher) :\n- T1 · DM-7954 : le point 5 prévoit une PR", ap)
+        self.assertIn("── Écarts avec Jira · non bloquants, à toi de trancher ──\n- T1 · DM-7954 : le point 5 prévoit une PR", ap)
         self.assertIn("## Écarts avec Jira relevés par la critique (à mettre dans les questions ouvertes du ticket concerné)\n- ticket 1 · DM-7954",
                       self.t("poste", "redaction", "b1").stdout)
         self.assertIn('"ecarts"', self.t("poste", "critique", "b1").stdout, "le format de sortie les décrit")
@@ -438,7 +439,7 @@ class TicketChainTest(unittest.TestCase):
         self.t("rapport", "redaction", "g1", stdin=json.dumps({"tickets": [one], "registre": {"D1": "T1 · Contexte", "Q1": "T1 · Questions ouvertes"}}))
         self.t("rapport", "critique", "g1", stdin='{"verdict": "ok", "notes": []}')
         ap = self.t("apercus", "g1").stdout
-        self.assertIn("🧾 Registre de l'investigation : 2/3 décisions et questions placées dans les tickets\n- sans place · D2 : commande", ap)
+        self.assertIn("── Registre de l'investigation · 2/3 placées ──\n- sans place · D2 : commande", ap)
         a = self.t("aiguillage", "g1")
         self.assertEqual(a.returncode, 3, "un D sans place : un tour de rédaction de plus")
         self.assertIn("↺ registre : D2 sans place", a.stdout)
@@ -490,7 +491,7 @@ class TicketChainTest(unittest.TestCase):
         self.t("dossier", "l1", "x", "Tâche", "1", "dm/site", "", "backlog", "", cfg=cfg)
         self.t("rapport", "redaction", "l1", stdin='{"tickets": [{"summary": "A", "description": "h2. Contexte", "composant": "dm/site", "points": 1}]}', cfg=cfg)
         self.t("aiguillage", "l1", cfg=cfg)
-        self.assertIn("Labels : ia_framed, Rédigé_par_le_Bureau", self.t("apercus", "l1", cfg=cfg).stdout)
+        self.assertIn("labels ia_framed, Rédigé_par_le_Bureau", self.t("apercus", "l1", cfg=cfg).stdout)
         Path(self.tmp, ".kronn", "current_task.json").write_text(json.dumps(json.loads(Path(self.tmp, ".kronn", "tickets.json").read_text())[0]))
         f = json.loads(self.t("lot", "champs", "{}", cfg=cfg).stdout)["body"]["fields"]
         self.assertEqual(f["labels"], ["ia_framed", "Rédigé_par_le_Bureau"])
@@ -528,7 +529,7 @@ class TicketChainTest(unittest.TestCase):
         self.assertEqual([x["bloque_par"] for x in t], [[], [1, 3], []], "lui-même et T9 retirés ; T3 bloqué par T2 fermerait une boucle")
         ap = self.t("apercus", "l1").stdout
         self.assertIn("T2 · Site : le client · Story · 3 pts · dm/site · bloqué par T1, T3", ap)
-        self.assertIn("Liens Jira « Blocks » posés à la création", ap)
+        self.assertIn("liens « Blocks » posés", ap)
         lot = lambda i, key: (Path(self.tmp, ".kronn").mkdir(exist_ok=True), Path(self.tmp, ".kronn", "current_task.json").write_text(json.dumps({"run": "l1", "i": i})),  # noqa: E731
                               self.t("lot", "resultat", key), json.loads(self.t("lot", "liens", key).stdout))[-1]
         self.assertEqual(lot(0, "DM-1"), {"body": {"fields": {}}, "n": 0, "texte": "aucun lien"}, "le premier créé n'a rien à lier")

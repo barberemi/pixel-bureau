@@ -93,7 +93,9 @@ function spCard(t){
   if(st==='run')h+=`<div class="sp-s">${esc(a?a.name+' (Support)':'L\'agent Support')} investigue depuis ${esc(hm(ms((s.r&&s.r.start)||t.run.at)))}${dl}</div>`;
   if(st==='failed')h+=`<div class="sp-s">L'investigation de ${esc(hm(ms((s.r&&s.r.start)||t.run.at)))} s'est arrêtée en route${dl} : relance-la.</div>`;
   if(st==='gate'){
-    const txt=(t.run&&t.run.draft)||(s.g&&s.g.message?String(s.g.message).split('\n\n---\n')[0]:'');
+    // la réponse seule : la section « Ce qui sera posté » de la carte de décision (support.py draft), sinon avant le ---
+    const gm=s.g&&s.g.message?String(s.g.message):'', post=/\n── Ce qui sera posté ──\n([\s\S]*?)(?:\n\n── |$)/.exec(gm);
+    const txt=(t.run&&t.run.draft)||(post?post[1]:gm.split('\n\n---\n')[0]);
     h+=`<div class="sp-rep sp-w"><b>Réponse proposée</b>${t.run&&t.run.version?` <small>(version ${t.run.version})</small>`:''}<br>${spReply(txt)}</div>`;
   }
   if(st==='done'&&t.mine)h+=`<div class="sp-rep sp-o">${spReply(t.mine.text)}</div><div class="sp-s">Posté en fil à ${esc(spWhen(t.mine.at))} · ${spTeams(t)}</div>`;

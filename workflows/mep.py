@@ -21,9 +21,10 @@ Codes de sortie (signaux exit_N de Kronn) : 2 projet inconnu, 3 PR introuvable o
 7 conflit avec la base, 8 push refusé, 9 merge refusé, 10 tag illisible, 11 release refusée, 12 déploiement non lancé,
 4 CI ou déploiement en échec, 5 délai dépassé.
 """
-import base64, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, contextlib, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, write_json
+from _gate import carte
 
 HOME = os.path.expanduser("~/.cache/pixel-bureau/mep")
 POLL, TRIES = int(os.environ.get("MEP_POLL", "20")), 75  # 25 min au plus par attente (exec_timeout_secs plafonné à 1800 s) ; MEP_POLL : tests
@@ -267,7 +268,7 @@ def tag(p, n, forced, run_id, dry):
     new = bump(last, issue_type)
     if not new:
         fail(10, f"Dernière release illisible : « {last} ».")
-    st["tag"] = new
+    st.update(tag=new, tag_prev=last, type=issue_type)
     save(run_id, st)
     review = {"APPROVED": "approuvée", "CHANGES_REQUESTED": "changements demandés", "REVIEW_REQUIRED": "relecture attendue"}.get(st["review"], st["review"] or "pas de relecture")
     print(f"**{st['short']}#{st['pr']}** : {st['title']}")
@@ -480,6 +481,58 @@ def end(p, n, forced, run_id, dry):
         refresh("team")  # étape de plus (20 étapes, le plafond de Kronn) ; jamais d'échec de la MEP à cause de lui
 
 
+# ---------- les gates en carte de décision (_gate, docs/conventions/gates.md) ----------
+# chaque étape suivie d'une gate écrit sa carte ; ce qu'elle imprime d'habitude (attente de la CI, lancement d'un
+# déploiement) passe dans la section « Détails », pour que ce qui sert à décider reste en tête de la boîte de Kronn
+REFUS = ("⛔", "Rejeter", "la mise en prod s'arrête là ; l'annonce Teams reste en l'état (édite-la ou supprime-la dans Teams)")
+REVUE = {"APPROVED": "approuvée", "CHANGES_REQUESTED": "changements demandés", "REVIEW_REQUIRED": "relecture attendue"}
+
+
+def mep_carte(step, p, st, dry, sortie):
+    tag, ref = st.get("tag") or "?", f"{p['short']}#{st.get('pr')} · mise en prod" + (" · simulation" if dry == "oui" else "")
+    al = ["🧪 Simulation : rien n'est poussé, mergé, créé ni déployé ; Jira n'est pas touché."] if dry == "oui" else []
+    det = [("Détails", sortie)]
+    if step == "tag":
+        ok, rv = st.get("review") == "APPROVED", REVUE.get(st.get("review"), st.get("review") or "pas de relecture")
+        suite = "\n".join(["1. Rebase et squash sur " + (st.get("base") or "main") + ", annonce Teams", "2. La CI, puis le merge : ta validation",
+                            f"3. La release {tag} et le staging : ta validation", "4. La production : ta validation", "5. Le ticket est-il terminé ?"])
+        return carte("pret" if ok else "regarder", ref, f"{st.get('title')}. Release {st.get('tag_prev')} → {tag}, {st.get('commits')} commit(s) "
+                     f"squashés en 1, PR {rv}.", "On lance la mise en prod ?",
+                     [("✅", "Approuver", "rebase et squash, l'annonce part sur Teams, puis la CI ; tu valides chaque étape suivante"),
+                      ("✏️", "Changements", "relance la lecture de la PR"), REFUS],
+                     [f"🎫 Ticket {st.get('ticket')} · {st.get('type') or 'type inconnu (fonctionnalité)'}", f"🌿 {st.get('branch')} → {st.get('base')}",
+                      f"🚀 Déploiements : {p['staging_workflow'] or 'pas de staging'} puis {p['prod_workflow']}"],
+                     [("La suite", suite)] + det, al + ([] if ok else [f"⚠ PR {rv} : vérifie les approbations avant de lancer."]))
+    if step == "citest":
+        ci = p["mep"].get("ci_workflow")
+        return carte("pret" if ci else "regarder", ref, f"La CI {ci} est verte sur le commit final. Vérifie les approbations de la PR." if ci
+                     else "Pas de CI déclarée pour ce projet (mep.ci_workflow) : rien n'a été testé ici.", "On merge la PR (rebase) ?",
+                     [("✅", "Approuver", f"{p['short']}#{st.get('pr')} mergée en rebase sur {st.get('base')}"), REFUS],
+                     sections=det, alertes=al, libelle="TESTS VERTS" if ci else "SANS CI")
+    if step == "merge":
+        return carte("pret", ref, f"{p['short']}#{st.get('pr')} mergée en rebase sur {st.get('base')}.", f"On crée la release {tag} et on déploie en staging ?",
+                     [("✅", "Approuver", f"release « {tag} - {st.get('ticket')} » (notes générées), puis {p['staging_workflow'] or 'pas de staging'}"), REFUS],
+                     sections=det, alertes=al, libelle="MERGÉE")
+    if step == "staging":
+        url = p["mep"].get("staging_url")
+        return carte("pret" if p["staging_workflow"] else "regarder", ref,
+                     (f"Staging déployé ({p['staging_workflow']}, tag {tag})." if p["staging_workflow"] else "Pas de staging pour ce projet.")
+                     + (f" À vérifier : {url}" if url else ""), "On déploie en PRODUCTION ?",
+                     [("✅", "Approuver", f"{p['prod_workflow']} lancé avec le tag {tag}"), REFUS],
+                     sections=det, alertes=al, libelle="STAGING DÉPLOYÉ" if p["staging_workflow"] else "SANS STAGING")
+    prs = [ln[2:] for ln in sortie.splitlines() if ln.startswith("- ")]
+    ouvertes = [x for x in prs if "encore ouverte" in x]
+    return carte("regarder" if ouvertes else "pret", ref, f"{p['short']}#{st.get('pr')} est en prod ({tag}). Le ticket {st.get('ticket')} est-il terminé ?",
+                 "Le ticket est terminé ?",
+                 [("✅", "Approuver", "ticket terminé : retour IA, puis statut de fin (en simulation, rien n'est écrit dans Jira)"),
+                  ("✏️", "Changements", "pas encore : le ticket reste en l'état, le run finit en succès"),
+                  ("⛔", "Rejeter", "à éviter : le run finirait en échec alors que la mise en prod a réussi")],
+                 [f"⚠ {x.replace('**', '')}" for x in ouvertes] + [f"✅ {x}" for x in prs if x not in ouvertes], det, al, libelle="EN PROD")
+
+
+CARTES = ("tag", "citest", "merge", "staging", "prod")
+
+
 STEPS = {"resolve": resolve, "tag": tag, "rebase": rebase, "citest": citest, "merge": merge, "release": release,
          "staging": deploy("staging"), "prod": deploy("prod"), "done": end, "dry_guard": dry_guard,
          "ai_wait": ai_wait, "teams_failed": teams_failed}
@@ -490,11 +543,19 @@ if __name__ == "__main__":
     proj = project_of(name)
     if not proj:
         fail(2, f"Projet inconnu : « {name} » (projets : {', '.join(x['short'] for x in projects()) or 'aucun'}).")
+    buf = io.StringIO()
     try:
         try:
-            STEPS[step](proj, n.strip().lstrip("#"), forced, run_id, dry)
+            with contextlib.redirect_stdout(buf) if step in CARTES else contextlib.nullcontext():
+                STEPS[step](proj, n.strip().lstrip("#"), forced, run_id, dry)
         except RuntimeError as e:  # une commande gh ou git a échoué hors des cas prévus
+            sys.stdout.write(buf.getvalue())
             fail(1, str(e))
+        except SystemExit:  # un échec (fail) garde sa sortie telle quelle, sans carte
+            sys.stdout.write(buf.getvalue())
+            raise
+        if step in CARTES:
+            print(mep_carte(step, proj, load(run_id), dry, buf.getvalue().strip()))
     except SystemExit as e:  # échec : étape et raison gardées pour teams_failed (#59)
         if e.code and step not in ("teams_failed", "dry_guard"):  # dry_guard : renvoi voulu, pas un échec
             st = load(run_id)

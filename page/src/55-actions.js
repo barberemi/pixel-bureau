@@ -137,12 +137,13 @@ function gateFmt(msg){
   const top=secs[0].lines, qi=top.findIndex(l=>l.startsWith('▶ ')), head=qi<0?top:top.slice(0,qi);
   const verdict=head.find(l=>l.trim()&&!/^(⚠|🚫)/u.test(l))||'', warns=head.filter(l=>/^(⚠|🚫)/u.test(l));
   const btns=qi<0?[]:top.slice(qi+1).filter(l=>/^\s+\S/.test(l)).map(l=>l.trim());
-  // une ligne de diff (indentée de deux espaces) : ajout, retrait, en-tête de bloc ; sinon le fichier ou le commit
-  const dl=l=>{if(!/^ {2}/.test(l))return `<div class="gf-f">${esc(l)}</div>`;const t=l.slice(2);
-    const k=/^\+/.test(t)?'a':/^-/.test(t)?'d':/^@@/.test(t)?'h':'';return `<div class="gf-l${k?' gf-'+k:''}">${esc(t)||'&nbsp;'}</div>`;};
+  // une ligne indentée de deux espaces : du diff (ajout, retrait, en-tête de bloc), dans toute section ; sinon du texte,
+  // ou le fichier et le commit dans « Le changement » et « Description »
+  const files=t=>/^(Le changement|Description)/.test(t);
+  const dl=(l,t)=>{if(!/^ {2}/.test(l))return `<div class="${files(t)?'gf-f':'gf-i'}">${esc(l)||'&nbsp;'}</div>`;const x=l.slice(2);
+    const k=/^\+/.test(x)?'a':/^-/.test(x)?'d':/^@@/.test(x)?'h':'';return `<div class="gf-l${k?' gf-'+k:''}">${esc(x)||'&nbsp;'}</div>`;};
   const body=sec=>{const ls=sec.lines.filter((l,i,a)=>l.trim()||i<a.length-1&&a[i+1].trim());
-    return /^(Le changement|Description)/.test(sec.title)?`<div class="gf-diff">${ls.map(dl).join('')}</div>`
-      :ls.map(l=>`<div class="gf-i">${esc(l)||'&nbsp;'}</div>`).join('');};
+    return `<div class="gf-diff">${ls.map(l=>dl(l,sec.title)).join('')}</div>`;};
   return `<div class="gm gf"><div class="gf-v"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><b>${esc(verdict)}</b></div>`
     +`<div class="gf-ref">${esc(m[3])}</div>`+warns.map(w=>`<div class="gf-w">${esc(w)}</div>`).join('')
     +(qi<0?'':`<div class="gf-q">${esc(top[qi].slice(2))}</div><div class="gf-b">${btns.map(b=>`<div>${esc(b)}</div>`).join('')}</div>`)

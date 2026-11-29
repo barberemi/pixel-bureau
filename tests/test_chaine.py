@@ -90,6 +90,12 @@ class ChaineModelesTest(unittest.TestCase):
         self.assertNotIn("on_result", chain["compris"])
         msg = chain["gate_plan"]["gate_message"]
         self.assertIn("Ce que j'ai compris", msg)
+        # les gates de la chaîne en carte de décision (docs/conventions/gates.md), écrites dans le modèle : pastille fixe
+        self.assertTrue(msg.startswith("🟠 TON PLAN · {{ticket}} · mode {{mode}}\n"), msg[:60])
+        self.assertTrue(chain["gate_escalade"]["gate_message"].startswith("🔴 À TRANCHER · {{ticket}}"))
+        self.assertTrue(chain["gate_pr"]["gate_message"].startswith("🟢 PR PRÊTE · {{ticket}}"))
+        for g in ("gate_plan", "gate_escalade", "gate_pr"):
+            self.assertIn("\n▶ ", chain[g]["gate_message"].split("── ")[0], g + " : la question avant les sections")
         self.assertLess(msg.index("{{steps.compris.data.stdout"), msg.index("{{steps.orchestrateur_plan.data.apercu"))
         self.assertNotIn("revue", chain["orchestrateur_plan"]["output_format"]["schema"]["properties"]["postes"]["items"]["enum"])
         self.assertNotIn("Schéma", chain["orchestrateur_plan"]["prompt_template"])
