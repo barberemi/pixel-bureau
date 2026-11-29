@@ -127,7 +127,8 @@ function renderLoneGate(side,run){
 }
 // une gate écrite en « carte de décision » (pr_update.fix_diff) : 1re ligne « 🟠 À REGARDER · <réf> », le verdict, des
 // alertes ⚠, « ▶ <question> » et la conséquence de chaque bouton, puis des sections « ── titre ── » ; ici : pastille
-// colorée, verdict en gras, l'essentiel ouvert, le reste replié, diff rouge et vert. Une autre gate : null (texte brut)
+// colorée, verdict en gras, l'essentiel et la section qui le suit ouverts (le diff, le plan), le reste replié, diff
+// rouge et vert. Une autre gate : null (texte brut)
 const GATE_PILL={'🟢':'ok','🟠':'warn','🔴':'err'};
 function gateFmt(msg){
   const lines=String(msg||'').split('\n'), m=/^(🟢|🟠|🔴) (.+?) · (.+)$/u.exec(lines[0]||'');
@@ -135,7 +136,8 @@ function gateFmt(msg){
   const secs=[{title:null,lines:[]}];
   for(const ln of lines.slice(1)){const h=/^── (.+) ──$/.exec(ln);if(h)secs.push({title:h[1],lines:[]});else secs[secs.length-1].lines.push(ln);}
   const top=secs[0].lines, qi=top.findIndex(l=>l.startsWith('▶ ')), head=qi<0?top:top.slice(0,qi);
-  const verdict=head.find(l=>l.trim()&&!/^(⚠|🚫)/u.test(l))||'', warns=head.filter(l=>/^(⚠|🚫)/u.test(l));
+  // le verdict, puis chaque ligne avant la question est une alerte (⚠, 🚫, ⚡ annonce du rejeu, ℹ, ✂, 🔎, 🧪 simulation…)
+  const hl=head.filter(l=>l.trim()), verdict=hl[0]||'', warns=hl.slice(1);
   const btns=qi<0?[]:top.slice(qi+1).filter(l=>/^\s+\S/.test(l)).map(l=>l.trim());
   // une ligne indentée de deux espaces : du diff (ajout, retrait, en-tête de bloc), dans toute section ; sinon du texte,
   // ou le fichier et le commit dans « Le changement » et « Description »
@@ -144,11 +146,13 @@ function gateFmt(msg){
     const k=/^\+/.test(x)?'a':/^-/.test(x)?'d':/^@@/.test(x)?'h':'';return `<div class="gf-l${k?' gf-'+k:''}">${esc(x)||'&nbsp;'}</div>`;};
   const body=sec=>{const ls=sec.lines.filter((l,i,a)=>l.trim()||i<a.length-1&&a[i+1].trim());
     return `<div class="gf-diff">${ls.map(l=>dl(l,sec.title)).join('')}</div>`;};
-  return `<div class="gm gf"><div class="gf-v"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><b>${esc(verdict)}</b></div>`
-    +`<div class="gf-ref">${esc(m[3])}</div>`+warns.map(w=>`<div class="gf-w">${esc(w)}</div>`).join('')
+  // la pastille et la référence sur une ligne, le verdict dessous en pleine largeur : coupé à trois lignes, un clic l'ouvre
+  const v=verdict.length>220?`<details class="gf-more"><summary><span class="gf-v gf-clamp">${esc(verdict)}</span><span class="gf-lt">Lire tout</span></summary></details>`
+    :`<div class="gf-v">${esc(verdict)}</div>`;
+  return `<div class="gm gf"><div class="gf-h1"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><span class="gf-ref">${esc(m[3])}</span></div>${v}`+warns.map(w=>`<div class="gf-w${/^(⚠|🚫)/u.test(w)?' gf-wa':''}">${esc(w)}</div>`).join('')
     +(qi<0?'':`<div class="gf-q">${esc(top[qi].slice(2))}</div><div class="gf-b">${btns.map(b=>`<div>${esc(b)}</div>`).join('')}</div>`)
     +secs.slice(1).map((sec,i)=>i===0?`<div class="gf-s"><div class="gf-t">${esc(sec.title)}</div>${body(sec)}</div>`
-      :`<details class="gf-s"><summary class="gf-t">${esc(sec.title)}</summary>${body(sec)}</details>`).join('')+'</div>';
+      :`<details class="gf-s"${i===1?' open':''}><summary class="gf-t">${esc(sec.title)}</summary>${body(sec)}</details>`).join('')+'</div>';
 }
 // carte de décision d'une gate : trois boutons directs (approuver, rejeter, changements, #45), chacun lié à sa ligne de
 // gates.grows ; chacun ouvre la carte Kronn (workflow « Le Bureau · décision gate ») pour un commentaire et Lancer

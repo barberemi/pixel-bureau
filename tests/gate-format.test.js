@@ -39,9 +39,8 @@ const MSG = [
 
 test('la carte : pastille, verdict, alerte, question et conséquence des boutons', () => {
   const h = fmt(MSG);
-  assert.match(h, /<span class="gf-pill gf-warn">À REGARDER<\/span><b>3 fil\(s\) : 1 réponse/);
-  assert.match(h, /<div class="gf-ref">dm\/site#16 · passe 2<\/div>/);
-  assert.match(h, /<div class="gf-w">⚠ PR de jim/);
+  assert.match(h, /<div class="gf-h1"><span class="gf-pill gf-warn">À REGARDER<\/span><span class="gf-ref">dm\/site#16 · passe 2<\/span><\/div><div class="gf-v">3 fil\(s\) : 1 réponse/);
+  assert.match(h, /<div class="gf-w gf-wa">⚠ PR de jim/);
   assert.match(h, /<div class="gf-q">On pousse ces corrections \?<\/div>/);
   assert.equal((h.match(/<div class="gf-b">([\s\S]*?)<\/div><div class="gf-s">/) || [])[1].split('<div>').length - 1, 3, 'trois boutons');
 });
@@ -49,7 +48,7 @@ test('la carte : pastille, verdict, alerte, question et conséquence des boutons
 test('l\'essentiel ouvert, le changement et les détails repliés ; diff rouge et vert, texte échappé', () => {
   const h = fmt(MSG);
   assert.match(h, /<div class="gf-s"><div class="gf-t">L&#39;essentiel<\/div><div class="gf-diff"><div class="gf-i">💬 Path/);
-  assert.match(h, /<details class="gf-s"><summary class="gf-t">Le changement · 1 fichier\(s\), \+1 −1<\/summary>/);
+  assert.match(h, /<details class="gf-s" open><summary class="gf-t">Le changement · 1 fichier\(s\), \+1 −1<\/summary>/, 'la section après l essentiel : ouverte');
   assert.match(h, /<details class="gf-s"><summary class="gf-t">Détails<\/summary>/);
   assert.match(h, /<div class="gf-l gf-d">-de la PR<\/div>/);
   assert.match(h, /<div class="gf-l gf-a">\+de la PR, renommé<\/div>/);
@@ -69,6 +68,18 @@ test('une fiche de la mémoire du soir : ses lignes indentées en diff, dans une
     '📝 Fiche revue : bloquant de #2105', '', '── Fiche revue · +1 −0 ──', '  @@ -1,2 +1,3 @@', '   # Mémoire · revue',
     '  +- [avis] Cite le critère tel qu\'il est écrit dans Jira'].join('\n'));
   assert.match(h, /gf-pill gf-ok">1 LEÇON</);
-  assert.match(h, /<summary class="gf-t">Fiche revue · \+1 −0<\/summary><div class="gf-diff"><div class="gf-l gf-h">@@/);
+  assert.match(h, /<details class="gf-s" open><summary class="gf-t">Fiche revue · \+1 −0<\/summary><div class="gf-diff"><div class="gf-l gf-h">@@/, 'le diff de la fiche, ouvert');
   assert.match(h, /<div class="gf-l gf-a">\+- \[avis\] Cite le critère/);
+});
+
+test('un long verdict : coupé à trois lignes, un clic l\'ouvre (le panneau de droite fait 340 px)', () => {
+  const long = 'Côté ticket, une maquette citée doit s\'accompagner de la liste de tous les écarts visuels. '.repeat(4);
+  const h = fmt(MSG.replace('3 fil(s) : 1 réponse(s) sans changement, 2 corrigé(s). Contrôles verts.', long));
+  assert.match(h, /<details class="gf-more"><summary><span class="gf-v gf-clamp">Côté ticket/);
+  assert.match(h, /<span class="gf-lt">Lire tout<\/span>/);
+});
+
+test('toute ligne avant la question est une alerte : l\'annonce ⚡ du rejeu ne disparaît plus', () => {
+  const h = fmt(MSG.replace('⚠ PR de jim', '⚡ Rejeu de Palpatine · 6 leçons à valider ensuite.\n⚠ PR de jim'));
+  assert.match(h, /<div class="gf-w">⚡ Rejeu de Palpatine · 6 leçons à valider ensuite.<\/div><div class="gf-w gf-wa">⚠ PR de jim/);
 });

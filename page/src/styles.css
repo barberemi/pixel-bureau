@@ -384,21 +384,26 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--line
 .gatecard .gm{font-size:var(--fs-sec);margin:6px 0;padding:6px 8px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}
 .gatecard .gs{font-size:var(--fs-meta);color:var(--muted)}
 /* gate en carte de décision (gateFmt, 55-actions.js) : pastille, verdict, boutons, l'essentiel ouvert, le reste replié, diff */
-.gatecard .gf{white-space:normal;display:grid;gap:6px}
-.gatecard .gf-v{display:flex;gap:8px;align-items:flex-start}.gatecard .gf-v b{line-height:1.35}
+.gatecard .gf{white-space:normal;display:grid;gap:6px;min-width:0}.gatecard .gf>*{min-width:0} /* rien n'élargit le panneau */
+.gatecard .gf-h1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gatecard .gf-v{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.gatecard .gf-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gatecard .gf-more>summary{list-style:none;cursor:pointer;display:grid;gap:2px}.gatecard .gf-more>summary::-webkit-details-marker{display:none}
+.gatecard .gf-more[open] .gf-clamp{display:block}.gatecard .gf-more[open] .gf-lt{display:none}
+.gatecard .gf-lt{font-size:var(--fs-meta);color:var(--accent)}
 .gatecard .gf-pill{flex:none;font-weight:700;font-size:var(--fs-meta);padding:2px 6px;white-space:nowrap}
 .gatecard .gf-ok{background:var(--ok);color:var(--on-accent)}.gatecard .gf-warn{background:var(--warn);color:var(--on-warn)}.gatecard .gf-err{background:var(--err);color:var(--on-err,#fff)}
 .gatecard .gf-ref{font-size:var(--fs-meta);color:var(--muted)}
-.gatecard .gf-w{color:var(--warn)}
+.gatecard .gf-w{overflow-wrap:anywhere}.gatecard .gf-wa{color:var(--warn)}
 .gatecard .gf-q{font-weight:700;margin-top:2px}
 .gatecard .gf-b{display:grid;gap:2px;font-size:var(--fs-meta);color:var(--muted)}
 .gatecard .gf-s{border-top:1px solid var(--line);padding-top:6px}
 .gatecard .gf-t{font-weight:700;font-size:var(--fs-meta);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;cursor:default}
 .gatecard details>summary.gf-t{cursor:pointer}
 .gatecard .gf-i{overflow-wrap:anywhere}
-.gatecard .gf-diff{overflow-x:auto;margin-top:4px}
-.gatecard .gf-f{font-weight:700;margin-top:4px;font-family:var(--font-mono);font-size:var(--fs-meta)}
-.gatecard .gf-l{white-space:pre;padding:0 4px;font-family:var(--font-mono);font-size:var(--fs-meta)}
+.gatecard .gf-diff{margin-top:4px;min-width:0}
+.gatecard .gf-f{font-weight:700;margin-top:4px;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:var(--fs-meta)}
+.gatecard .gf-l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 4px;font-family:var(--font-mono);font-size:var(--fs-meta)}
 .gatecard .gf-a{background:color-mix(in srgb,var(--ok) 22%,transparent)}.gatecard .gf-d{background:color-mix(in srgb,var(--err) 22%,transparent)}
 .gatecard .gf-h{color:var(--info)}
 /* trois décisions directes (#45) : Approuver et Rejeter côte à côte, Changements dessous ; la décision choisie
