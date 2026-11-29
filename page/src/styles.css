@@ -7,7 +7,7 @@
   --ok-deep:#2f7a45; --warn-deep:#8a5a00; --err-deep:#a8323a; --info-deep:#2f6fd6; --idle-deep:#5b6070;
   --holo:#5fd4ff; /* les hologrammes des agents (HOLO_C, 02-etats.js) */
   /* couleurs nommées (audit UX 1.7) : familles du panneau, or du récap, fenêtres allumées, post-it du 3e, bord des pastilles */
-  --fam-team:#cfc6b2; --fam-vis:#d97757; --fam-misc:#f5c518; --gold:#c9a227; --mep-hover:#6a4cb8; --win-lit:#ffd76a;
+  --fam-team:#cfc6b2; --fam-vis:#d97757; --fam-misc:#f5c518; --gold:#c9a227; --mep-hover:#6a4cb8; --win-lit:#ffd76a; --teams:#5b5fc7;
   --paper-ink:#1c1f26; --paper-id:#0b2a4a; --paper-muted:#5a4636; --sq-edge:#1a1320; --on-warn:#1b1404;
   --appr-ink:#f0d48a; --appr-bg:#3a3420;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 24px rgba(0,0,0,.25);
@@ -383,29 +383,54 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--line
 .gatecard .gw{font-size:var(--fs-panel)}
 .gatecard .gm{font-size:var(--fs-sec);margin:6px 0;padding:6px 8px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}
 .gatecard .gs{font-size:var(--fs-meta);color:var(--muted)}
-/* gate en carte de décision (gateFmt, 55-actions.js) : pastille, verdict, boutons, l'essentiel ouvert, le reste replié, diff */
-.gatecard .gf{white-space:normal;display:grid;gap:6px;min-width:0}.gatecard .gf>*{min-width:0} /* rien n'élargit le panneau */
+/* gate en carte de décision (gateFmt, 55-actions.js), comme la maquette : en-tête (pastille, réf, lecture, verdict, puces),
+   alertes, l'essentiel en colonne, sections repliées (compte à droite), diff à barre de fichier et numéros, aperçus */
+.gatecard .gf{white-space:normal;display:grid;gap:8px;min-width:0}.gatecard .gf>*{min-width:0} /* rien n'élargit le panneau */
+.gatecard .gf-head{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}.gatecard .gf-head>*{min-width:0}
 .gatecard .gf-h1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gatecard .gf-pill{flex:none;font-weight:700;font-size:var(--fs-meta);padding:2px 6px;white-space:nowrap}
+.gatecard .gf-ok{background:var(--ok);color:var(--on-accent)}.gatecard .gf-warn{background:var(--warn);color:var(--on-warn)}.gatecard .gf-err{background:var(--err);color:var(--on-err,#fff)}
+.gatecard .gf-ref{flex:1 1 auto;min-width:0;font-size:var(--fs-meta);color:var(--muted);overflow-wrap:anywhere}
+.gatecard .gf-rt{flex:none;font-size:var(--fs-meta);color:var(--muted)}
 .gatecard .gf-v{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .gatecard .gf-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .gatecard .gf-more>summary{list-style:none;cursor:pointer;display:grid;gap:2px}.gatecard .gf-more>summary::-webkit-details-marker{display:none}
 .gatecard .gf-more[open] .gf-clamp{display:block}.gatecard .gf-more[open] .gf-lt{display:none}
 .gatecard .gf-lt{font-size:var(--fs-meta);color:var(--accent)}
-.gatecard .gf-pill{flex:none;font-weight:700;font-size:var(--fs-meta);padding:2px 6px;white-space:nowrap}
-.gatecard .gf-ok{background:var(--ok);color:var(--on-accent)}.gatecard .gf-warn{background:var(--warn);color:var(--on-warn)}.gatecard .gf-err{background:var(--err);color:var(--on-err,#fff)}
-.gatecard .gf-ref{font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-chips{display:flex;flex-wrap:wrap;gap:4px}
+.gatecard .gf-c{font-size:var(--fs-meta);padding:2px 6px;border:1px solid var(--line);color:var(--muted);max-width:100%;overflow-wrap:anywhere;justify-self:start}
+.gatecard .gf-c-ok{border-color:var(--ok);color:var(--ok)}.gatecard .gf-c-warn{border-color:var(--warn);color:var(--warn)}
 .gatecard .gf-w{overflow-wrap:anywhere}.gatecard .gf-wa{color:var(--warn)}
-.gatecard .gf-q{font-weight:700;margin-top:2px}
-.gatecard .gf-b{display:grid;gap:2px;font-size:var(--fs-meta);color:var(--muted)}
 .gatecard .gf-s{border-top:1px solid var(--line);padding-top:6px}
-.gatecard .gf-t{font-weight:700;font-size:var(--fs-meta);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;cursor:default}
-.gatecard details>summary.gf-t{cursor:pointer}
-.gatecard .gf-i{overflow-wrap:anywhere}
-.gatecard .gf-diff{margin-top:4px;min-width:0}
-.gatecard .gf-f{font-weight:700;margin-top:4px;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:var(--fs-meta)}
-.gatecard .gf-l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 4px;font-family:var(--font-mono);font-size:var(--fs-meta)}
-.gatecard .gf-a{background:color-mix(in srgb,var(--ok) 22%,transparent)}.gatecard .gf-d{background:color-mix(in srgb,var(--err) 22%,transparent)}
-.gatecard .gf-h{color:var(--info)}
+.gatecard .gf-t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-weight:700;font-size:var(--fs-meta);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;cursor:default}
+.gatecard .gf-tc{text-transform:none;letter-spacing:0;font-weight:400;text-align:right}
+.gatecard .gf-na{color:var(--ok)}.gatecard .gf-nd{color:var(--err)}
+.gatecard details>summary.gf-t{cursor:pointer;list-style:none}.gatecard details>summary.gf-t::-webkit-details-marker{display:none}
+.gatecard details>summary.gf-t>span:first-child::before{content:'▸ '}.gatecard details[open]>summary.gf-t>span:first-child::before{content:'▾ '}
+.gatecard .gf-key{display:grid;gap:6px;margin-top:6px}
+.gatecard .gf-it{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;overflow-wrap:anywhere}.gatecard .gf-it>i{font-style:normal}
+.gatecard .gf-it small{display:block;font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-n{font-size:var(--fs-meta);color:var(--muted);padding-left:26px}
+.gatecard .gf-i{overflow-wrap:anywhere;margin-top:4px}
+.gatecard .gf-cm{margin-top:4px;font-size:var(--fs-meta);color:var(--muted);overflow-wrap:anywhere}
+.gatecard .gf-dx{margin-top:6px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,#000);font-family:var(--font-mono);font-size:var(--fs-meta)}
+.gatecard .gf-fh{display:flex;justify-content:space-between;gap:8px;padding:3px 6px;background:var(--chip);border-bottom:1px solid var(--line);color:var(--muted)}
+.gatecard .gf-fh>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gatecard .gf-r{display:grid;grid-template-columns:28px minmax(0,1fr);white-space:pre-wrap;overflow-wrap:anywhere}
+.gatecard .gf-ln{color:var(--muted);opacity:.7;text-align:right;padding-right:6px;user-select:none}
+.gatecard .gf-ra{background:color-mix(in srgb,var(--ok) 20%,transparent)}.gatecard .gf-rd{background:color-mix(in srgb,var(--err) 20%,transparent)}
+.gatecard .gf-rh{color:var(--info);background:color-mix(in srgb,var(--info) 10%,transparent)}
+.gatecard .gf-teams{margin-top:6px;border:1px solid var(--line);background:color-mix(in srgb,var(--teams) 10%,var(--panel));padding:8px;display:grid;gap:5px;overflow-wrap:anywhere}
+.gatecard .gf-from{display:flex;gap:6px;align-items:center;font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-av{background:var(--teams);color:#fff;font-weight:700;font-size:var(--fs-meta);padding:1px 5px}
+.gatecard .gf-sig{font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-tks{display:grid;gap:6px;margin-top:6px}
+.gatecard .gf-tk{border:1px solid var(--line);background:var(--panel);padding:6px 8px;display:grid;gap:3px;justify-items:start;overflow-wrap:anywhere}
+.gatecard .gf-tk-top{display:flex;justify-content:space-between;gap:8px;width:100%;font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-tkd{font-size:var(--fs-meta);color:var(--muted)}
+.gatecard .gf-steps{display:grid;gap:4px;margin-top:6px}
+.gatecard .gf-steps>div{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:6px;align-items:baseline}
+.gatecard .gf-sn,.gatecard .gf-st{font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--muted)}.gatecard .gf-st-me{color:var(--warn)}
 /* trois décisions directes (#45) : Approuver et Rejeter côte à côte, Changements dessous ; la décision choisie
    s'affiche dans l'en-tête de la fenêtre centrée (kronnModal, 55-actions.js) */
 .gatecard .gq{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.gatecard .gq>.qslot:last-child{grid-column:1/3}

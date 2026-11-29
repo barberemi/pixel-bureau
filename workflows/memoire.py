@@ -466,7 +466,9 @@ def propose(run=""):
                 lignes + graver, diffs + [("À graver dans le dépôt · à faire toi-même, en PR", "\n".join(
                     f"- {court(x.get('lecon'), 300)} → {court(x.get('cible'), 120) or 'docs/'}" + (f" ({court(x.get('pourquoi'), 200)})" if x.get("pourquoi") else "")
                     for x in promos))], alertes,
-                libelle=f"{ajout} LEÇON{'S' if ajout > 1 else ''}" if ajout else f"{retrait} RETIRÉE{'S' if retrait > 1 else ''}" if retrait else "À GRAVER"))
+                libelle=f"{ajout} LEÇON{'S' if ajout > 1 else ''}" if ajout else f"{retrait} RETIRÉE{'S' if retrait > 1 else ''}" if retrait else "À GRAVER",
+                puces=[(None, f"{len(diffs)} fiche(s) +{ajout} −{retrait}" if diffs else ""), ("warn", f"{len(promos)} à graver" if promos else ""),
+                       ("warn", f"{len(avis)} avis" if avis else ""), (None, f"rejeu : {len(rejeu)} ensuite" if rejeu else "")]))
 
 
 def applique():
@@ -515,7 +517,8 @@ def propose_rejeu(run=""):
                  ("✏️", "Changements", "l'agent refait ces leçons avec ton message (la mémoire, déjà décidée, ne revient pas)"),
                  ("⛔", "Rejeter", "aucune n'est écrite")],
                 ess, [("Toutes les leçons", "\n".join(ess))] if n > 5 else [], alertes,
-                libelle=f"{n} LEÇON{'S' if n > 1 else ''} DU REJEU"))
+                libelle=f"{n} LEÇON{'S' if n > 1 else ''} DU REJEU",
+                puces=[(None, f"fiche impl +{n}"), ("warn", f"place pour {max(place, 0)}" if n > place else ""), ("warn", f"{len(avis)} avis" if avis else "")]))
 
 
 def applique_rejeu(run=""):

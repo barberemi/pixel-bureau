@@ -12,6 +12,7 @@ const fmt = msg => page.run(`gateFmt(${JSON.stringify(msg)})`);
 const MSG = [
   '🟠 À REGARDER · dm/site#16 · passe 2',
   '3 fil(s) : 1 réponse(s) sans changement, 2 corrigé(s). Contrôles verts.',
+  '◦ ✓ contrôles verts · 1 fichier(s), +1 −1 · ⚠ 1 à trancher',
   '',
   '⚠ PR de jim : le commit et le push iront sur sa branche, signés de ton nom.',
   '',
@@ -37,23 +38,33 @@ const MSG = [
   'Contrôles : verts ✅',
 ].join('\n');
 
-test('la carte : pastille, verdict, alerte, question et conséquence des boutons', () => {
+test('la carte : pastille, référence et temps de lecture, verdict, puces, alerte ; ni question ni conséquences (boutons en bas)', () => {
   const h = fmt(MSG);
-  assert.match(h, /<div class="gf-h1"><span class="gf-pill gf-warn">À REGARDER<\/span><span class="gf-ref">dm\/site#16 · passe 2<\/span><\/div><div class="gf-v">3 fil\(s\) : 1 réponse/);
+  assert.match(h, /<div class="gf-h1"><span class="gf-pill gf-warn">À REGARDER<\/span><span class="gf-ref">dm\/site#16 · passe 2<\/span><span class="gf-rt">lecture ≈ \d+ s<\/span><\/div><div class="gf-v">3 fil\(s\) : 1 réponse/);
+  assert.match(h, /<div class="gf-chips"><span class="gf-c gf-c-ok">contrôles verts<\/span><span class="gf-c">1 fichier\(s\), \+1 −1<\/span><span class="gf-c gf-c-warn">1 à trancher<\/span><\/div>/);
   assert.match(h, /<div class="gf-w gf-wa">⚠ PR de jim/);
-  assert.match(h, /<div class="gf-q">On pousse ces corrections \?<\/div>/);
-  assert.equal((h.match(/<div class="gf-b">([\s\S]*?)<\/div><div class="gf-s">/) || [])[1].split('<div>').length - 1, 3, 'trois boutons');
+  assert.doesNotMatch(h, /On pousse ces corrections|Approuver|rien n&#39;est poussé/, 'la question et les conséquences : pour Kronn seulement');
 });
 
-test('l\'essentiel ouvert, le changement et les détails repliés ; diff rouge et vert, texte échappé', () => {
+test('l\'essentiel en colonne, compte à droite ; le changement ouvert, diff à barre de fichier et numéros, texte échappé', () => {
   const h = fmt(MSG);
-  assert.match(h, /<div class="gf-s"><div class="gf-t">L&#39;essentiel<\/div><div class="gf-diff"><div class="gf-i">💬 Path/);
-  assert.match(h, /<details class="gf-s" open><summary class="gf-t">Le changement · 1 fichier\(s\), \+1 −1<\/summary>/, 'la section après l essentiel : ouverte');
-  assert.match(h, /<details class="gf-s"><summary class="gf-t">Détails<\/summary>/);
-  assert.match(h, /<div class="gf-l gf-d">-de la PR<\/div>/);
-  assert.match(h, /<div class="gf-l gf-a">\+de la PR, renommé<\/div>/);
-  assert.match(h, /<div class="gf-l gf-h">@@ -1,2 \+1,2 @@<\/div>/);
-  assert.match(h, /<div class="gf-f">Commit : fix: renomme &lt;la&gt; colonne<\/div>/, 'échappé');
+  assert.match(h, /<div class="gf-s"><div class="gf-t"><span>L&#39;essentiel<\/span><span class="gf-tc">2<\/span><\/div><div class="gf-key"><div class="gf-it"><i>💬<\/i><span><small>Path\/F.php:12 · jim<\/small>c&#39;est voulu/);
+  assert.match(h, /<details class="gf-s" open><summary class="gf-t"><span>Le changement<\/span><span class="gf-tc">1 fichier\(s\), <b class="gf-na">\+1<\/b> <b class="gf-nd">−1<\/b><\/span><\/summary>/, 'la section après l essentiel : ouverte');
+  assert.match(h, /<details class="gf-s"><summary class="gf-t"><span>Détails<\/span><\/summary>/);
+  assert.match(h, /<div class="gf-fh"><span>a.txt<\/span>/, 'la barre du fichier');
+  assert.match(h, /<div class="gf-r gf-rh"><span class="gf-ln">⋯<\/span><span>@@ -1,2 \+1,2 @@<\/span><\/div><div class="gf-r"><span class="gf-ln">1<\/span><span> a<\/span><\/div><div class="gf-r gf-rd"><span class="gf-ln">2<\/span><span>-de la PR<\/span><\/div><div class="gf-r gf-ra"><span class="gf-ln">2<\/span><span>\+de la PR, renommé<\/span>/, 'numéros lus dans le @@');
+  assert.match(h, /<div class="gf-cm">Commit : fix: renomme &lt;la&gt; colonne<\/div>/, 'échappé');
+});
+
+test('les aperçus : bulle Teams, cartes de ticket, étapes de la suite', () => {
+  const base = ['🟢 PRÊT · x', 'Verdict.', '', '▶ Q ?', '  ✅ Approuver : a', ''];
+  const sup = fmt([...base, '── L\'essentiel ──', '❓ Question : c\'était le lien ?', '', '── Ce qui sera posté ──', '🔎 Cause : le lien.'].join('\n'));
+  assert.match(sup, /<div class="gf-teams">[\s\S]*<div>🔎 Cause : le lien.<\/div><div class="gf-sig">Généré de manière automatique 🤖<\/div>/);
+  const tk = fmt([...base, '── L\'essentiel ──', '🎫 T1 · Generate XLIFF · Story · 8 pts · front_a', '🎫 T2 · Remove XLIFF · Story · 5 pts · front_b · bloqué par T1'].join('\n'));
+  assert.match(tk, /<span>Les tickets<\/span><span class="gf-tc">2<\/span>/);
+  assert.match(tk, /<div class="gf-tk"><div class="gf-tk-top"><span>T2 · Story · front_b<\/span><span>5 pts<\/span><\/div><b>Remove XLIFF<\/b><span class="gf-c gf-c-warn">bloqué par T1<\/span>/);
+  const mep = fmt([...base, '── La suite ──', '1. Rebase et squash', '2. La production : ta validation'].join('\n'));
+  assert.match(mep, /<div><span class="gf-sn">1<\/span><span>Rebase et squash<\/span><span class="gf-st">auto<\/span><\/div><div><span class="gf-sn">2<\/span><span>La production<\/span><span class="gf-st gf-st-me">toi<\/span>/);
 });
 
 test('pastille verte ou rouge ; une autre gate : null (texte brut, comme avant)', () => {
@@ -68,8 +79,8 @@ test('une fiche de la mémoire du soir : ses lignes indentées en diff, dans une
     '📝 Fiche revue : bloquant de #2105', '', '── Fiche revue · +1 −0 ──', '  @@ -1,2 +1,3 @@', '   # Mémoire · revue',
     '  +- [avis] Cite le critère tel qu\'il est écrit dans Jira'].join('\n'));
   assert.match(h, /gf-pill gf-ok">1 LEÇON</);
-  assert.match(h, /<details class="gf-s" open><summary class="gf-t">Fiche revue · \+1 −0<\/summary><div class="gf-diff"><div class="gf-l gf-h">@@/, 'le diff de la fiche, ouvert');
-  assert.match(h, /<div class="gf-l gf-a">\+- \[avis\] Cite le critère/);
+  assert.match(h, /<details class="gf-s" open><summary class="gf-t"><span>Fiche revue<\/span><span class="gf-tc"><b class="gf-na">\+1<\/b> <b class="gf-nd">−0<\/b><\/span><\/summary><div class="gf-dx"><div class="gf-r gf-rh">/, 'le diff de la fiche, ouvert');
+  assert.match(h, /<div class="gf-r gf-ra"><span class="gf-ln">2<\/span><span>\+- \[avis\] Cite le critère/);
 });
 
 test('un long verdict : coupé à trois lignes, un clic l\'ouvre (le panneau de droite fait 340 px)', () => {

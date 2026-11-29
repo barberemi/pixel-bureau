@@ -733,7 +733,10 @@ def draft(run_id, msg, text=""):
                 [x[:200] + ("…" if len(x) > 200 else "") for x in secs[1:]],
                 [("Ce qui sera posté", body), ("Remarques de la relecture restées", "\n".join(rest))],
                 ["⚠ La relecture a encore des remarques (relectures épuisées) : à toi de juger, dans la dernière section."] if rest else [],
-                libelle="À RELIRE" if rest else "RÉPONSE PRÊTE"))
+                libelle="À RELIRE" if rest else "RÉPONSE PRÊTE",
+                puces=[("ok", "cause trouvée" if any(x.startswith("🔎") for x in secs) else ""),
+                       ("warn", f"{sum(1 for x in secs if x.startswith('❓'))} question(s)" if any(x.startswith("❓") for x in secs) else ""),
+                       ("warn", f"{len(rest)} remarque(s) de relecture" if rest else ""), (None, f"version {meta['version']}" if meta["version"] > 1 else "")]))
 
 
 def html_of(text):

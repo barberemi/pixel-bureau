@@ -777,6 +777,13 @@ def fix_diff(repo, n, run_id):
     qui = f"{len(st.get('threads', []))} fil(s)" + (f" et {len(gids)} commentaire(s) hors fil" if gids else "")
     out = [f"{pastille} · {repo}#{n}" + (f" · passe {st['version']}" if st.get("version") else ""),
            f"{qui} : {compte or 'rien à traiter'}. {gate_controles(c)}"]
+    titre, corps = gate_diff(st["work"], files) if files else ("", "")
+    # les puces sous le verdict (_gate.carte) : contrôles, fichiers, ce qui demande l'attention
+    v = str(c.get("verdict") or "")
+    tags = (["✓ contrôles verts"] if v.startswith("verts") else ["⚠ contrôles en échec"] if rouge else []) + ([titre] if titre else []) \
+        + [f"⚠ {nb[k]} {GATE_ETATS[k]}" for k in "⚠⏭" if nb[k]] + ([f"{nb['💬']} {GATE_ETATS['💬']}"] if nb["💬"] else [])
+    if tags:
+        out.append("◦ " + " · ".join(tags))
     if warn:
         out += [""] + warn
     oui = (["commit signé, push"] if files else []) + ["une réponse par fil (résolu s'il est corrigé)"] \
@@ -791,7 +798,6 @@ def fix_diff(repo, n, run_id):
     if len(items) > GATE_VUS:
         out.append(f"+ {len(items) - GATE_VUS} autre(s), dans les détails")
     if files:
-        titre, corps = gate_diff(st["work"], files)
         out += ["", f"── Le changement · {titre} ──", "Commit : " + commit_message(st).splitlines()[0], corps]
     if desc:
         old = sans_bloc(lit(st["work"], ".bureau-pr-body.md"))

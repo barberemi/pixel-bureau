@@ -984,7 +984,8 @@ def apercus(run):
                 [("✅", "Approuver", ", ".join(oui)),
                  ("✏️", "Changements", "dis ce qui change (« retire T2 », « fusionne T1 et T3 », « T2 : 5 points ») ; la rédaction reprend"),
                  ("⛔", "Rejeter", "rien n'est créé dans Jira")],
-                lignes, sections, alertes, libelle=f"{len(t)} TICKET{'S' if len(t) > 1 else ''}", vus=8))
+                lignes, sections, alertes, libelle=f"{len(t)} TICKET{'S' if len(t) > 1 else ''}", vus=8,
+                puces=[(None, f"{len(t)} ticket(s)"), (None, f"{total:g} pts")] + [("warn", m) for m in motifs]))
 
 
 def link_type():
