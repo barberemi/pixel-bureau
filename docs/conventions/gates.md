@@ -37,4 +37,6 @@ Kronn 0.15.1 affiche le message d'une gate en **texte brut**, dans une boîte de
 
 Un script écrit la carte avec `_gate.carte(etat, ref, verdict, question, boutons, essentiel, sections, alertes, libelle)`, à partir de champs (ceux d'un agent, ou calculés) ; le `gate_message` du modèle se réduit à `{{steps.<étape>.data.stdout}}`. Un agent ne rédige pas la gate. `_gate.diff(avant, après)` donne un diff unifié déjà indenté.
 
-Gates passées à ce format : « Corriger » (`pr_update.fix_diff`), la mémoire du soir (`memoire.propose`, `propose_rejeu`).
+Gates passées à ce format, écrites par un script : « Corriger » (`pr_update.fix_diff`), la mémoire du soir (`memoire.propose`, `propose_rejeu`), les cinq de la mise en prod (`mep.mep_carte`, la sortie habituelle de l'étape dans « Détails »), « Créer un ticket » (`ticket.apercus`), le Support (`support.draft` ; `post` poste la réponse gardée, jamais la carte).
+
+Écrites dans le modèle, pastille fixe : les trois gates de la chaîne (`impl_chain.json` : `gate_plan`, `gate_escalade`, `gate_pr`). `impl_chain` a déjà 20 étapes, le plafond de Kronn, et `chaine.py` est au bord de sa limite de taille : pas d'étape « carte » en plus.
