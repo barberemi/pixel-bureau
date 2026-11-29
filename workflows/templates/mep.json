@@ -164,7 +164,7 @@
     "output_format": {
      "type": "FreeText"
     },
-    "gate_message": "## 🚀 Mise en prod de {{project}}#{{pr_number}}\n\n{{steps.tag.data.stdout}}\n\nApprouver : rebase et squash, l'annonce part sur Teams, puis CI, puis la suite avec tes validations. « Changements » relance la lecture de la PR.\n\n_Un refus arrête la mise en prod là où elle en est ; l'annonce Teams reste alors en l'état (édite-la ou supprime-la dans Teams)._",
+    "gate_message": "{{steps.tag.data.stdout}}",
     "gate_request_changes_target": "resolve"
    },
    {
@@ -253,7 +253,7 @@
     "output_format": {
      "type": "FreeText"
     },
-    "gate_message": "## Tests verts ✅ · {{project}}#{{pr_number}}\n\n{{steps.citest.data.stdout}}\n\nVérifie les approbations de la PR, puis approuve pour **merger (rebase)**.\n\n_Un refus arrête la mise en prod là où elle en est ; l'annonce Teams reste alors en l'état (édite-la ou supprime-la dans Teams)._"
+    "gate_message": "{{steps.citest.data.stdout}}"
    },
    {
     "name": "merge",
@@ -306,7 +306,7 @@
     "output_format": {
      "type": "FreeText"
     },
-    "gate_message": "## Créer la release · {{project}}#{{pr_number}}\n\n{{steps.tag.data.stdout}}\n\nApprouve pour créer la release (notes générées) puis déployer en **staging**.\n\n_Un refus arrête la mise en prod là où elle en est ; l'annonce Teams reste alors en l'état (édite-la ou supprime-la dans Teams)._"
+    "gate_message": "{{steps.merge.data.stdout}}"
    },
    {
     "name": "release",
@@ -394,7 +394,7 @@
     "output_format": {
      "type": "FreeText"
     },
-    "gate_message": "## Staging déployé ✅ · {{project}}#{{pr_number}}\n\n{{steps.staging.data.stdout}}\n\nVérifie le staging, puis approuve pour déployer en **PRODUCTION**.\n\n_Un refus arrête la mise en prod là où elle en est ; l'annonce Teams reste alors en l'état (édite-la ou supprime-la dans Teams)._"
+    "gate_message": "{{steps.staging.data.stdout}}"
    },
    {
     "name": "prod",
@@ -446,7 +446,7 @@
     "output_format": {
      "type": "FreeText"
     },
-    "gate_message": "## ✅ {{project}}#{{pr_number}} en prod · le ticket est-il terminé ?\n\n{{steps.prod.data.stdout}}\n\n**Approuver** : ticket terminé (retour IA, puis statut de fin ; en simulation, rien n'est écrit dans Jira). **Changements** : pas encore, le ticket reste en l'état et le run finit en succès. _Rejeter ferait finir le run en échec alors que la mise en prod a réussi._",
+    "gate_message": "{{steps.prod.data.stdout}}",
     "gate_request_changes_target": "done",
     "_requires": "jira"
    },

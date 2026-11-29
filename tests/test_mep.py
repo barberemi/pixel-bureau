@@ -91,6 +91,12 @@ class MepTest(unittest.TestCase):
         r = self.mep("tag", stdin="Bug")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("`2.4.0` → **`2.4.1`**", r.stdout)  # Bug : correctif
+        # la carte de la gate du début (docs/conventions/gates.md) : pastille, verdict, question, puis le détail d'avant
+        head = r.stdout.splitlines()
+        self.assertRegex(head[0], r"^(🟢 PRÊT|🟠 À REGARDER) · site-web#16 · mise en prod$")
+        self.assertIn("Release 2.4.0 → 2.4.1", head[1])
+        self.assertIn("▶ On lance la mise en prod ?", r.stdout.split("── L'essentiel ──")[0])
+        self.assertLess(r.stdout.index("── La suite ──"), r.stdout.index("── Détails ──"))
         r = self.mep("rebase")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         log = subprocess.run(["git", "--git-dir", self.remote, "log", "--format=%s", "kronn/DM-7801"], capture_output=True, text=True).stdout.split("\n")
@@ -98,6 +104,8 @@ class MepTest(unittest.TestCase):
         for step in ("citest", "merge", "release", "staging", "prod"):
             r = self.mep(step)
             self.assertEqual(r.returncode, 0, step + " : " + r.stdout + r.stderr)
+            if step != "release":  # une gate suit : sa carte en tête
+                self.assertRegex(r.stdout.splitlines()[0], r"^(🟢|🟠) [^·]+ · site-web#16 · mise en prod$", step)
         c = self.calls()
         self.assertIn(["pr", "edit", "16", "-R", "dunder-mifflin/site-web", "--add-label", "ci-test"], c)
         self.assertIn(["release", "create", "2.4.1", "-R", "dunder-mifflin/site-web", "--target", "main", "--generate-notes", "--title", "2.4.1 - DM-7801"], c)
@@ -137,6 +145,9 @@ class MepTest(unittest.TestCase):
         out = self.mep("prod", dry="oui").stdout
         self.assertIn("- site-web#12 : mergée · feat: DM-7801 première partie", out)
         self.assertIn("- intranet#4 : **encore ouverte** · fix: lien", out)
+        self.assertTrue(out.startswith("🟠 EN PROD · site-web#16 · mise en prod · simulation"), out[:80])  # une autre PR encore ouverte
+        self.assertIn("⚠ intranet#4 : encore ouverte · fix: lien", out.split("── L'essentiel ──")[1].split("──")[0])
+        self.assertIn("🧪 Simulation : rien n'est poussé", out)
         self.assertNotIn("#20", out)
         self.assertNotIn("#21", out)
         self.assertIn("(2 PR écartées : DM-7801 seulement cité dans le texte.)", out)
