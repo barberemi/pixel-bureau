@@ -28,8 +28,8 @@ Un clic sur lui ouvre sa fiche avec la validation. Elle est aussi chez le boss, 
 
 Une gate « 🧠 Mémoire du soir » s'ouvre sur la page, comme les autres validations. Elle montre :
 
-- en première ligne, le nombre de leçons à valider (et celles retirées), puis le résumé de ce que la journée a appris ;
-- un diff par fiche changée, avec la raison ;
+- en tête, une pastille avec le nombre de leçons (« 🟠 3 LEÇONS »), puis le résumé de ce que la journée a appris et ce que fait chaque bouton ;
+- une ligne par fiche changée, avec la raison, puis son diff (dans la page du Bureau : rouge et vert, replié) ;
 - parfois, des leçons « à graver dans le dépôt » : une règle qui revient souvent et mérite d'aller dans la doc du dépôt, une skill ou les consignes de l'équipe. Ça, c'est à toi de le faire, en PR.
 
 Elle t'attend jusqu'à trois jours : celle de 22 h se valide le lendemain matin, celle du vendredi soir le lundi. Tant qu'elle est ouverte, le soir suivant ne relance rien ; les retours de ces jours-là passent au relevé d'après.
@@ -38,7 +38,7 @@ Elle t'attend jusqu'à trois jours : celle de 22 h se valide le lendemain matin,
 
 ### Les leçons du rejeu, à part
 
-Quand le rejeu a appris quelque chose, la première validation l'annonce (« ⚡ Rejeu de Palpatine · 2 leçons à valider ensuite »), et une seconde s'ouvre juste après : « ⚡ Mémoire du soir · rejeu de Palpatine · 2 leçons à valider ». Chaque leçon y est avec sa source (« ⚡ DM-2041 · choix_agent » : le ticket rejoué et la cause de l'écart), et le poste de la chaîne qu'elle vise quand il y en a un.
+Quand le rejeu a appris quelque chose, la première validation l'annonce (« ⚡ Rejeu de Palpatine · 2 leçons à valider ensuite »), et une seconde s'ouvre juste après : « 🟢 2 LEÇONS DU REJEU · Mémoire du soir · rejeu de Palpatine ». Chaque leçon y est avec sa source (« ⚡ DM-2041 · choix_agent » : le ticket rejoué et la cause de l'écart), et le poste de la chaîne qu'elle vise quand il y en a un.
 
 - **Approuver** les ajoute à la fiche de la chaîne d'implémentation (`impl.md`).
 - **Changements** renvoie ces leçons à l'agent avec ton message. La première validation, déjà décidée, ne revient pas.

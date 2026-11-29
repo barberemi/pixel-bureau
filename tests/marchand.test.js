@@ -191,3 +191,12 @@ test('les parchemins : des cartes de pixels régulières, cachet violet et cache
   assert.ok(J('SAND_SCROLL').join('').includes('m') && !J('SAND_SCROLL').join('').includes('n'), 'violet');
   assert.ok(J('SAND_SCROLL_R').join('').includes('o') && !J('SAND_SCROLL_R').join('').includes('m'), 'rouge, avec l\'éclair');
 });
+
+test('les gates en carte de décision (memoire.py, _gate) : le compte, l\'alerte du rejeu et la gate du rejeu se lisent pareil', () => {
+  const mem = ['🟠 3 LEÇONS · Mémoire du soir du 29/11', '3 leçons à valider, 1 retirée : la revue cite le ticket.', '',
+    '⚡ Rejeu de Palpatine · 2 leçons à valider ensuite, à leur propre validation (fiche impl), juste après celle-ci.'].join('\n');
+  assert.deepEqual(J(`sandCounts(${JSON.stringify({wf_name: 'x', gate: 'boss', message: mem})})`), {mem: 3, rejeu: 2});
+  const rej = '🟢 2 LEÇONS DU REJEU · Mémoire du soir · rejeu de Palpatine\n2 leçons à valider : ce que les rejeux ont appris.';
+  assert.equal(J(`sandIsRejeu(${JSON.stringify({message: rej})})`), true, 'reconnue sans le nom de la gate');
+  assert.deepEqual(J(`sandCounts(${JSON.stringify({message: rej})})`), {mem: false, rejeu: 2});
+});

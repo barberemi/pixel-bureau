@@ -27,9 +27,10 @@ s'ouvre, et les leçons du rejeu d'un run arrêté avant leur gate (boss rejeté
 Les leçons du rejeu à valider sont dans <rejeu.dossier>/lecons.json (lu par la page « Rejeu · bilan ») :
 {"a_valider": {"run", "le", "lecons": [{ticket, cause, lecon, poste, source}]} ou null, "validees": [{le, ..., run}]}.
 """
-import datetime, difflib, glob, hashlib, json, os, re, shutil, sys
+import datetime, glob, hashlib, json, os, re, shutil, sys
 from _lib import CFG, TZ, read_json, write_json, write_text
 from _memoire import MEM_WORKFLOWS, memoire_actifs, memoire_dir, memoire_lignes
+from _gate import carte, diff
 
 JOURNAL_JOURS = 60  # jours de journal gardés (et premier relevé : l'historique de ces jours-là)
 ANCIENS_JOURS = 30  # faits déjà vus redonnés à l'agent, pour qu'il voie ce qui revient
@@ -423,7 +424,7 @@ def propose(run=""):
         print("La proposition de l'agent est illisible : la mémoire reste telle quelle.")
         sys.exit(3)
     permis = ("equipe",) + memoire_actifs()
-    fiches, avis, diffs, ajout, retrait = {}, [], [], 0, 0
+    fiches, avis, diffs, lignes, ajout, retrait = {}, [], [], [], 0, 0
     for f in (p.get("fiches") or []) if isinstance(p, dict) and not deja else []:
         nom = str((f or {}).get("nom") or "").strip().lower()
         if nom not in permis:
@@ -436,10 +437,11 @@ def propose(run=""):
         if neuf.strip() == old.strip() or (not memoire_lignes(nom) and "\n- " not in neuf):
             continue  # inchangée, ou vide et qui le reste
         fiches[nom] = neuf
-        d = "".join(difflib.unified_diff(old.splitlines(True), neuf.splitlines(True), f"{nom}.md (avant)", f"{nom}.md (proposé)", n=0))
-        ajout += sum(1 for x in d.splitlines() if x.startswith("+- "))  # leçon nouvelle ou reformulée
-        retrait += sum(1 for x in d.splitlines() if x.startswith("-- "))
-        diffs.append(f"**Fiche {nom}** : {court(f.get('pourquoi'), 300) or 'sans explication'}\n\n```diff\n{d.strip()}\n```")
+        d = diff(old, neuf)
+        a, r_ = sum(1 for x in d.splitlines() if x.startswith("  +- ")), sum(1 for x in d.splitlines() if x.startswith("  -- "))
+        ajout, retrait = ajout + a, retrait + r_  # leçon nouvelle ou reformulée ; leçon retirée
+        diffs.append((f"Fiche {nom} · +{a} −{r_}", d))
+        lignes.append(f"{'🔀' if r_ else '📝'} Fiche {nom} : {court(f.get('pourquoi'), 220) or 'sans explication'}")
     promos = [x for x in (p.get("promotions") or [] if isinstance(p, dict) and not deja else []) if isinstance(x, dict) and str(x.get("lecon") or "").strip()][:5]
     if not fiches and not promos:
         fin_ = "L'agent ne propose aucun changement : la mémoire reste telle quelle." + (" " + " ; ".join(avis) if avis else "")
@@ -449,24 +451,22 @@ def propose(run=""):
         print(fin_ + (" " + " ; ".join(ravis) if ravis else ""))
         sys.exit(3)
     write_json(mpath("proposition.json"), {"at": iso(now()), "fiches": fiches, "promotions": promos, "lecons": ajout, "retirees": retrait})
-    # la 1re ligne porte le compte, que la page lit dans le message de la gate (bulle du marchand de sable) ; la ligne ⚡
-    # annonce les leçons du rejeu, validées à la gate suivante (le second parchemin du marchand de sable)
+    # le verdict porte le compte (« N leçons à valider »), que la page lit dans le message de la gate (bulle du marchand
+    # de sable) ; l'alerte ⚡ annonce les leçons du rejeu, validées à la gate suivante (le second parchemin)
     compte = f"{ajout} leçon{'s' if ajout > 1 else ''} à valider" + (f", {retrait} retirée{'s' if retrait > 1 else ''}" if retrait else "")
-    out = [f"🧠 **Mémoire du soir** · {compte} : " + (court(p.get("resume"), 600) or "ce que les retours du jour ont appris.")]
-    if rejeu:
-        out.append(f"⚡ **Rejeu de Palpatine** · {len(rejeu)} leçon{'s' if len(rejeu) > 1 else ''} à valider ensuite, à leur propre "
-                   "validation (fiche impl), juste après celle-ci.")
-    out += diffs or ["Aucune fiche à changer."]
-    if promos:
-        out.append("**À graver dans le dépôt** (leçons qui reviennent ; à faire toi-même, en PR) :\n" + "\n".join(
-            f"- {court(x.get('lecon'), 300)} → {court(x.get('cible'), 120) or 'docs/'}" + (f" ({court(x.get('pourquoi'), 200)})" if x.get("pourquoi") else "")
-            for x in promos))
-    if avis:
-        out.append("Remarques : " + " ; ".join(avis) + ".")
-    out.append("**Approuver** : les fiches sont réécrites (les précédentes gardées dans versions/), les agents les lisent dès "
-               "leur prochain run. **Changements** : l'agent refait sa proposition avec ton message. **Rejeter** : rien ne change"
-               + (" ; Kronn arrête alors le run, les leçons du rejeu reviennent au prochain soir." if rejeu else "."))
-    print("\n\n".join(out))
+    alertes = ([f"⚡ Rejeu de Palpatine · {len(rejeu)} leçon{'s' if len(rejeu) > 1 else ''} à valider ensuite, à leur propre validation "
+                "(fiche impl), juste après celle-ci."] if rejeu else []) + [f"⚠ {x}" for x in avis]
+    graver = [f"🔨 À graver : {court(x.get('lecon'), 220)} → {court(x.get('cible'), 120) or 'docs/'}" for x in promos]
+    print(carte("regarder" if retrait or avis or promos else "pret", f"Mémoire du soir du {now().astimezone(TZ).strftime('%d/%m')}",
+                f"{compte} : " + (court(p.get("resume"), 400) or "ce que les retours du jour ont appris."),
+                "Les agents lisent ces fiches dès leur prochain run ?",
+                [("✅", "Approuver", "les fiches sont réécrites (les précédentes gardées dans versions/), lues dès le prochain run"),
+                 ("✏️", "Changements", "l'agent refait sa proposition avec ton message"),
+                 ("⛔", "Rejeter", "rien ne change" + (" ; Kronn arrête le run, les leçons du rejeu reviennent au prochain soir" if rejeu else ""))],
+                lignes + graver, diffs + [("À graver dans le dépôt · à faire toi-même, en PR", "\n".join(
+                    f"- {court(x.get('lecon'), 300)} → {court(x.get('cible'), 120) or 'docs/'}" + (f" ({court(x.get('pourquoi'), 200)})" if x.get("pourquoi") else "")
+                    for x in promos))], alertes,
+                libelle=f"{ajout} LEÇON{'S' if ajout > 1 else ''}" if ajout else f"{retrait} RETIRÉE{'S' if retrait > 1 else ''}" if retrait else "À GRAVER"))
 
 
 def applique():
@@ -504,19 +504,18 @@ def propose_rejeu(run=""):
     except (OSError, ValueError, AttributeError):
         avis = []
     n, place = len(lecons), MAX_LIGNES_FICHE - len(memoire_lignes("impl"))
-    out = [f"⚡ **Mémoire du soir · rejeu de Palpatine** · {n} leçon{'s' if n > 1 else ''} à valider : ce que les rejeux de "
-           "tickets déjà livrés ont appris à la chaîne d'implémentation (jeu témoin écarté).",
-           "Chaque leçon ira dans la fiche impl, lue par les postes de la chaîne (un poste entre crochets : lui seul) :\n" + "\n".join(
-               f"- {'[' + x['poste'] + '] ' if x.get('poste') else ''}{x.get('lecon')} · _{x.get('source')}_" for x in lecons)]
-    if n > place:
-        out.append(f"Remarque : la fiche impl a {MAX_LIGNES_FICHE - place} leçons sur {MAX_LIGNES_FICHE} ; seules les "
-                   f"{max(place, 0)} premières tiendront (l'agent fera de la place un prochain soir).")
-    if avis:
-        out.append("Remarques : " + " ; ".join(avis) + ".")
-    out.append("**Approuver** : ces leçons sont ajoutées à la fiche impl (la précédente gardée dans versions/). **Changements** : "
-               "l'agent refait ces leçons avec ton message (la proposition de la mémoire, déjà décidée, ne revient pas). "
-               "**Rejeter** : aucune n'est écrite.")
-    print("\n\n".join(out))
+    alertes = ([f"⚠ La fiche impl a {MAX_LIGNES_FICHE - place} leçons sur {MAX_LIGNES_FICHE} : seules les {max(place, 0)} premières "
+                "tiendront (l'agent fera de la place un prochain soir)."] if n > place else []) + [f"⚠ {x}" for x in avis]
+    ess = [f"- {'[' + x['poste'] + '] ' if x.get('poste') else ''}{court(x.get('lecon'), 220)} · {x.get('source')}" for x in lecons]
+    print(carte("regarder" if alertes else "pret", "Mémoire du soir · rejeu de Palpatine",
+                f"{n} leçon{'s' if n > 1 else ''} à valider : ce que les rejeux de tickets déjà livrés ont appris à la chaîne "
+                "(jeu témoin écarté). Elles vont dans la fiche impl ; un poste entre crochets : lui seul.",
+                "Ces leçons vont dans la fiche impl ?",
+                [("✅", "Approuver", "ajoutées à la fiche impl (la précédente gardée dans versions/)"),
+                 ("✏️", "Changements", "l'agent refait ces leçons avec ton message (la mémoire, déjà décidée, ne revient pas)"),
+                 ("⛔", "Rejeter", "aucune n'est écrite")],
+                ess, [("Toutes les leçons", "\n".join(ess))] if n > 5 else [], alertes,
+                libelle=f"{n} LEÇON{'S' if n > 1 else ''} DU REJEU"))
 
 
 def applique_rejeu(run=""):

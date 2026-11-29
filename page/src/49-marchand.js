@@ -10,18 +10,18 @@
 // marche pas : de face, au repos, c'est le nuage qui le porte d'un îlot à l'autre (frameFor, 20-sprites.js).
 const SAND_WF='Le Bureau · mémoire du soir', SAND_STOP=90e3, SAND_LIFT=12;
 const sandmanOwns=g=>g.wf_name===SAND_WF&&!!byKey.g_marchand;
-// « 🧠 **Mémoire du soir** · 3 leçons à valider, 1 retirée : … » (workflows/memoire.py, propose) -> 3 ; absent : null
+// le verdict de la gate « 3 leçons à valider, 1 retirée : … » (workflows/memoire.py, propose) -> 3 ; absent : null
 const sandLessons=g=>{const m=/(\d+) leçons? à valider/.exec(String((g&&g.message)||''));return m?+m[1]:null;};
 const sandText=n=>n==null?'leçons à valider':n+(n>1?' leçons':' leçon');
-// la gate des leçons du rejeu (« ⚡ **Mémoire du soir · rejeu de Palpatine** · 2 leçons à valider : … », propose_rejeu)
-const sandIsRejeu=g=>!!g&&(g.gate==='boss_rejeu'||/^⚡/.test(String(g.message||'')));
+// la gate des leçons du rejeu (« 🟢 2 LEÇONS DU REJEU · Mémoire du soir · rejeu de Palpatine », propose_rejeu ; « ⚡ … » avant)
+const sandIsRejeu=g=>!!g&&(g.gate==='boss_rejeu'||/^⚡|^\S+ \d+ LEÇONS? DU REJEU · /u.test(String(g.message||'')));
 // ce qui attend dans une gate du marchand : mem (leçons de la mémoire, null si illisible ; absent dans la gate du rejeu)
-// et rejeu (leçons du rejeu : le compte de sa gate, ou celui annoncé par la ligne « ⚡ **Rejeu de Palpatine** · 2 leçons
-// à valider ensuite » de la gate boss)
+// et rejeu (leçons du rejeu : le compte de sa gate, ou celui annoncé par l'alerte « ⚡ Rejeu de Palpatine · 2 leçons à
+// valider ensuite » de la gate boss ; en gras avant la carte de décision)
 function sandCounts(g){
   if(!g)return {mem:false,rejeu:0};
   if(sandIsRejeu(g))return {mem:false,rejeu:sandLessons(g)||0};
-  const r=/⚡ \*\*Rejeu de Palpatine\*\* · (\d+) leçons? à valider/.exec(String(g.message||''));
+  const r=/⚡ (?:\*\*)?Rejeu de Palpatine(?:\*\*)? · (\d+) leçons? à valider/.exec(String(g.message||''));
   return {mem:sandLessons(g),rejeu:r?+r[1]:0};
 }
 const sandGate=t=>(GATES||[]).find(x=>x.wf_name===SAND_WF&&(t==null||!x.since||ms(x.since)<=t));
