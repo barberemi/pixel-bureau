@@ -39,6 +39,7 @@ import html, json, os, re, shutil, subprocess, sys, unicodedata, urllib.error, u
 from html.parser import HTMLParser
 from datetime import datetime, timedelta, timezone
 from _lib import API, CFG, get, read_json, write_json
+from _gate import PASTILLE, carte
 
 S = CFG.get("support") or {}
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "pixel-bureau", "support.json")
@@ -718,14 +719,21 @@ def draft(run_id, msg, text=""):
     meta["version"] = int(meta.get("version") or 0) + 1
     meta["draft"] = body
     save(c)
-    if msg and e.get("verdict") == "revoir":  # relectures épuisées : les remarques restées, sous la réponse à valider
-        rest = [ln for ln in dread(msg, "relecture.md").splitlines()[1:] if ln.strip()]
-        if rest:
-            body += REMARKS + " Remarques de la relecture restées :\n" + "\n".join(rest[:6])
+    rest = [ln for ln in dread(msg, "relecture.md").splitlines()[1:] if ln.strip()][:6] if msg and e.get("verdict") == "revoir" else []
     if msg:  # la version suivante repart d'une relecture neuve
         dwrite(msg, "etat.json", json.dumps({**e, "verdict": None, "relectures": 0}))
         archive(c, [msg])
-    print(body)
+    # la gate en carte de décision (_gate, docs/conventions/gates.md) ; post reprend la réponse seule (meta « draft »)
+    secs = body.splitlines()
+    print(carte("regarder" if rest else "pret", "Support · réponse au fil Teams" + (f" · version {meta['version']}" if meta["version"] > 1 else ""),
+                (secs[0][:240] + ("…" if len(secs[0]) > 240 else "")) if secs else "", "On poste cette réponse dans le fil Teams ?",
+                [("✅", "Approuver", "postée en fil, sous ton nom, avec la mention « Généré de manière automatique 🤖 »"),
+                 ("✏️", "Changements", "ton commentaire repart au poste ✉ Réponse (puis à la relecture), dans la même discussion"),
+                 ("⛔", "Rejeter", "rien n'est posté, le fil passe « ignoré »")],
+                [x[:200] + ("…" if len(x) > 200 else "") for x in secs[1:]],
+                [("Ce qui sera posté", body), ("Remarques de la relecture restées", "\n".join(rest))],
+                ["⚠ La relecture a encore des remarques (relectures épuisées) : à toi de juger, dans la dernière section."] if rest else [],
+                libelle="À RELIRE" if rest else "RÉPONSE PRÊTE"))
 
 
 def html_of(text):
@@ -764,7 +772,9 @@ def post(run_id, text):
         fail("Run inconnu du Bureau : rien n'est posté.")
     if (c.get("posted") or {}).get(msg):
         fail("Ce fil a déjà sa réponse postée.")
-    text = (text or "").split(REMARKS)[0].strip() or meta.get("draft") or ""  # les remarques de la relecture ne partent jamais
+    text = (text or "").split(REMARKS)[0].strip()
+    if not text or text[:1] in PASTILLE.values():  # la carte de la gate (draft) : on poste la réponse seule, jamais la carte
+        text = meta.get("draft") or ""
     if not text:
         fail("Réponse vide : rien n'est posté.")
     path = f"/teams/{S['team']}/channels/{urllib.parse.quote(S['channel'])}/messages/{msg}/replies"

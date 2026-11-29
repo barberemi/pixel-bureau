@@ -337,7 +337,7 @@
      "type": "Gate"
     },
     "description": "La réponse telle qu'elle sera postée en fil.",
-    "gate_message": "{{steps.draft.data.stdout}}\n\n---\nRéponse proposée pour le fil Teams, postée sous ton nom avec la mention « Généré de manière automatique 🤖 ». **Approuver** : postée en fil. **Changements** : ton commentaire repart au poste ✉ Réponse (puis à la relecture), dans la même discussion. **Rejeter** : rien n'est posté, le fil passe « ignoré ».",
+    "gate_message": "{{steps.draft.data.stdout}}",
     "gate_request_changes_target": "reponse"
    },
    {
