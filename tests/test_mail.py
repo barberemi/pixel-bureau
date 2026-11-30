@@ -33,6 +33,7 @@ class FakeImap(socketserver.StreamRequestHandler):
     """Juste ce que lit imaplib : accueil, CAPABILITY, LOGIN, SELECT (lecture seule), UID SEARCH, UID FETCH, LOGOUT."""
     MAILS = {}  # uid -> (en-têtes bruts, drapeaux)
     SEEN = []  # commandes reçues
+    FLAGS_AFTER = False  # drapeaux après les en-têtes (les deux ordres existent selon le serveur)
 
     def send(self, s):
         self.wfile.write(s.encode() if isinstance(s, str) else s)
@@ -57,10 +58,13 @@ class FakeImap(socketserver.StreamRequestHandler):
             elif c == "UID" and arg.upper().startswith("SEARCH"):
                 self.send("* SEARCH " + " ".join(sorted(FakeImap.MAILS)) + "\r\n" + tag + " OK done\r\n")
             elif c == "UID" and arg.upper().startswith("FETCH"):
-                uid = arg.split(" ")[1]
-                hdr, flags = FakeImap.MAILS[uid]
-                body = hdr.encode()
-                self.send(f"* 1 FETCH (UID {uid} FLAGS ({flags}) BODY[HEADER.FIELDS (FROM)] {{{len(body)}}}\r\n".encode() + body + b")\r\n" + (tag + " OK done\r\n").encode())
+                out = b""  # un ensemble d'uid (« 11,12,13 ») : une réponse par mail, les drapeaux avant ou après les en-têtes
+                for n, uid in enumerate(arg.split(" ")[1].split(","), 1):
+                    hdr, flags = FakeImap.MAILS[uid]
+                    body = hdr.encode()
+                    before, after = ("", f" FLAGS ({flags})") if FakeImap.FLAGS_AFTER else (f"FLAGS ({flags}) ", "")
+                    out += f"* {n} FETCH (UID {uid} {before}BODY[HEADER.FIELDS (FROM)] {{{len(body)}}}\r\n".encode() + body + (after + ")\r\n").encode()
+                self.send(out + (tag + " OK done\r\n").encode())
             elif c == "LOGOUT":
                 self.send("* BYE\r\n" + tag + " OK done\r\n")
                 return
@@ -97,7 +101,7 @@ class MailSnapshotTest(unittest.TestCase):
         os.chmod(path, 0o755)
 
     def imap_server(self, mails):
-        FakeImap.MAILS, FakeImap.SEEN = mails, []
+        FakeImap.MAILS, FakeImap.SEEN, FakeImap.FLAGS_AFTER = mails, [], False
         self.srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), FakeImap)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         return self.srv.server_address[1]
@@ -183,6 +187,34 @@ class MailSnapshotTest(unittest.TestCase):
         self.assertTrue(any(s.startswith("EXAMINE") for s in FakeImap.SEEN))  # lecture seule
         self.assertTrue(any("X-GM-RAW" in s and "category:primary" in s for s in FakeImap.SEEN))
         self.assertTrue(all("BODY.PEEK" in s for s in FakeImap.SEEN if s.startswith("UID FETCH")))  # jamais marqué lu
+
+    def test_imap_reads_all_headers_in_one_request(self):
+        """Un seul UID FETCH pour tous les mails (un par un : 200 allers-retours, le relevé dépassait le délai du cron),
+        et les drapeaux sont lus qu'ils précèdent ou suivent les en-têtes."""
+        mails = {str(20 + i): (raw(f"Ami {i} <ami{i}@exemple.example>", f"Objet {i}", i + 1), "\\Flagged" if i == 2 else "") for i in range(5)}
+        acc = {"id": "perso", "provider": "imap", "host": "127.0.0.1", "ssl": False, "user": "pam.perso@gmail.example",
+               "secret": "keychain:pixel-bureau-perso"}
+        for after in (False, True):
+            port = self.imap_server(mails)
+            FakeImap.FLAGS_AFTER = after
+            out, _ = self.run_mail({"accounts": [{**acc, "port": port}]})
+            a = out["accounts"][0]
+            self.assertTrue(a["ok"], a.get("error"))
+            self.assertEqual([m["subject"] for m in a["useful"]], [f"Objet {i}" for i in range(5)])
+            self.assertEqual([m["flagged"] for m in a["useful"]], [False, False, True, False, False], f"drapeaux après : {after}")
+            fetches = [s for s in FakeImap.SEEN if s.startswith("UID FETCH")]
+            self.assertEqual(len(fetches), 1, fetches)
+            self.assertIn("20,21,22,23,24", fetches[0])
+            self.srv.shutdown()
+            self.srv.server_close()
+
+    def test_imap_without_unread_mail_fetches_nothing(self):
+        port = self.imap_server({})
+        out, _ = self.run_mail({"accounts": [{"id": "perso", "provider": "imap", "host": "127.0.0.1", "port": port, "ssl": False,
+                                              "user": "pam.perso@gmail.example", "secret": "keychain:pixel-bureau-perso"}]})
+        self.assertTrue(out["accounts"][0]["ok"], out["accounts"][0].get("error"))
+        self.assertEqual(out["accounts"][0]["unread"], 0)
+        self.assertFalse([s for s in FakeImap.SEEN if s.startswith("UID FETCH")])
 
     def test_failing_account_keeps_its_place_and_says_why(self):
         port = self.imap_server({})
