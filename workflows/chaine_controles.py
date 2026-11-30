@@ -122,8 +122,11 @@ def cmd_missions():
                                "et un nom qui existent dans la branche, sinon dis que tu ne l'as pas trouvé."))
     write_text(dossier("controles_contexte.md"), "".join(parts))
     os.makedirs(dossier("rapports"), exist_ok=True)
-    out(section("Contexte commun : fichier", f"`{os.path.relpath(dossier('controles_contexte.md'), root())}` (le texte ci-dessous). "
-                f"Rapports : `{os.path.relpath(dossier('rapports'), root())}/<poste>.json`.") + "".join(parts))
+    # chemins absolus : un sous-agent ne tourne pas forcément dans la copie de travail du run ; un chemin relatif lui
+    # faisait lire le contexte d'un autre ticket resté dans le dépôt principal (un rejeu du 30/11 a lu celui du rejeu de la veille)
+    out(section("Contexte commun : fichier", f"`{dossier('controles_contexte.md')}` (le texte ci-dessous). "
+                f"Rapports : `{dossier('rapports')}/<poste>.json`. Copie de travail du run : `{root()}` : lis les fichiers et lance "
+                f"git là (`git -C {root()} …`), jamais dans le dossier courant.") + "".join(parts))
 
 
 def memoire_controles(postes):

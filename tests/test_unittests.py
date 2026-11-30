@@ -1,6 +1,7 @@
 """Lanceur parallèle des tests Python (python3 -m unittest tests/test_unittests.py) : tools/unittests.py prend tous les
 tests/test_*.py, signale les échecs et les erreurs avec leur sortie, tait celle des tests verts, sort en 1 sur un rouge."""
 import os, subprocess, sys, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -9,9 +10,14 @@ import unittests  # noqa: E402
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "unittests_exemple.py")
 
 
+# la config de test, explicite : un autre test du même processus peut laisser BUREAU_CONFIG sur un dossier temporaire
+# déjà effacé, et l'import des tests plantait alors (CI rouge selon la répartition des tests entre processus)
+CFG = os.path.join(ROOT, "tests", "fixtures", "bureau.config.json")
+
+
 def run(*args, **env):
     return subprocess.run([sys.executable, os.path.join(ROOT, "tools", "unittests.py"), *args], capture_output=True,
-                          text=True, cwd=ROOT, env={**os.environ, "BUREAU_TEST_JOBS": "2", **env}, timeout=120)
+                          text=True, cwd=ROOT, env={**os.environ, "BUREAU_TEST_JOBS": "2", "BUREAU_CONFIG": CFG, **env}, timeout=120)
 
 
 class UnittestsTest(unittest.TestCase):
@@ -35,8 +41,9 @@ class UnittestsTest(unittest.TestCase):
 
     def test_every_test_file_is_collected(self):
         # la liste en dur de tools/test.sh avait oublié test_habillages.py : le glob prend tout fichier tests/test_*.py
-        ids = unittests.collect([os.path.join(ROOT, "tests", f) for f in os.listdir(os.path.join(ROOT, "tests"))
-                                 if f.startswith("test_") and f.endswith(".py")])
+        with mock.patch.dict(os.environ, {"BUREAU_CONFIG": CFG}):
+            ids = unittests.collect([os.path.join(ROOT, "tests", f) for f in os.listdir(os.path.join(ROOT, "tests"))
+                                     if f.startswith("test_") and f.endswith(".py")])
         self.assertTrue(any(i.startswith("tests.test_habillages.") for i in ids))
         self.assertTrue(any(i.startswith("tests.test_unittests.") for i in ids))
         self.assertEqual(len(ids), len(set(ids)))
