@@ -1140,7 +1140,10 @@ class ChaineScriptTest(unittest.TestCase):
         self.sh("bilan_code")
         m = self.sh("missions")[1]
         self.assertIn("regles (modèle sonnet), securite (modèle opus)", m)
-        self.assertIn("`.kronn/chaine/controles_contexte.md`", m)
+        # chemins absolus et copie de travail nommée : un sous-agent hors de la copie lisait le contexte d'un autre ticket
+        self.assertRegex(m, r"`/[^`]+/\.kronn/chaine/controles_contexte\.md`")
+        self.assertRegex(m, r"Rapports : `/[^`]+/\.kronn/chaine/rapports/<poste>\.json`")
+        self.assertIn("jamais dans le dossier courant", m)
         self.assertIn("Postes à lancer", Path(self.wt, ".kronn", "chaine", "controles_contexte.md").read_text())
         Path(self.wt, ".kronn", "chaine", "rapports", "regles.json").write_text(
             json.dumps({"resume": "r", "constats": [{"gravite": "bloquant", "probleme": "nom"}]}))
