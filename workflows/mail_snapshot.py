@@ -157,11 +157,15 @@ def imap(acc, every=False):
         typ, data = c.uid("SEARCH", *crit)
         uids = (data[0] or b"").split() if typ == "OK" else []
         msgs = []
-        for uid in uids[-200:]:
-            typ, data = c.uid("FETCH", uid, "(FLAGS BODY.PEEK[HEADER.FIELDS (" + FIELDS + ")])")
-            part = next((d for d in data or [] if isinstance(d, tuple)), None)
-            if typ != "OK" or not part:
+        # les en-têtes des 200 derniers en UNE requête : un par un, 200 allers-retours prenaient de 30 s à plus de 5 min
+        # selon le serveur (Gmail), et le relevé dépassait le délai du cron
+        typ, data = c.uid("FETCH", b",".join(uids[-200:]).decode(), "(FLAGS BODY.PEEK[HEADER.FIELDS (" + FIELDS + ")])") if uids else ("OK", [])
+        data = data if typ == "OK" and data else []
+        for i, part in enumerate(data):
+            if not isinstance(part, tuple):
                 continue
+            # les drapeaux précèdent les en-têtes ou les suivent (morceau d'après), selon le serveur
+            part = (part[0] + (data[i + 1] if i + 1 < len(data) and isinstance(data[i + 1], bytes) else b""), part[1])
             h = BytesHeaderParser().parsebytes(part[1])
             name, addr = email.utils.parseaddr(dec(h.get("From")))
             try:
