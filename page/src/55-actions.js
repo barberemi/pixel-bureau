@@ -175,8 +175,9 @@ function gateFmt(msg){
       return `<div class="gf-tks">${cs.map(c=>`<div class="gf-tk"><div class="gf-tk-top"><span>${esc(c[0])}${c[2]?' · '+esc(c[2]):''}</span></div><b>${esc((c[1]||'').replace(/^🎫\s*/u,''))}</b>${c.slice(3).map(x=>`<span class="gf-tkd">${esc(x)}</span>`).join('')}</div>`).join('')}</div>`;}
     return diff(ls);};
   const ess=secs[1]&&/^L'essentiel/.test(secs[1].title)?secs[1]:null, el=ess?full(ess):[], tk=el.length&&el.every(l=>/^🎫/u.test(l));
-  // le temps de lecture de ce qui est ouvert d'office : verdict, puces, alertes, l'essentiel (≈ 18 caractères par seconde)
-  const lu=[verdict,chipL||'',...warns,...el].join(' ').length, s=Math.max(5,Math.round(lu/18/5)*5);
+  // le temps de lecture de ce qui est ouvert d'office : verdict, puces, alertes, l'essentiel et la section ouverte (le diff
+  // d'une fiche, le changement) ; ≈ 18 caractères par seconde
+  const ouv=secs[ess?2:1], lu=[verdict,chipL||'',...warns,...el,...(ouv?full(ouv):[])].join(' ').length, s=Math.max(5,Math.round(lu/18/5)*5);
   const v=verdict.length>220?`<details class="gf-more"><summary><span class="gf-v gf-clamp">${esc(verdict)}</span><span class="gf-lt">Lire tout</span></summary></details>`
     :`<div class="gf-v">${esc(verdict)}</div>`;
   return `<div class="gm gf"><div class="gf-head"><div class="gf-h1"><span class="gf-pill gf-${GATE_PILL[m[1]]}">${esc(m[2])}</span><span class="gf-ref">${esc(m[3])}</span><span class="gf-rt">lecture ≈ ${s} s</span></div>${v}${chips?`<div class="gf-chips">${chips}</div>`:''}</div>`
