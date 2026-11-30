@@ -114,6 +114,17 @@ class AiTimeScriptTest(unittest.TestCase):
         self.assertEqual((st["tool"], st["model"], st["challenged"]), ("Claude Code", "Claude Opus 5.5", "Copilot, Claude (revue Kronn)"))
         self.assertEqual([p["id"] for p in st["prs"]], ["dm/site#12", "dm/api#3"])
 
+    def test_tool_and_model_from_the_marks_left_in_the_pr_description(self):
+        """Sans co-auteur IA dans les commits (github.ai_coauthor à false), l'outil et le modèle viennent des marques que
+        le Bureau laisse dans la description : le nom du co-auteur retiré, ou l'agent et le modèle de l'étape Kronn."""
+        p = self.gh["prs"]["dm/site#12"]
+        p["commits"] = [{"messageHeadline": "feat: carrousel", "messageBody": "Signed-off-by: t <t@t>"}]
+        p["body"] = "Carrousel.\n\n<!-- bureau-ia:|Claude Opus 5.5 (1M context) -->\n<!-- bureau-ia:ClaudeCode|opus -->\n<!-- bureau-ia:CopilotCli|gpt-5 -->"
+        r = self.discover(detail=self.detail("https://github.com/dm/site/pull/12"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        st = json.loads(Path(self.tmp, ".cache", "pixel-bureau", "ai_time", "run-1.json").read_text())
+        self.assertEqual((st["tool"], st["model"]), ("Claude Code, GitHub Copilot", "Claude Opus 5.5, opus, gpt-5"))
+
     def test_github_search_keeps_prs_citing_the_key_in_their_title(self):
         self.gh["search"] = ["https://github.com/dm/site/pull/12", "https://github.com/dm/api/pull/9"]
         self.gh["prs"]["dm/api#9"] = pr("chore: dépendances (voir DM-7 dans la description)".replace("DM-7", "ticket"))

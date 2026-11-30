@@ -20,6 +20,7 @@ import fnmatch, hashlib, json, os, re, subprocess, sys, time
 from _lib import CFG, get, read_json, send, write_json, write_text
 from _chaine import *  # noqa: F401,F403  (recopié au rendu, comme _lib)
 from _noms import introuvables  # noqa: F401  (recopié au rendu)
+from _ia import coauteur_ia, marque_ia, sans_coauteur_ia
 
 KEY = re.compile(r"^[A-Z][A-Z0-9]+-\d+$")
 
@@ -283,6 +284,8 @@ def cmd_pr():
     prs = {} if essai() else {r: pr_of(r, f"kronn/{e['ticket']}") for r in sisters}
     body = place(place(SOEURS.sub("", d.get("body") or ""), "exigences", exigences_md()), "points", points_md())
     body += (soeurs_md(e["ticket"], sisters, prs) if sisters else "") + "\n\n<!-- bureau-chaine -->"
+    if not coauteur_ia():  # les marques déjà relevées par un squash survivent à une nouvelle rédaction
+        body = marque_ia(body, e.get("ia") or [])
     path = dossier("pr_body.md")
     write_text(path, body)
     write_text(dossier("commit.txt"), (str(d.get("commit") or "").strip() or d.get("title") or e["ticket"]) + "\n")  # le commit unique (pret)
@@ -459,18 +462,26 @@ def squash():
             return f"copie divergente de origin/{b}, squash sauté, commits gardés"
         head = remote
     n = git("rev-list", "--count", f"{depart()}..HEAD").strip()
-    if not n.isdigit() or int(n) < 2:
+    vus = [] if coauteur_ia() else sans_coauteur_ia(git("log", "--format=%B", f"{depart()}..HEAD"))[1]
+    if not n.isdigit() or int(n) < (1 if vus else 2):  # un seul commit qui porte un co-auteur IA : réécrit sans lui
         return "un seul commit"
     msg = dossier("commit.txt")
     if not os.path.exists(msg):
         write_text(msg, (etat().get("ticket") or "chore") + "\n")
+    if not coauteur_ia():  # github.ai_coauthor à false : le commit unique ne garde que toi, l'outil et le modèle vont dans la PR
+        with open(msg, encoding="utf-8") as f:
+            texte, du_message = sans_coauteur_ia(f.read())
+        write_text(msg, texte)
+        e = etat()
+        e["ia"] = [list(p) for p in dict.fromkeys(tuple(p) for p in (e.get("ia") or []) + vus + du_message)]
+        write_json(dossier("etat.json"), e)
     if not git_ok("reset", "--soft", depart()) or not git_ok("commit", "--no-verify", "-s", "-F", msg):
         git("reset", "--soft", "ORIG_HEAD")
         return "squash impossible, commits gardés"
     if not git_ok("push", "--no-verify", "--force-with-lease", "origin", f"HEAD:{b}"):
         git("reset", "--soft", head)
         return "push du squash refusé, commits gardés"
-    return f"{n} commits réunis en un"
+    return f"{n} commits réunis en un" if int(n) > 1 else "un seul commit, co-auteur IA retiré"
 
 
 def cmd_pret():
@@ -480,6 +491,11 @@ def cmd_pret():
     e = etat()
     n = e.get("pr") or pr_number()
     sq = squash()
+    ia = [] if coauteur_ia() else etat().get("ia") or []
+    c, body, _ = gh("pr", "view", n, "-R", e["repo"], "--json", "body", "-q", ".body") if ia else (1, "", "")
+    if c == 0 and marque_ia(body, ia) != body:  # ce que les co-auteurs retirés disaient reste dans la description
+        write_text(dossier("pr_body.md"), marque_ia(body, ia))
+        gh("pr", "edit", n, "-R", e["repo"], "--body-file", dossier("pr_body.md"))
     code, _, err = gh("pr", "ready", n, "-R", e["repo"])
     label = ci_label()
     if label and code == 0:

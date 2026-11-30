@@ -284,6 +284,30 @@ class PrUpdateTest(unittest.TestCase):
         self.assertEqual(body.count("<!-- bureau-fix:start -->"), 1, "rejouable sans empiler")
         self.assertIn("verts ✅", body)
 
+    def test_fix_without_ai_co_author_notes_tool_and_model_in_the_pr(self):
+        """github.ai_coauthor à false : le commit de corriger ne garde pas le Co-Authored-By de l'agent, la description
+        reçoit sa marque ; sans co-auteur dans le message, l'agent et le modèle de l'étape Kronn."""
+        cfg = dict(FIXTURE, github=dict(FIXTURE["github"], ai_coauthor=False))
+        for trailer, mark in (("\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", "<!-- bureau-ia:|Claude Opus 5.5 -->"),
+                              ("", "<!-- bureau-ia:ClaudeCode|opus -->")):
+            Path(self.tmp, "gh.json.calls").unlink(missing_ok=True)
+            self.data["threads"] = [self.thread("T1")]
+            self.assertEqual(self.step("fix_prepare", cfg).returncode, 0)
+            work = os.path.join(self.tmp, ".cache", "pixel-bureau", "pr", "work", "run-1")
+            Path(work, "a.txt").write_text(f"a\nrenommé {len(trailer)}\n")
+            Path(work, ".bureau-fix-replies.json").write_text(json.dumps([{"thread": "T1", "fixed": True, "reply": "✅ **Corrigé**."}]))
+            Path(work, ".bureau-fix-commit.txt").write_text("fix(export): renomme la colonne" + trailer + "\n")
+            self.assertEqual(self.step("fix_diff", cfg).returncode, 0)
+            p = self.step("fix_push", cfg, extra=("ClaudeCode", "opus"))
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            msg = self.g("--git-dir", self.remote, "log", "-1", "--format=%B", "feat/export")
+            self.assertNotIn("Co-Authored-By", msg)
+            self.assertIn("Signed-off-by: t <t@t>", msg)
+            calls = [json.loads(x) for x in Path(self.tmp, "gh.json.calls").read_text().splitlines()]
+            edit = next(c for c in calls if c[:2] == ["pr", "edit"] and "--body" in c)
+            self.assertIn(mark, edit[edit.index("--body") + 1])
+            self.assertEqual(edit[edit.index("--body") + 1].count("bureau-ia:"), 1)
+
     BODY = ("Intro.\n\n<!-- bureau-exigences -->\n| tests | 76/76 |\n<!-- /bureau-exigences -->\n\nPlan : 76/76 tests.\n\n"
             "<!-- bureau-fix:start -->\nbloc d'avant\n<!-- bureau-fix:end -->")
 

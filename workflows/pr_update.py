@@ -43,6 +43,7 @@ import datetime, difflib, glob, hashlib, json, os, re, shutil, stat, subprocess,
 from _lib import CFG, fil_col, get, read_json, refresh, write_json, write_text
 from _checks import check_run
 from _memoire import MEM_TITRE, memoire_texte
+from _ia import coauteur_ia, marque_ia, sans_coauteur_ia
 
 HOME = os.path.expanduser("~/.cache/pixel-bureau/pr")
 GH = CFG.get("github") or {}
@@ -882,8 +883,12 @@ def fix_push(repo, n, run_id, agent="", model=""):
     pushed, sha = "", ""
     if files:
         msg = os.path.join(HOME, "runs", re.sub(r"[^\w-]", "", run_id) + ".msg")
+        texte = commit_message(st) + "\n"
+        if not coauteur_ia():  # github.ai_coauthor à false : le commit ne garde que toi, l'outil et le modèle vont dans la PR
+            texte, vus = sans_coauteur_ia(texte)
+            st["ia"] = vus or [(st["agent"], st["model"])]
         with open(msg, "w", encoding="utf-8") as f:
-            f.write(commit_message(st) + "\n")
+            f.write(texte)
         run("git", "commit", "--no-verify", "--signoff", "-F", msg, cwd=work)  # signé (DCO) avec ton identité git
         os.remove(msg)
         r = subprocess.run(["git", "push", "--no-verify", f"--force-with-lease=refs/heads/{st['branch']}:{st['expected']}",
@@ -923,7 +928,8 @@ def fix_push(repo, n, run_id, agent="", model=""):
         try:
             body = json.loads(run("gh", "pr", "view", n, "-R", repo, "--json", "body")).get("body") or ""
             garde = neuve and hashlib.sha1(body.encode()).hexdigest() != st.get("body_sha")  # changée pendant le run : la tienne gagne
-            run("gh", "pr", "edit", n, "-R", repo, "--body", pr_body(neuve if neuve and not garde else body, st, rs, sha))
+            texte = pr_body(neuve if neuve and not garde else body, st, rs, sha)
+            run("gh", "pr", "edit", n, "-R", repo, "--body", texte if coauteur_ia() else marque_ia(texte, st.get("ia") or []))
             desc = (" Description de la PR corrigée et mise à jour." if neuve and not garde else
                     " Description de la PR mise à jour (changée sur GitHub pendant le run : la proposition de l'agent n'est pas appliquée)."
                     if garde else " Description de la PR mise à jour.")

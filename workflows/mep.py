@@ -25,6 +25,7 @@ import base64, contextlib, io, json, os, re, subprocess, sys, time, urllib.error
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, write_json
 from _gate import carte
+from _ia import coauteur_ia, marque_ia, sans_coauteur_ia
 
 HOME = os.path.expanduser("~/.cache/pixel-bureau/mep")
 POLL, TRIES = int(os.environ.get("MEP_POLL", "20")), 75  # 25 min au plus par attente (exec_timeout_secs plafonné à 1800 s) ; MEP_POLL : tests
@@ -297,7 +298,8 @@ TRAILER = re.compile(r"^\s*(co-authored-by|signed-off-by)\s*:\s*(.+?)\s*$", re.I
 
 def trailers(log):
     """Lignes Co-Authored-By et Signed-off-by des commits squashés, sans doublon : le commit unique garde qui a écrit le
-    code (un modèle d'IA compris, relu ensuite par le modèle « temps gagné par l'IA »)."""
+    code (un modèle d'IA compris, relu ensuite par le modèle « temps gagné par l'IA » ; github.ai_coauthor à false :
+    rebase retire les co-auteurs IA et les note dans la description de la PR, voir _ia.py)."""
     seen = {}
     for kind, who in TRAILER.findall(log or ""):
         name = "Co-Authored-By" if kind.lower() == "co-authored-by" else "Signed-off-by"
@@ -320,6 +322,10 @@ def rebase(p, n, forced, run_id, dry):
         subprocess.run(["git", "merge", "--abort"], cwd=path, capture_output=True)
         fail(7, f"CONFLIT entre {b} et origin/{base} : abandon, rien poussé.")
     kept = trailers(run("git", "log", "--format=%B", f"origin/{base}..HEAD", cwd=path))
+    vus = []
+    if not coauteur_ia():  # github.ai_coauthor à false : le commit unique ne garde que toi, l'outil et le modèle vont dans la PR
+        texte, vus = sans_coauteur_ia("\n".join(kept))
+        kept = texte.strip().splitlines()
     run("git", "reset", "--soft", f"origin/{base}", cwd=path)
     run("git", "commit", "--no-verify", "-m", st["title"] + ("\n\n" + "\n".join(kept) if kept else ""), cwd=path)
     sha = run("git", "rev-parse", "HEAD", cwd=path)
@@ -333,6 +339,13 @@ def rebase(p, n, forced, run_id, dry):
             fail(8, f"Push refusé (force-with-lease) : la branche distante a bougé. {r.stderr.strip()[:300]}")
         st["sha"] = sha
         print(f"Rebase et squash : {count} commit(s) de {b} → 1 commit sur origin/{base} ({sha[:8]}), poussé.")
+        if not coauteur_ia():  # ce que les co-auteurs retirés disaient reste dans la description ; jamais un échec
+            try:
+                body = json.loads(run("gh", "pr", "view", str(n), "-R", p["repo"], "--json", "body")).get("body") or ""
+                if marque_ia(body, vus) != body:
+                    run("gh", "pr", "edit", str(n), "-R", p["repo"], "--body", marque_ia(body, vus))
+            except (RuntimeError, ValueError) as e:
+                print(f"Marque de l'outil IA non posée dans la description : {e}")
     save(run_id, st)
     teams_post(p, n, forced, run_id, dry)  # pas d'étape à part (20 étapes, le plafond de Kronn) : un conflit n'annonce rien
 
