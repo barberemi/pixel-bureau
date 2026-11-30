@@ -28,6 +28,7 @@ Les leçons du rejeu à valider sont dans <rejeu.dossier>/lecons.json (lu par la
 {"a_valider": {"run", "le", "lecons": [{ticket, cause, lecon, poste, source}]} ou null, "validees": [{le, ..., run}]}.
 """
 import datetime, glob, hashlib, json, os, re, shutil, sys
+from collections import Counter
 from _lib import CFG, TZ, read_json, write_json, write_text
 from _memoire import MEM_WORKFLOWS, memoire_actifs, memoire_dir, memoire_lignes
 from _gate import carte, diff
@@ -493,8 +494,25 @@ def applique():
     print("Mémoire mise à jour : " + (", ".join(faites) or "aucune fiche") + ".")
 
 
+def rejeu_ajout(lecons):
+    """Les lignes que les leçons du rejeu ajoutent à la fiche impl (sans doublon, dans la place qui reste) : la gate les
+    montre, applique_rejeu les écrit. Rend (lignes de la fiche, ajout, leçons hors place)."""
+    lignes, ajout, pleines = memoire_lignes("impl"), [], 0
+    for x in lecons:
+        ligne = ("- " + (f"[{x['poste']}] " if x.get("poste") else "") + str(x.get("lecon") or ""))[:MAX_LIGNE]
+        if ligne in lignes or ligne in ajout:
+            continue
+        if len(lignes) + len(ajout) >= MAX_LIGNES_FICHE:
+            pleines += 1
+            continue
+        ajout.append(ligne)
+    return lignes, ajout, pleines
+
+
 def propose_rejeu(run=""):
-    """Le message de la gate boss_rejeu (1re ligne : le compte, lu par la page). Rien du rejeu pour ce run : code 3, fin."""
+    """Le message de la gate boss_rejeu (1re ligne : le compte, lu par la page). Rien du rejeu pour ce run : code 3, fin.
+    L'essentiel : une ligne par ticket rejoué ; les leçons se lisent en entier dans le diff de la fiche impl, telles
+    qu'elles seront écrites. « N leçons à valider » reste dans le verdict : la bulle du marchand de sable le lit (sandLessons)."""
     av = lecons_lit()["a_valider"]
     lecons = (av or {}).get("lecons") or [] if (av or {}).get("run") == run else []
     if not lecons:
@@ -505,20 +523,32 @@ def propose_rejeu(run=""):
         avis = read_json(mpath("rejeu.json")).get("avis") or []
     except (OSError, ValueError, AttributeError):
         avis = []
-    n, place = len(lecons), MAX_LIGNES_FICHE - len(memoire_lignes("impl"))
-    alertes = ([f"⚠ La fiche impl a {MAX_LIGNES_FICHE - place} leçons sur {MAX_LIGNES_FICHE} : seules les {max(place, 0)} premières "
-                "tiendront (l'agent fera de la place un prochain soir)."] if n > place else []) + [f"⚠ {x}" for x in avis]
-    ess = [f"- {'[' + x['poste'] + '] ' if x.get('poste') else ''}{court(x.get('lecon'), 220)} · {x.get('source')}" for x in lecons]
+    lignes, ajout, pleines = rejeu_ajout(lecons)
+    n, avant = len(lecons), fiche("impl")
+    alertes = ([f"⚠ La fiche impl a {len(lignes)} leçons sur {MAX_LIGNES_FICHE} : {pleines} n'y tiendront pas "
+                "(l'agent fera de la place un prochain soir)."] if pleines else []) + [f"⚠ {x}" for x in avis]
+    tickets = list(dict.fromkeys(str(x.get("ticket") or x.get("source") or "?") for x in lecons))
+    ess = []
+    for t in tickets:
+        xs = [x for x in lecons if str(x.get("ticket") or x.get("source") or "?") == t]
+        causes = ", ".join(f"{c} {k}" for k, c in Counter(str(x.get("cause") or "?") for x in xs).items())
+        postes = Counter(x["poste"] for x in xs if x.get("poste"))
+        ess.append(f"⚡ Rejeu {t} : {len(xs)} leçon{'s' if len(xs) > 1 else ''} ({causes})"
+                   + (", dont " + ", ".join(f"{c} pour [{k}]" for k, c in postes.items()) if postes else ""))
+    apres = propre("impl", "\n".join(lignes + ajout))[0] if ajout else avant
     print(carte("regarder" if alertes else "pret", "Mémoire du soir · rejeu de Palpatine",
-                f"{n} leçon{'s' if n > 1 else ''} à valider : ce que les rejeux de tickets déjà livrés ont appris à la chaîne "
-                "(jeu témoin écarté). Elles vont dans la fiche impl ; un poste entre crochets : lui seul.",
+                f"{n} leçon{'s' if n > 1 else ''} à valider pour la fiche impl, tirée{'s' if n > 1 else ''} des rejeux de {', '.join(tickets)} "
+                "(jeu témoin écarté). Un poste entre crochets : lui seul.",
                 "Ces leçons vont dans la fiche impl ?",
                 [("✅", "Approuver", "ajoutées à la fiche impl (la précédente gardée dans versions/)"),
                  ("✏️", "Changements", "l'agent refait ces leçons avec ton message (la mémoire, déjà décidée, ne revient pas)"),
                  ("⛔", "Rejeter", "aucune n'est écrite")],
-                ess, [("Toutes les leçons", "\n".join(ess))] if n > 5 else [], alertes,
+                ess, [(f"Fiche impl · +{len(ajout)} −0", diff(avant, apres))], alertes,
                 libelle=f"{n} LEÇON{'S' if n > 1 else ''} DU REJEU",
-                puces=[(None, f"fiche impl +{n}"), ("warn", f"place pour {max(place, 0)}" if n > place else ""), ("warn", f"{len(avis)} avis" if avis else "")]))
+                puces=[(None, f"fiche impl +{len(ajout)}"), (None, f"{len(lignes)} → {len(lignes) + len(ajout)} leçons"),
+                       (None, f"{len(tickets)} ticket{'s' if len(tickets) > 1 else ''} rejoué{'s' if len(tickets) > 1 else ''}"),
+                       ("warn", f"{n - len(ajout) - pleines} déjà dans la fiche" if n - len(ajout) - pleines else ""),
+                       ("warn", f"{pleines} hors place" if pleines else ""), ("warn", f"{len(avis)} avis" if avis else "")]))
 
 
 def applique_rejeu(run=""):
@@ -527,15 +557,7 @@ def applique_rejeu(run=""):
     if not av or av.get("run") != run or not av.get("lecons"):
         print("Aucune leçon du rejeu à écrire.")
         return
-    lignes, ajout, pleines = memoire_lignes("impl"), [], 0
-    for x in av["lecons"]:
-        ligne = ("- " + (f"[{x['poste']}] " if x.get("poste") else "") + str(x.get("lecon") or ""))[:MAX_LIGNE]
-        if ligne in lignes or ligne in ajout:
-            continue
-        if len(lignes) + len(ajout) >= MAX_LIGNES_FICHE:
-            pleines += 1
-            continue
-        ajout.append(ligne)
+    lignes, ajout, pleines = rejeu_ajout(av["lecons"])
     if ajout:
         if os.path.exists(mpath("impl.md")):
             stamp = now().astimezone(TZ).strftime("%Y%m%d-%H%M%S") + "-rejeu"

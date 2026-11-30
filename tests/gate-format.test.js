@@ -94,3 +94,11 @@ test('toute ligne avant la question est une alerte : l\'annonce ⚡ du rejeu ne 
   const h = fmt(MSG.replace('⚠ PR de jim', '⚡ Rejeu de Palpatine · 6 leçons à valider ensuite.\n⚠ PR de jim'));
   assert.match(h, /<div class="gf-w">⚡ Rejeu de Palpatine · 6 leçons à valider ensuite.<\/div><div class="gf-w gf-wa">⚠ PR de jim/);
 });
+
+test('le temps de lecture compte la section ouverte d\'office (le diff se lit)', () => {
+  const t = h => +(/lecture ≈ (\d+) s/.exec(h) || [])[1];
+  const sans = fmt(['🟢 PRÊT · x', 'Verdict.', '', '▶ Q ?', '  ✅ Approuver : a', '', '── L\'essentiel ──', '✅ fait'].join('\n'));
+  const avec = fmt(['🟢 PRÊT · x', 'Verdict.', '', '▶ Q ?', '  ✅ Approuver : a', '', '── L\'essentiel ──', '✅ fait', '', '── Fiche impl · +1 −0 ──',
+    '  @@ -1 +1,2 @@', '   - a', '  +- ' + 'une longue leçon qui se lit en entier dans le diff, '.repeat(8)].join('\n'));
+  assert.ok(t(avec) > t(sans) + 10, `${t(sans)} s puis ${t(avec)} s`);
+});
