@@ -38,6 +38,7 @@ Rien n'est écrit dans Jira quand :
 Pas devinés par l'IA :
 
 - **outil et modèle** : les lignes `Co-Authored-By` des commits des PR (`Claude Opus 5.5 (1M context) <noreply@anthropic.com>` donne « Claude Code » et « Claude Opus 5.5 »), et « Generated with Claude Code » dans la description d'une PR ; sinon les valeurs par défaut du réglage. La mise en prod garde ces lignes dans son commit unique.
+- **sans co-auteur IA dans tes commits** (`github.ai_coauthor` à `false`, voir plus bas) : le Bureau retire ces lignes et note à la place l'outil et le modèle dans la description de la PR, en commentaire invisible ; le temps gagné lit cette marque d'abord. Elle porte le nom du co-auteur retiré (« Claude Opus 5.5 »), ou, quand l'agent n'en avait pas mis, l'agent et le modèle de l'étape Kronn, en nom court (« opus »).
 - **relu par un autre modèle** : « Copilot » si Copilot a laissé une review, « Claude (revue Kronn) » si le modèle de revue du Bureau en a laissé une (signée « Review automatique ») ; sinon « Non ».
 
 ### Allers-retours de review
@@ -69,5 +70,21 @@ Gabarit : `jira.ai_feedback`, dans `bureau.config.json` ou dans `settings.json` 
 - `label` : le label de suivi (défaut `temps_gagne_ia`).
 - `lang` : `fr` (défaut) ou `en` : langue de « ce qui a bien marché », des heures (`~1,5 h` ou `~1.5h`) et des valeurs calculées.
 - `title` et `fields` : le titre en gras, puis une puce par champ `[libellé, valeur]` ; un libellé qui finit par « ? » n'a pas de deux-points. Valeurs : du texte fixe, ou `{tool}`, `{model}`, `{challenged}`, `{went_well}`, `{went_wrong}` (ce que les allers-retours ont fait reprendre, suivi de leur compte ; « Rien » sans aller-retour), `{round_trips}` (le compte seul), `{saved}` (total avec sans IA et avec IA), `{per_pr}` (gain par PR), `{confidence}` (confiance de l'estimation), `{ticket}`, `{ai_points}` (points avec l'IA).
-- `tool`, `model` : quand aucun commit ne le dit.
+- `tool`, `model` : quand aucun commit ni aucune marque de la PR ne le dit.
+
+### Des commits à ton seul nom
+
+```json
+"github": {"ai_coauthor": false}
+```
+
+Avec ce réglage, ce que le Bureau commite ou réunit en un commit ne porte plus de `Co-Authored-By` d'un assistant IA (Claude, Copilot, Codex, Cursor, Gemini) :
+
+- le commit de [« 🛠 Corriger »](07-fiches.md) ;
+- le commit unique de la publication de la [chaîne d'implémentation](23-atelier.md), même quand la branche n'a qu'un commit ;
+- le commit unique de la [mise en prod](16-mise-en-prod.md).
+
+Un collègue en co-auteur et les `Signed-off-by` restent. « Generated with Claude Code » sort aussi de la description de la PR. À la place, la description garde une marque invisible par outil et modèle (`<!-- bureau-ia:outil|modèle -->`), que le temps gagné relit.
+
+Limites : une chaîne réglée sans squash (`impl.squash` à `false`) garde les commits de ses agents tels quels jusqu'à la mise en prod ; les commits que tu fais toi-même avec un assistant, hors du Bureau, dépendent du réglage de cet assistant. Absent ou à `true`, rien ne change.
 - `points` (facultatif) : `{"field": "customfield_…"}`, le champ Jira des **points avec l'IA** : l'effort qui reste à un humain quand l'IA aide, à côté des Story Points (l'effort sans IA). Calcul : les Story Points du ticket (`jira.points_fields`, le premier rempli) × heures avec IA / heures sans IA de l'estimation, arrondi à la valeur de Fibonacci la plus proche (0,5, 1, 2, 3, 5, 8…). On garde ainsi l'échelle de l'équipe ; l'IA ne mesure que la part d'effort qui reste. La validation montre le calcul avant l'écriture ; une valeur déjà posée est gardée, sauf « Forcer ». Sans Story Points sur le ticket, ou sans `points`, rien n'est écrit.

@@ -811,6 +811,37 @@ class ChaineScriptTest(unittest.TestCase):
         self.assertNotIn("bouton sur la fiche", outp)
         self.assertIn("* {{composer.lock}} : symfony 7.3", outp)
 
+    def test_ready_without_ai_co_authors_notes_them_in_the_pr(self):
+        """github.ai_coauthor à false : le commit unique de la publication ne garde aucun Co-Authored-By d'une IA (ni ceux
+        des commits des postes, ni celui du rédacteur), et la description de la PR en garde la marque ; un seul commit
+        qui en porte un est réécrit lui aussi."""
+        claude = "Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+        for lots, dit in (((1, 2), "2 commits réunis en un"), ((1,), "un seul commit, co-auteur IA retiré")):
+            self.setUp()
+            self.prepare()
+            e = self.dossier("etat.json")
+            e["mode"] = "complet"
+            Path(self.wt, ".kronn", "chaine", "etat.json").write_text(json.dumps(e))
+            for i in lots:
+                self.commit("app/A.php", "<?php\n$a = %d;\n" % i, "feat(site): AB-12 lot %d\n\n%s" % (i, claude))
+            self.fake_gh({"pr list": "", "pr create": "https://github.com/dm/site/pull/7", "pr view": "corps de la PR"})
+            c = cfg()
+            c["github"]["ai_coauthor"] = False
+            self.render(c)
+            code, outp = self.sh("pr", stdin=json.dumps({"title": "feat(Site):AB-12 Bouton", "body": "corps", "commit":
+                                                         "feat(Site):AB-12 Bouton\n\nCo-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>"}))
+            self.assertEqual(code, 0, outp)
+            code, outp = self.sh("pret")
+            self.assertEqual(code, 0, outp)
+            self.assertIn(dit, outp)
+            log = subprocess.run(["git", "--git-dir", self.origin, "log", "--format=%B", f"main..{e['branch']}"], capture_output=True, text=True).stdout
+            self.assertTrue(log.startswith("feat(Site):AB-12 Bouton\n\nSigned-off-by: "), log)
+            self.assertNotIn("Co-Authored-By", log)
+            edit = [x for x in self.gh_calls() if x[:2] == ["pr", "edit"] and "--body-file" in x][-1]
+            body = Path(edit[edit.index("--body-file") + 1]).read_text()
+            self.assertIn("<!-- bureau-ia:|Claude Opus 5.5 (1M context) -->\n<!-- bureau-ia:|Claude Haiku 4.5 -->", body)
+            self.assertEqual(body.count("bureau-ia:"), 2)
+
     def test_retours_use_the_fix_code_without_its_gate(self):
         """Le poste 💬 retours enchaîne fix_prepare, l'agent au prompt du fix, fix_check, fix_diff et fix_push sur la PR
         en « dépôt#n » ; aucun fil (9) ou rien à pousser (9) : fin ; puis la copie de travail est resynchronisée."""

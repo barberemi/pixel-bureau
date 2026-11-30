@@ -170,6 +170,29 @@ class MepTest(unittest.TestCase):
         self.assertEqual(body.strip().split("\n"), ["fix(Articles): pagination des tags vide", "", f"Co-Authored-By: {claude}",
                                                      "Signed-off-by: Pam <pam@dm.test>"])
 
+    def test_squash_without_ai_co_authors_notes_them_in_the_pr(self):
+        """github.ai_coauthor à false : le commit unique ne garde ni Claude ni Copilot (un collègue et les Signed-off-by
+        restent), et la description de la PR reçoit une marque par co-auteur retiré, sans « Generated with Claude Code »."""
+        work = os.path.join(self.tmp, "work")
+        g = lambda *c: subprocess.run(["git", *c], cwd=work, capture_output=True, check=True, env=self.env())  # noqa: E731
+        claude = "Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
+        Path(work, "c.txt").write_text("c\n"); g("add", "."); g("commit", "-m", f"feat: c\n\nCo-Authored-By: {claude}\nSigned-off-by: Pam <pam@dm.test>")
+        Path(work, "d.txt").write_text("d\n"); g("add", "."); g("commit", "-m", "fix: d\n\nCo-Authored-By: Jim <jim@dm.test>")
+        g("push", "origin", "kronn/DM-7801")
+        self.data["pr"]["body"] = "Ma description.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+        cfg = config()
+        cfg["github"]["ai_coauthor"] = False
+        self.mep("resolve", cfg=cfg)
+        self.mep("tag", stdin="Bug", cfg=cfg)
+        r = self.mep("rebase", cfg=cfg)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        body = subprocess.run(["git", "--git-dir", self.remote, "log", "-1", "--format=%B", "kronn/DM-7801"], capture_output=True, text=True).stdout
+        self.assertEqual(body.strip().split("\n"), ["fix(Articles): pagination des tags vide", "", "Co-Authored-By: Jim <jim@dm.test>",
+                                                     "Signed-off-by: Pam <pam@dm.test>"])
+        edit = next(c for c in self.calls() if c[:2] == ["pr", "edit"] and "--body" in c)
+        self.assertEqual(edit[edit.index("--body") + 1], "Ma description.\n\n<!-- bureau-ia:|Claude Opus 5.5 (1M context) -->\n"
+                                                         "<!-- bureau-ia:Claude Code| -->\n")
+
     def test_ticket_from_title_then_body_or_forced_and_refusals(self):
         self.data["pr"].update(headRefName="feature/x", title="Corrige DM-12 et DM-13", body="")
         self.assertEqual(self.mep("resolve").stdout, "DM-12")

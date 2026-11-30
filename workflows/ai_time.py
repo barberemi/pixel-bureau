@@ -12,7 +12,7 @@ summary.pullrequest.byInstanceType : « GitHub » renverrait une liste vide), si
 dépôts suivis (github.pr_repos, sinon le dépôt principal et ceux des déploiements), titre ou branche seulement. « prs »
 (owner/dépôt#n, séparés par des virgules) impose la liste. Puis, par « gh pr view » et « gh pr diff », ce que l'agent lit
 (titre, volume, diff borné) et ce qu'il ne devine pas : l'outil et le modèle qui ont écrit le code (lignes Co-Authored-By
-des commits, « Generated with Claude Code » dans la description), la relecture par un autre modèle (review de Copilot, ou
+des commits, « Generated with Claude Code » ou marque « bureau-ia » dans la description), la relecture par un autre modèle (review de Copilot, ou
 du modèle de revue du Bureau, signée « Review automatique »), et les allers-retours de review de chaque PR (reviews
 « changements demandés », commits poussés après la première review d'un autre que l'auteur, passes du workflow
 « corriger » comptées dans la description de la PR ; le champ de version du ticket, jira.review_version_field, quand
@@ -29,6 +29,7 @@ sans Story Points, rien n'est calculé ; une valeur déjà posée est gardée, s
 """
 import json, os, re, subprocess, sys
 from _lib import CFG, dumps, read_json, refresh, write_json
+from _ia import MARQUE_IA
 
 HOME = os.path.expanduser("~/.cache/pixel-bureau/ai_time")
 SEP = "\n===SEP===\n"
@@ -160,8 +161,15 @@ def from_search(key):
 
 
 def tools_of(pr):
-    """(outils, modèles) qui ont écrit le code : Co-Authored-By des commits, « Generated with Claude Code »."""
+    """(outils, modèles) qui ont écrit le code : les marques « bureau-ia » de la description (posées par le Bureau quand
+    il retire les co-auteurs IA, github.ai_coauthor à false : outil et modèle de l'étape Kronn, ou le nom du co-auteur
+    retiré), puis les Co-Authored-By des commits, « Generated with Claude Code »."""
     tools, models = [], []
+    for outil, modele in MARQUE_IA.findall(pr.get("body") or ""):
+        tools.append(next((t for rx, t in TOOLS if rx.search(outil) or rx.search(modele)), outil.strip()))
+        modele = re.sub(r"\s*\([^)]*\)", "", modele).strip()
+        if modele and modele.lower() not in ("claude", "copilot", "codex", "cursor", "gemini"):
+            models.append(modele)
     for c in pr.get("commits") or []:
         for name, mail in COAUTHOR.findall((c.get("messageHeadline") or "") + "\n" + (c.get("messageBody") or "")):
             tool = next((t for rx, t in TOOLS if rx.search(name) or rx.search(mail)), None)

@@ -299,7 +299,7 @@ def review_version():
 _RV_VERSION = {}
 
 
-LIB_IMPORT = re.compile(r"^from (_lib|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate) import [\w, *]+(?:  #.*)?$", re.M)
+LIB_IMPORT = re.compile(r"^from (_lib|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia) import [\w, *]+(?:  #.*)?$", re.M)
 # la chaîne d'implémentation : trois scripts et leur commun (_chaine.py, recopié dans chacun). Kronn passe un script en un
 # seul argument « python3 -c » : sous Linux, 128 Kio au plus (MAX_ARG_STRLEN) ; ils ne reçoivent que leur part de la config
 CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py")
@@ -340,6 +340,8 @@ def script_code(path, cfg):
     if path in PART_CHAINE:  # la config entière ferait passer le script au-dessus de 128 Kio (un argument, sous Linux)
         c = {k: v for k, v in c.items() if k in CHAINE_CFG + ("rejeu",)}
         c["github"] = {"repo": (cfg.get("github") or {}).get("repo") or ""}
+        if path == "workflows/chaine_pr.py" and (cfg.get("github") or {}).get("ai_coauthor") is False:
+            c["github"]["ai_coauthor"] = False  # le squash de la publication retire les co-auteurs IA (_ia.py) ; ailleurs, octets comptés
         if isinstance(c.get("impl"), dict):  # les consignes de l'équipe vont dans les prompts (@@impl.guidelines@@), jamais lues par un script
             c["impl"] = {k: v for k, v in c["impl"].items() if k != "guidelines"}
     if path in ("workflows/ticket.py", "workflows/pr_update.py"):  # ni la rédaction ni « Corriger » ne lisent les consignes (prompts seuls)
