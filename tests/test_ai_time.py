@@ -179,10 +179,53 @@ class AiTimeScriptTest(unittest.TestCase):
                                         "* *Suggestions relues par un autre modèle ?* Non\n"), body)
         self.assertIn("* *Temps gagné (estimation):* ~1,75 h au total (sans IA ~3 h, avec IA ~1,25 h)", body)
         self.assertIn("* *Confiance dans l'estimation:* faible", body)
+        self.assertIn("* *Ce qui a moins bien marché:* Rien\n", body, "sans aller-retour")
         self.config = cfg(jira=dict(cfg()["jira"], ai_feedback={"tool": "Claude Code", "model": "Claude Sonnet"}))
         self.discover(detail=self.detail("https://github.com/dm/site/pull/12"))
         st = json.loads(Path(self.tmp, ".cache", "pixel-bureau", "ai_time", "run-1.json").read_text())
         self.assertEqual((st["tool"], st["model"]), ("Claude Code", "Claude Sonnet"), "sans trailer : valeurs par défaut du réglage")
+
+    def test_review_round_trips_are_counted_shown_to_the_agent_and_posted(self):
+        """Allers-retours de review : reviews « changements demandés » et commits poussés après la première review d'un
+        autre que l'auteur (sans les merges de la base), passes de « corriger » de la description, champ de version du
+        ticket s'il en compte plus ; donnés à l'agent, puis {went_wrong} et {round_trips} dans le commentaire."""
+        p = self.gh["prs"]["dm/site#12"]
+        p["author"] = {"login": "dev"}
+        p["body"] = "Carrousel\n<!-- bureau-fix:version=1 -->\n<!-- bureau-fix:version=2 -->"
+        p["commits"] = [{"messageHeadline": h, "messageBody": "", "committedDate": d} for h, d in (
+            ("feat: carrousel", "2026-01-05T09:00:00Z"), ("fix: retours", "2026-01-06T09:00:00Z"),
+            ("Merge branch 'main' into feat/x", "2026-01-06T10:00:00Z"), ("fix: encore", "2026-01-07T09:00:00Z"))]
+        p["reviews"] = [{"author": {"login": "dev"}, "state": "COMMENTED", "submittedAt": "2026-01-04T08:00:00Z", "body": "note à moi"},
+                        {"author": {"login": "lea"}, "state": "CHANGES_REQUESTED", "submittedAt": "2026-01-05T12:00:00Z",
+                         "body": "La pagination\ncasse au dernier slide"},
+                        {"author": {"login": "lea"}, "state": "APPROVED", "submittedAt": "2026-01-07T12:00:00Z", "body": ""}]
+        url = self.detail("https://github.com/dm/site/pull/12", "https://github.com/dm/api/pull/3")
+        self.config = cfg(jira=dict(cfg()["jira"], review_version_field="customfield_11", ai_feedback=dict(
+            EN, fields=[["What didn't go well", "{went_wrong}"], ["Review round trips", "{round_trips}"]])))
+        stdin = json.dumps({"id": "1", "fields": {"summary": "Carrousel", "labels": [], "customfield_11": 3.0}}) + "\n===SEP===\n" + url
+        r = self.run_("discover", "DM-7", "", "non", "run-1", stdin=stdin)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Allers-retours de review du ticket : 1 review(s) avec changements demandés, 2 commit(s) après review, "
+                      "3 passe(s) de corrections.", r.stdout, "le champ de version du ticket (3) dépasse le compte des PR (2)")
+        self.assertIn("Allers-retours : 1 review(s) avec changements demandés, 2 commit(s) après review, 2 passe(s) de corrections.", r.stdout)
+        self.assertIn("Changements demandés par un relecteur : « La pagination casse au dernier slide »", r.stdout)
+        self.assertIn("Allers-retours : aucun.", r.stdout, "la PR sans review ni passe")
+        est = json.loads(self.estimate())
+        out = json.loads(self.run_("compose", "run-1", json.dumps(dict(est, went_wrong="Pagination reworked after review."))).stdout)
+        self.assertEqual(out["comment"]["body"].splitlines()[1:], [
+            "* *What didn't go well:* Pagination reworked after review (1 change request(s), 2 commit(s) after review, 3 correction pass(es))",
+            "* *Review round trips:* 1 change request(s), 2 commit(s) after review, 3 correction pass(es)"])
+        self.assertIn("gagné ~4 h. carrousel répétitif Allers-retours : 1 review(s) avec changements demandés", out["preview"])
+        self.assertIn("Allers-retours de review : 1 review(s) avec changements demandés, 2 commit(s) après review, "
+                      "3 passe(s) de corrections (champ de version du ticket : 3).", out["preview"])
+        out = json.loads(self.run_("compose", "run-1", json.dumps(dict(est, went_wrong="Nothing"))).stdout)
+        self.assertIn("* *What didn't go well:* 1 change request(s), 2 commit(s)", out["comment"]["body"], "le compte remplace « Nothing »")
+        # sans aller-retour : « Nothing » et « None », la validation le dit
+        self.discover(detail=self.detail("https://github.com/dm/api/pull/3"))
+        one = json.dumps({"prs": [est["prs"][1]], "went_well": "x", "confidence": "low"})
+        out = json.loads(self.run_("compose", "run-1", one).stdout)
+        self.assertEqual(out["comment"]["body"].splitlines()[1:], ["* *What didn't go well:* Nothing", "* *Review round trips:* None"])
+        self.assertIn("Allers-retours de review : aucun.", out["preview"])
 
     def test_nothing_posted_without_a_usable_estimate(self):
         self.discover(detail=self.detail("https://github.com/dm/site/pull/12", "https://github.com/dm/api/pull/3"))
@@ -243,6 +286,16 @@ class AiTimeTemplateTest(unittest.TestCase):
         s = st(cfg(jira=dict(cfg()["jira"], points_fields=["customfield_10"], ai_feedback={"points": {"field": "customfield_99"}})))
         self.assertEqual(s["ticket"]["api_query"]["fields"], "labels,summary,status,customfield_99,customfield_10")
         self.assertEqual(s["label"]["api_query"]["fields"], "labels,customfield_99,customfield_10")
+
+    def test_review_version_field_read_with_the_ticket_and_asked_to_the_agent(self):
+        jira = dict(cfg()["jira"], review_version_field="customfield_11", points_fields=["customfield_10"],
+                    ai_feedback={"points": {"field": "customfield_99"}})
+        d = templates.render(TPL, cfg(jira=jira))
+        s = {x["name"]: x for x in d["steps"]}
+        self.assertEqual(s["ticket"]["api_query"]["fields"], "labels,summary,status,customfield_99,customfield_10,customfield_11")
+        self.assertEqual(s["label"]["api_query"]["fields"], "labels,customfield_99,customfield_10", "lu seulement, jamais écrit ici")
+        self.assertIn("ALLERS-RETOURS", s["estimate"]["prompt_template"])
+        self.assertIn("went_wrong", s["estimate"]["output_format"]["schema"]["required"])
 
     def test_rendered_zero_token_but_one_agent_and_jumps_to_existing_steps(self):
         d = templates.render(TPL, cfg())

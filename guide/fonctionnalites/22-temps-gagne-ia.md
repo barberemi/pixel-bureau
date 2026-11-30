@@ -21,10 +21,10 @@ La carte Kronn propose deux champs facultatifs :
 | Étape | |
 | --- | --- |
 | ticket, summary, instance, detail | le ticket dans Jira, puis ses PR dans le panneau Development (API dev-status : la clé d'instance GitHub est lue dans le résumé, « GitHub » seul renverrait une liste vide) |
-| discover | sans PR liée dans Jira : recherche GitHub de la clé dans les dépôts suivis (`github.pr_repos`), PR qui la citent dans leur titre ou leur branche ; puis chaque PR par `gh` : état, volume, diff (fichiers générés réduits à leur nom, 60 Ko en tout), l'outil et le modèle qui ont écrit le code, la relecture par un autre modèle |
-| estimate | la seule étape IA (`tier: default`, sans outil) : pour chaque PR, le temps sans IA et avec IA, d'après la nature du travail plus que le nombre de lignes ; une phrase « ce qui a bien marché » ; sa confiance |
+| discover | sans PR liée dans Jira : recherche GitHub de la clé dans les dépôts suivis (`github.pr_repos`), PR qui la citent dans leur titre ou leur branche ; puis chaque PR par `gh` : état, volume, diff (fichiers générés réduits à leur nom, 60 Ko en tout), l'outil et le modèle qui ont écrit le code, la relecture par un autre modèle, les allers-retours de review |
+| estimate | la seule étape IA (`tier: default`, sans outil) : pour chaque PR, le temps sans IA et avec IA, d'après la nature du travail plus que le nombre de lignes, allers-retours de review ajoutés au temps avec IA ; une phrase « ce qui a bien marché », une phrase « ce qui a moins bien marché » ; sa confiance |
 | compose | le commentaire au gabarit de l'équipe, en wiki Jira |
-| **validation** | le détail par PR et le commentaire tel qu'il sera posté : **Approuver** le poste, **Rejeter** n'écrit rien |
+| **validation** | le détail par PR, ses allers-retours et le commentaire tel qu'il sera posté : **Approuver** le poste, **Rejeter** n'écrit rien |
 | comment, label | le commentaire (API REST v2 de Jira, mise en forme gardée), puis le label de suivi (ajouté, rien n'est retiré) |
 
 Rien n'est écrit dans Jira quand :
@@ -40,6 +40,16 @@ Pas devinés par l'IA :
 - **outil et modèle** : les lignes `Co-Authored-By` des commits des PR (`Claude Opus 5.5 (1M context) <noreply@anthropic.com>` donne « Claude Code » et « Claude Opus 5.5 »), et « Generated with Claude Code » dans la description d'une PR ; sinon les valeurs par défaut du réglage. La mise en prod garde ces lignes dans son commit unique.
 - **relu par un autre modèle** : « Copilot » si Copilot a laissé une review, « Claude (revue Kronn) » si le modèle de revue du Bureau en a laissé une (signée « Review automatique ») ; sinon « Non ».
 
+### Allers-retours de review
+
+Comptés par le Bureau, pas devinés par l'IA, pour chaque PR :
+
+- les reviews « changements demandés » ;
+- les commits poussés après la première review d'un autre que l'auteur (les merges de la base ne comptent pas ; une branche réécrite par un push forcé n'en garde qu'un, ce compte est alors un minimum) ;
+- les passes de [corrections de la PR](07-fiches.md) faites par le Bureau, comptées dans la description de la PR. Avec `jira.review_version_field`, le n° de version du ticket est lu aussi : il l'emporte quand il compte plus de passes que les descriptions.
+
+L'agent lit ces comptes et le texte des changements demandés : chaque aller-retour est du temps avec IA en plus (relire les remarques, corriger, retester), donc le gain baisse. Sans aller-retour, il n'ajoute rien. La validation montre le compte de chaque PR et celui du ticket.
+
 ## Réglages
 
 Installation : `python3 tools/install.py` propose le modèle (« Estimer le temps gagné par l'IA », `models.ai_time`, Jira connecté) ; ensuite, chaque mise à jour se fait avec `git pull && python3 tools/upgrade.py`.
@@ -53,11 +63,11 @@ Gabarit : `jira.ai_feedback`, dans `bureau.config.json` ou dans `settings.json` 
   "fields": [["Tool used", "{tool}"], ["Model used", "{model}"],
              ["Were the suggestions challenged by another model?", "{challenged}"],
              ["What went well", "{went_well}"], ["Time saved (estimate)", "{saved}"],
-             ["What didn't go well", "Nothing"], ["Additional comments", "{per_pr}"]]}}
+             ["What didn't go well", "{went_wrong}"], ["Additional comments", "{per_pr}"]]}}
 ```
 
 - `label` : le label de suivi (défaut `temps_gagne_ia`).
 - `lang` : `fr` (défaut) ou `en` : langue de « ce qui a bien marché », des heures (`~1,5 h` ou `~1.5h`) et des valeurs calculées.
-- `title` et `fields` : le titre en gras, puis une puce par champ `[libellé, valeur]` ; un libellé qui finit par « ? » n'a pas de deux-points. Valeurs : du texte fixe, ou `{tool}`, `{model}`, `{challenged}`, `{went_well}`, `{saved}` (total avec sans IA et avec IA), `{per_pr}` (gain par PR), `{confidence}` (confiance de l'estimation), `{ticket}`, `{ai_points}` (points avec l'IA).
+- `title` et `fields` : le titre en gras, puis une puce par champ `[libellé, valeur]` ; un libellé qui finit par « ? » n'a pas de deux-points. Valeurs : du texte fixe, ou `{tool}`, `{model}`, `{challenged}`, `{went_well}`, `{went_wrong}` (ce que les allers-retours ont fait reprendre, suivi de leur compte ; « Rien » sans aller-retour), `{round_trips}` (le compte seul), `{saved}` (total avec sans IA et avec IA), `{per_pr}` (gain par PR), `{confidence}` (confiance de l'estimation), `{ticket}`, `{ai_points}` (points avec l'IA).
 - `tool`, `model` : quand aucun commit ne le dit.
 - `points` (facultatif) : `{"field": "customfield_…"}`, le champ Jira des **points avec l'IA** : l'effort qui reste à un humain quand l'IA aide, à côté des Story Points (l'effort sans IA). Calcul : les Story Points du ticket (`jira.points_fields`, le premier rempli) × heures avec IA / heures sans IA de l'estimation, arrondi à la valeur de Fibonacci la plus proche (0,5, 1, 2, 3, 5, 8…). On garde ainsi l'échelle de l'équipe ; l'IA ne mesure que la part d'effort qui reste. La validation montre le calcul avant l'écriture ; une valeur déjà posée est gardée, sauf « Forcer ». Sans Story Points sur le ticket, ou sans `points`, rien n'est écrit.

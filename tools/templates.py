@@ -6,7 +6,7 @@
 
 Emplacements, remplacés au rendu :
   @@page_id@@, @@bilan.page_id@@ (page « Chaîne · bilan »), @@support_bilan.page_id@@ (page « Support · bilan »), @@redaction_bilan.page_id@@ (page « Rédaction · bilan »), @@retours_bilan.page_id@@ (page « Retours · bilan »), @@rejeu_bilan.page_id@@ (page « Rejeu · bilan »), @@kronn.project_id@@, @@jira.config_id@@, @@jira.project@@, @@jira.board@@, @@jira.sprint_field@@,
-  @@jira.review_version_field@@ (champ du n° de version des corrections de PR), @@jira.points_fields@@ (liste jointe par des virgules), @@owner_name@@ (prénom du boss),
+  @@jira.review_version_field@@ (champ du n° de version des corrections de PR), @@jira.points_fields@@ (liste jointe par des virgules), @@jira.ai_review_q@@ (ce même champ lu avec le ticket par le temps gagné IA), @@owner_name@@ (prénom du boss),
   @@microsoft.config_id@@, @@microsoft.site@@, @@microsoft.item@@ (planning des absences, connexion Microsoft 365 de Kronn),
   @@script:workflows/x.py@@ (le script, config d'installation injectée comme le fait publish.py),
   @@text:tools/x.md@@ (le texte du fichier, tel quel), @@skill:<clé>@@ (renvoi au skill du Bureau chargé avec l'étape ;
@@ -411,6 +411,8 @@ def values(cfg):
         # temps gagné par l'IA (#79) : le champ des points « avec l'IA », lu avec le ticket (« ,customfield_… » ou rien)
         "jira.ai_points_q": "".join("," + f for f in [((j.get("ai_feedback") or {}).get("points") or {}).get("field")] if f)
         + ("".join("," + f for f in j.get("points_fields") or [] if f) if ((j.get("ai_feedback") or {}).get("points") or {}).get("field") else ""),
+        # le n° de version des corrections de PR, lu avec le ticket pour compter les allers-retours (« ,customfield_… » ou rien)
+        "jira.ai_review_q": "," + j["review_version_field"] if j.get("review_version_field") else "",
         "microsoft.config_id": (cfg.get("microsoft") or {}).get("config_id") or "",  # planning des absences (Graph)
         "microsoft.site": ((cfg.get("microsoft") or {}).get("planning") or {}).get("site") or "",
         "microsoft.item": ((cfg.get("microsoft") or {}).get("planning") or {}).get("item") or "",
@@ -850,6 +852,8 @@ def templatize(key, kind, d, cfg):
                 v = v.replace(vals["jira.points_fields"], "@@jira.points_fields@@")
             if vals["jira.ai_points_q"] and v.startswith("labels"):  # champs lus et écrits par le temps gagné IA (#79)
                 v = v.replace(vals["jira.ai_points_q"], "@@jira.ai_points_q@@")
+            if vals["jira.ai_review_q"] and v.startswith("labels,summary") and v.endswith(vals["jira.ai_review_q"]):
+                v = v[:-len(vals["jira.ai_review_q"])] + "@@jira.ai_review_q@@"
             if vals["jira.sprint_field"]:
                 v = v.replace(vals["jira.sprint_field"], "@@jira.sprint_field@@")
             if j.get("project"):

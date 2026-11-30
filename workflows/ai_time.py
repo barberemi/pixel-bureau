@@ -13,12 +13,16 @@ dépôts suivis (github.pr_repos, sinon le dépôt principal et ceux des déploi
 (owner/dépôt#n, séparés par des virgules) impose la liste. Puis, par « gh pr view » et « gh pr diff », ce que l'agent lit
 (titre, volume, diff borné) et ce qu'il ne devine pas : l'outil et le modèle qui ont écrit le code (lignes Co-Authored-By
 des commits, « Generated with Claude Code » dans la description), la relecture par un autre modèle (review de Copilot, ou
-du modèle de revue du Bureau, signée « Review automatique »).
+du modèle de revue du Bureau, signée « Review automatique »), et les allers-retours de review de chaque PR (reviews
+« changements demandés », commits poussés après la première review d'un autre que l'auteur, passes du workflow
+« corriger » comptées dans la description de la PR ; le champ de version du ticket, jira.review_version_field, quand
+il en compte plus). L'agent les ajoute au temps avec IA et en tire went_wrong.
 Garde-fous : label de suivi déjà posé (sauf force = oui) code 3 ; aucune PR mergée code 4 ; une PR encore ouverte code 5
 (la liste trouvée, relancer avec « prs ») ; une PR fermée sans merge est écartée. Ticket illisible ou « prs » invalide : 2.
 État du run dans ~/.cache/pixel-bureau/ai_time/<run>.json, relu par compose et done.
 Réglage jira.ai_feedback (config ou pack) : label, lang (fr, en), title, fields ([libellé, valeur] ; valeurs avec
-{tool}, {model}, {challenged}, {went_well}, {saved}, {per_pr}, {confidence}, {ticket}, {ai_points}), tool et model par
+{tool}, {model}, {challenged}, {went_well}, {went_wrong}, {round_trips}, {saved}, {per_pr}, {confidence}, {ticket},
+{ai_points}), tool et model par
 défaut ; points (facultatif) : {field} le champ Jira des points « avec l'IA » (l'effort restant avec l'assistant) :
 Story Points du ticket (jira.points_fields, le premier rempli) × heures avec IA / heures sans IA, arrondi en Fibonacci ;
 sans Story Points, rien n'est calculé ; une valeur déjà posée est gardée, sauf force = oui.
@@ -36,17 +40,23 @@ PR_REF = re.compile(r"(?:https://github\.com/)?([\w.-]+/[\w.-]+)(?:#|/pull/)(\d+
 COAUTHOR = re.compile(r"^\s*co-authored-by\s*:\s*(.+?)\s*<([^>]*)>\s*$", re.I | re.M)
 TOOLS = [(re.compile(r"claude|anthropic", re.I), "Claude Code"), (re.compile(r"copilot", re.I), "GitHub Copilot"),
          (re.compile(r"codex|openai", re.I), "Codex"), (re.compile(r"cursor", re.I), "Cursor"), (re.compile(r"gemini", re.I), "Gemini")]
+VERSION_MARK = re.compile(r"<!-- bureau-fix:version=(\d+) -->")  # compteur des passes de « corriger » (pr_update.py)
+MERGE_COMMIT = re.compile(r"^Merge (branch|remote-tracking branch|pull request) ")  # la base ramenée dans la branche
 KRONN_REVIEW = "Review automatique"  # signature des avis du modèle de revue du Bureau (review_child.json, étape post)
 WORDS = {
     "fr": {"no": "Non", "unknown": "non renseigné", "total": "~{gain} au total (sans IA ~{without}, avec IA ~{with})",
-           "prs": "{n} PR : {list}", "conf": {"high": "élevée", "medium": "moyenne", "low": "faible"}, "lang": "français"},
+           "prs": "{n} PR : {list}", "conf": {"high": "élevée", "medium": "moyenne", "low": "faible"}, "lang": "français",
+           "nothing": "Rien", "none": "Aucun",
+           "rt": ["{n} review(s) avec changements demandés", "{n} commit(s) après review", "{n} passe(s) de corrections"]},
     "en": {"no": "No", "unknown": "not specified", "total": "~{gain} total (without AI ~{without}, with AI ~{with})",
-           "prs": "{n} PR(s): {list}", "conf": {"high": "high", "medium": "medium", "low": "low"}, "lang": "English"},
+           "prs": "{n} PR(s): {list}", "conf": {"high": "high", "medium": "medium", "low": "low"}, "lang": "English",
+           "nothing": "Nothing", "none": "None",
+           "rt": ["{n} change request(s)", "{n} commit(s) after review", "{n} correction pass(es)"]},
 }
 DEFAULT = {"label": "temps_gagne_ia", "lang": "fr", "title": "Temps gagné grâce à l'IA", "tool": "", "model": "",
            "fields": [["Outil", "{tool}"], ["Modèle", "{model}"], ["Suggestions relues par un autre modèle ?", "{challenged}"],
                       ["Ce qui a bien marché", "{went_well}"], ["Temps gagné (estimation)", "{saved}"],
-                      ["Ce qui a moins bien marché", "Rien"], ["Temps perdu (estimation)", "Aucun"],
+                      ["Ce qui a moins bien marché", "{went_wrong}"], ["Temps perdu (estimation)", "Aucun"],
                       ["Confiance dans l'estimation", "{confidence}"], ["Documentation mise à jour avec l'IA", "Non"],
                       ["Détail", "{per_pr}"]]}
 
@@ -177,6 +187,33 @@ def challenged_of(pr):
     return out
 
 
+def round_trips_of(pr):
+    """Allers-retours de review d'une PR : reviews « changements demandés », commits poussés après la première review
+    d'un autre que l'auteur (sans les merges de la base), passes de « corriger » (bloc bureau-fix de la description) ;
+    asked : le texte des demandes de changements, borné, pour que l'agent dise ce qui a été repris."""
+    author = ((pr.get("author") or {}).get("login") or "").lower()
+    revs = [r for r in pr.get("reviews") or [] if ((r.get("author") or {}).get("login") or "").lower() != author or not author]
+    asked = [r for r in revs if r.get("state") == "CHANGES_REQUESTED"]
+    first = min((r.get("submittedAt") for r in revs if r.get("submittedAt")), default=None)
+    after = [c for c in pr.get("commits") or [] if first and (c.get("committedDate") or "") > first
+             and not MERGE_COMMIT.match(c.get("messageHeadline") or "")]
+    return {"changes": len(asked), "after": len(after), "fix": max(map(int, VERSION_MARK.findall(pr.get("body") or "")), default=0),
+            "asked": [re.sub(r"\s+", " ", r.get("body") or "").strip()[:300] for r in asked if (r.get("body") or "").strip()][:3]}
+
+
+def rt_text(rt, w):
+    """« 2 review(s) avec changements demandés, 5 commit(s) après review… », ou rien sans aller-retour."""
+    return ", ".join(t.replace("{n}", str(rt.get(k) or 0)) for k, t in zip(("changes", "after", "fix"), w["rt"]) if rt.get(k))
+
+
+def rt_total(st):
+    """Le compte du ticket : la somme des PR ; pour les passes, le champ de version du ticket s'il en compte plus (le
+    bloc de la description a pu être effacé)."""
+    prs = [p.get("rt") or {} for p in st["prs"]]
+    return {"changes": sum(p.get("changes") or 0 for p in prs), "after": sum(p.get("after") or 0 for p in prs),
+            "fix": max(sum(p.get("fix") or 0 for p in prs), int(st.get("review_version") or 0))}
+
+
 def diff_of(repo, n, budget):
     """Diff de la PR, fichiers générés réduits à leur nom, borné à budget octets."""
     raw = gh("pr", "diff", str(n), "-R", repo, check=False)
@@ -228,7 +265,7 @@ def discover(key, prs, force, run_id):
         repo, n = r.rsplit("#", 1)
         try:
             pr = json.loads(gh("pr", "view", n, "-R", repo, "--json",
-                               "number,title,body,state,url,headRefName,additions,deletions,changedFiles,commits,reviews"))
+                               "number,title,body,state,url,author,headRefName,additions,deletions,changedFiles,commits,reviews"))
         except (RuntimeError, ValueError) as e:
             ignored.append(f"{r} (illisible : {str(e)[:80]})")
             continue
@@ -260,23 +297,29 @@ def discover(key, prs, force, run_id):
         models += m
         challenged += challenged_of(pr)
     pf = points_field(s)
-    st = {"ticket": key, "summary": fields.get("summary") or "", "source": source, "ignored": ignored,
+    rv = fields.get((CFG.get("jira") or {}).get("review_version_field") or "")
+    st = {"ticket": key, "review_version": int(rv) if isinstance(rv, (int, float)) else 0, "summary": fields.get("summary") or "", "source": source, "ignored": ignored,
           "points_before": fields.get(pf) if pf else None, "force": force.strip().lower() in ("oui", "yes"),
           "sp": next((fields.get(f) for f in sp_fields() if fields.get(f) not in (None, "")), None),
           "tool": ", ".join(uniq(tools)) or s.get("tool") or w["unknown"],
           "model": ", ".join(uniq(models)) or s.get("model") or w["unknown"],
           "challenged": ", ".join(uniq(challenged)) or w["no"],
           "prs": [{"id": r, "title": pr.get("title") or "", "url": pr.get("url") or "", "add": pr.get("additions") or 0,
-                   "del": pr.get("deletions") or 0, "files": pr.get("changedFiles") or 0} for r, pr in picked]}
+                   "del": pr.get("deletions") or 0, "files": pr.get("changedFiles") or 0, "rt": round_trips_of(pr)} for r, pr in picked]}
     os.makedirs(HOME, exist_ok=True)
     write_json(state_path(run_id), st)
     budget = DIFF_BUDGET // len(picked)
     print(f"Ticket {key} : {st['summary']}")
     print(f"PR mergées ({source}) : {len(picked)}" + (f" ; écartées : {', '.join(ignored)}" if ignored else ""))
-    print(f"Langue de went_well : {w['lang']}.")
+    print(f"Langue de went_well et de went_wrong : {w['lang']}.")
+    fr = WORDS["fr"]
+    print(f"Allers-retours de review du ticket : {rt_text(rt_total(st), fr) or 'aucun'}.")
     for (r, pr), p in zip(picked, st["prs"]):
         print(f"\n===== PR {r} : {p['title']}")
         print(f"+{p['add']} -{p['del']}, {p['files']} fichier(s)")
+        print(f"Allers-retours : {rt_text(p['rt'], fr) or 'aucun'}.")
+        for a in p["rt"]["asked"]:
+            print(f"Changements demandés par un relecteur : « {a} »")
         print(diff_of(*r.rsplit("#", 1), budget))
 
 
@@ -312,8 +355,14 @@ def compose(run_id, raw):
     pts = ai_points(sp, tot_without, tot_with) if pf and sp not in (None, "") else None
     write_pts = pts is not None and (before in (None, "") or st.get("force"))
     short = lambda p: p["id"].split("/", 1)[-1]  # noqa: E731  (dépôt#n, sans le propriétaire)
+    total = rt_total(st)
+    trips = rt_text(total, w)
+    wrong = str(est.get("went_wrong") or "").strip().rstrip(".")
+    if trips:  # le compte est un fait : il suit la phrase de l'agent, et la remplace si elle dit « rien »
+        wrong = f"{wrong} ({trips})" if wrong and wrong.lower() not in ("rien", "nothing", "aucun", "none") else trips
     vals = {"tool": st["tool"], "model": st["model"], "challenged": st["challenged"], "ticket": st["ticket"],
             "went_well": str(est.get("went_well") or "").strip() or w["unknown"],
+            "went_wrong": wrong or w["nothing"], "round_trips": trips or w["none"],
             "confidence": w["conf"].get(str(est.get("confidence") or "").lower(), str(est.get("confidence") or w["unknown"])),
             "saved": w["total"].replace("{gain}", hours(gain, lang)).replace("{without}", hours(tot_without, lang)).replace("{with}", hours(tot_with, lang)),
             "ai_points": str(pts if pts is not None else w["unknown"]),
@@ -325,7 +374,11 @@ def compose(run_id, raw):
     body = f"*{s['title']}*\n" + "\n".join(f"* *{lab(k)}* {fill(v)}" for k, v in s["fields"] or [])
     preview = [f"## ⏱ Temps gagné par l'IA · {st['ticket']}", "", st["summary"], ""]
     preview += [f"- **{short(p)}** {p['title']} : sans IA ~{hours(a, 'fr')}, avec IA ~{hours(b, 'fr')}, gagné ~{hours(a - b, 'fr')}"
-                + (f". {why}" if why else "") for p, a, b, why in per]
+                + (f". {why}" if why else "")
+                + (f" Allers-retours : {rt_text(p.get('rt') or {}, WORDS['fr'])}." if rt_text(p.get("rt") or {}, WORDS["fr"]) else "")
+                for p, a, b, why in per]
+    preview += ["", f"Allers-retours de review : {rt_text(total, WORDS['fr']) or 'aucun'}"
+                + (f" (champ de version du ticket : {st['review_version']})" if st.get("review_version") else "") + "."]
     preview += ["", f"Source des PR : {st['source']}." + (f" Écartées : {', '.join(st['ignored'])}." if st["ignored"] else ""),
                 "", f"Commentaire posté sur {st['ticket']}, puis label `{s['label']}` :", "", "```", body, "```"]
     if pf and pts is None:
