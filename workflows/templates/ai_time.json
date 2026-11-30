@@ -98,7 +98,7 @@
     "api_endpoint_path": "/rest/api/2/issue/{{ticket}}",
     "api_method": "GET",
     "api_query": {
-     "fields": "labels,summary,status@@jira.ai_points_q@@"
+     "fields": "labels,summary,status@@jira.ai_points_q@@@@jira.ai_review_q@@"
     },
     "_requires": "jira"
    },
@@ -257,7 +257,7 @@
     },
     "description": "Seule étape IA : lit les diffs préparés par discover et estime, par PR, le temps sans IA et avec IA. Aucun outil, aucune écriture.",
     "agent": "ClaudeCode",
-    "prompt_template": "Tu estimes le temps gagné grâce à l'IA sur les PR mergées d'un ticket Jira, d'après leurs diffs ci-dessous. Tu RAISONNES seulement : n'appelle aucun outil, ne lis rien d'autre, n'écris rien nulle part. Le Bureau a déjà trouvé les PR, l'outil et le modèle ; il poste lui-même le commentaire.\n\n{{steps.discover.data.stdout}}\n\nPour CHAQUE PR ci-dessus, en heures (arrondi au quart d'heure) :\n- without_ai_h : un développeur compétent, à la main (lire l'existant, écrire, déboguer, tester) ;\n- with_ai_h : le temps réel avec l'assistant IA (cadrer, relire, corriger, tester) ;\n- why : une phrase courte en français, la nature du travail qui justifie l'écart.\nJuge la NATURE du travail, pas le seul volume de lignes : code délicat ou à fort contexte = gain modeste ; boilerplate, configuration, refacto répétitive, tests = gain élevé. Diff tronqué ou trop maigre pour trancher : estimation prudente, et confidence = low.\nwent_well : UNE phrase (15 mots au plus), dans la langue indiquée plus haut, le point le plus marquant toutes PR confondues, concret, sans marketing.\nconfidence : high, medium ou low, ta confiance dans l'estimation.\npr : l'identifiant exact « owner/dépôt#n » donné plus haut. N'invente aucune PR ni aucun chiffre. Pas de tiret cadratin.",
+    "prompt_template": "Tu estimes le temps gagné grâce à l'IA sur les PR mergées d'un ticket Jira, d'après leurs diffs ci-dessous. Tu RAISONNES seulement : n'appelle aucun outil, ne lis rien d'autre, n'écris rien nulle part. Le Bureau a déjà trouvé les PR, l'outil et le modèle ; il poste lui-même le commentaire.\n\n{{steps.discover.data.stdout}}\n\nPour CHAQUE PR ci-dessus, en heures (arrondi au quart d'heure) :\n- without_ai_h : un développeur compétent, à la main (lire l'existant, écrire, déboguer, tester) ;\n- with_ai_h : le temps réel avec l'assistant IA (cadrer, relire, corriger, tester), allers-retours de review compris ;\n- why : une phrase courte en français, la nature du travail qui justifie l'écart.\nJuge la NATURE du travail, pas le seul volume de lignes : code délicat ou à fort contexte = gain modeste ; boilerplate, configuration, refacto répétitive, tests = gain élevé. Diff tronqué ou trop maigre pour trancher : estimation prudente, et confidence = low.\nALLERS-RETOURS : la ligne « Allers-retours » de chaque PR est un fait relevé par le Bureau. Chaque review avec changements demandés, chaque passe de corrections, chaque commit poussé après review est du temps AVEC IA en plus (relire les remarques, corriger, retester) : ajoute-le à with_ai_h et dis-le dans why. « aucun » : n'ajoute rien, ne suppose aucun aller-retour.\nwent_well : UNE phrase (15 mots au plus), dans la langue indiquée plus haut, le point le plus marquant toutes PR confondues, concret, sans marketing.\nwent_wrong : UNE phrase (15 mots au plus), même langue, ce que les allers-retours ont fait reprendre, d'après les changements demandés cités et le diff ; n'y répète pas les comptes, le Bureau les ajoute. Aucun aller-retour : « Rien » (« Nothing » en anglais).\nconfidence : high, medium ou low, ta confiance dans l'estimation.\npr : l'identifiant exact « owner/dépôt#n » donné plus haut. N'invente aucune PR ni aucun chiffre. Pas de tiret cadratin.",
     "mode": {
      "type": "Normal"
     },
@@ -295,6 +295,9 @@
        "went_well": {
         "type": "string"
        },
+       "went_wrong": {
+        "type": "string"
+       },
        "confidence": {
         "type": "string",
         "enum": [
@@ -307,6 +310,7 @@
       "required": [
        "prs",
        "went_well",
+       "went_wrong",
        "confidence"
       ]
      },
