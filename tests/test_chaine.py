@@ -747,6 +747,8 @@ class ChaineScriptTest(unittest.TestCase):
         c["impl"]["repos"]["dm/site"]["checks"]["tests"] = ["cd {worktree} && for f in {files}; do grep -q ROUGE $f && { echo \"FAIL $f\"; exit 1; }; done; exit 0"]
         self.render(c)
         self.prepare()
+        # le Bureau commite un test laissé sans commit : sans identité git sur la machine (CI), celle de l'essai
+        self.env_extra = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
         plan = {"resume": "r", "comprehension": "le focus saute", "criteres_acceptation": ["le champ garde le focus"], "correctif": True,
                 "symptomes": ["le curseur quitte le champ", "ENTRÉE ne cherche pas", "la loupe plante"], "questions": []}
         code, ctx = self.sh("repro", stdin=json.dumps(plan))
