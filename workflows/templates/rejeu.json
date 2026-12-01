@@ -42,6 +42,36 @@
     "required": false,
     "source": "user_input",
     "allow_manual_override": false
+   },
+   {
+    "name": "angle",
+    "label": "Angle imposé (facultatif)",
+    "placeholder": "",
+    "description": "Impose un angle au poste Plan pour comparer deux façons de traiter la même PR. Un rejeu à angle imposé ne nourrit ni les leçons ni la moyenne du jeu témoin.",
+    "required": false,
+    "source": "user_input",
+    "allow_manual_override": false,
+    "control": {
+     "type": "select",
+     "options": [
+      {
+       "value": "libre",
+       "label": "Libre (la chaîne choisit)",
+       "enabled": true
+      },
+      {
+       "value": "symptome",
+       "label": "Au plus près du symptôme",
+       "enabled": true
+      },
+      {
+       "value": "cause",
+       "label": "À la cause, dans le code partagé",
+       "enabled": true
+      }
+     ],
+     "default_value": "libre"
+    }
    }
   ],
   "actions": [],
@@ -78,7 +108,8 @@
      "@@script:workflows/rejeu.py@@",
      "lance",
      "{{jeu ?? \"rotation\"}}",
-     "{{cas ?? \"\"}}"
+     "{{cas ?? \"\"}}",
+     "{{angle ?? \"\"}}"
     ],
     "exec_timeout_secs": 180
    }

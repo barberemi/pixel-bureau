@@ -24,6 +24,18 @@ DOSSIERS_VAGUES = {"application", "apps", "src", "assets", "ts", "js", "services
 BUDGET = 1500  # secondes de tests dans la note (l'étape Exec en a 1800 au plus dans Kronn)
 POIDS = {"tests": 0.5, "fichiers": 0.2, "lignes": 0.1, "juge": 0.2}  # la note : les tests d'abord (le comportement)
 CIBLE = 80
+# angle imposé au poste Plan (variable angle du lanceur), pour comparer deux façons de traiter la même PR ; il arrive
+# comme un retour humain. Jamais un indice sur la vraie PR : une consigne générale, la même pour tous les tickets.
+ANGLES = {
+    "symptome": "Angle imposé pour ce rejeu : corrige au plus près du symptôme. Place le correctif là où le défaut se voit "
+                "(le fichier, le template ou l'héritier que le ticket nomme), avec le moins de fichiers possible. Ne touche au "
+                "code partagé (classe de base, helper, mécanisme commun) que si aucun correctif local ne règle tous les symptômes "
+                "du ticket, et dis alors pourquoi.",
+    "cause": "Angle imposé pour ce rejeu : corrige à la cause, dans le code partagé. Remonte de chaque symptôme au mécanisme "
+             "commun qui le produit (classe de base, helper, template ou script partagé, librairie qui s'accroche à une classe "
+             "ou à un sélecteur) et corrige là. Ouvre chaque fichier qui lie le même composant avant de l'écarter. Un correctif "
+             "dans un seul héritier ne suffit que si tu montres, fichier à l'appui, que le défaut n'existe que là.",
+}
 
 
 def conf():
@@ -148,7 +160,7 @@ def en_cours(wf):
     return None
 
 
-def cmd_lance(jeu="", cas=""):
+def cmd_lance(jeu="", cas="", angle=""):
     repo = depot()
     if not repo:
         sys.exit("Aucun dépôt pour le rejeu (rejeu.depot, ou un dépôt dans impl.repos).")
@@ -156,6 +168,8 @@ def cmd_lance(jeu="", cas=""):
     if not wf:
         sys.exit("Le rejeu n'est pas installé (models.impl_rejeu) : python3 tools/upgrade.py l'ajoute avec la chaîne.")
     jeu = "temoin" if (jeu or "").strip().lower() in ("temoin", "témoin") else "rotation"
+    angle = (angle or "").strip().lower().replace("ô", "o")
+    angle = angle if angle in ANGLES else ""
     joues = lit(store("joues.json"), {})
     n = pr_de(repo, cas) if (cas or "").strip() else choisit(repo, jeu, joues)
     pr = gh_json("pr", "view", str(n), "-R", repo, "--json", "number,title,state,headRefName,mergeCommit,mergedAt,files,url")
@@ -175,17 +189,18 @@ def cmd_lance(jeu="", cas=""):
     files = [f["path"] for f in pr.get("files") or []]
     write_json(store("demandes", f"{ticket}.json"), {"ticket": ticket, "repo": repo, "pr": n, "titre": pr["title"], "url": pr.get("url"),
                                                      "merge": merge, "base": base, "jeu": jeu, "genre": genre(pr["title"]),
-                                                     "zone": zone(files), "lance_le": now()})
+                                                     "zone": zone(files), "lance_le": now(), "angle": angle or None})
     try:
         res = send("POST", "/mcp/workflow-trigger", {"workflow_id": wf, "project_id": pid, "variables": {
-            "ticket": ticket, "mode": "essai", "depot": repo, "soeurs": "", "partie": "", "reprise": "non", "base": base}}, timeout=120)
+            "ticket": ticket, "mode": "essai", "depot": repo, "soeurs": "", "partie": "", "reprise": "non", "base": base,
+            "angle": ANGLES.get(angle, "")}}, timeout=120)
     except Exception as exc:  # un refus (un rejeu parti entre-temps) lève : la demande ne doit pas rester
         res = str(exc)
     run = str(res.get("run_id") or "") if isinstance(res, dict) else ""
     if not run:
         os.remove(store("demandes", f"{ticket}.json"))  # pas de run : la demande ne bloque ni ce ticket ni la rotation
         sys.exit(f"Kronn n'a pas lancé le rejeu de {repo}#{n} : {res}")
-    print(f"Rejeu de {repo}#{n} ({ticket}, {'jeu témoin' if jeu == 'temoin' else 'rotation'}) : run {run[:8]}, départ {base[:10]}, "
+    print(f"Rejeu de {repo}#{n} ({ticket}, {'jeu témoin' if jeu == 'temoin' else 'rotation'}{', angle ' + angle if angle else ''}) : run {run[:8]}, départ {base[:10]}, "
           f"sans gate ni effet ; la note tombe à la fin du run.\n{pr['title']}")
 
 
@@ -366,17 +381,17 @@ def cmd_range(run=""):
     pris = {k: v for k, v in parts.items() if v is not None}
     total = round(100 * sum(POIDS[k] * v for k, v in pris.items()) / sum(POIDS[k] for k in pris))
     bilan = lit(os.path.expanduser(f"~/.local/share/pixel-bureau/historique/{n['ticket']}/{n['repo'].replace('/', '__')}/{run}.json")) or {}
-    out = {**{k: d.get(k) for k in ("titre", "url", "jeu", "genre", "zone", "lance_le")}, **n, "run": run, "fini_le": now(),
+    out = {**{k: d.get(k) for k in ("titre", "url", "jeu", "genre", "zone", "lance_le", "angle")}, **n, "run": run, "fini_le": now(),
            "parts": parts, "note_sur_100": total, "atteint": total >= CIBLE, "version": bilan.get("version"),
            "juge": {k: j.get(k) for k in ("resume", "approche", "ecarts", "echecs_tests") if k in j}}
     write_json(store(n["ticket"], f"{run or 'run'}.json"), out)
     joues = lit(store("joues.json"), {})
     joues[str(n["pr"])] = {"at": out["fini_le"], "run": run, "ticket": n["ticket"], "genre": d.get("genre"), "zone": d.get("zone"),
-                           "note": total, "jeu": d.get("jeu")}
+                           "note": total, "jeu": d.get("jeu"), "angle": d.get("angle")}
     write_json(store("joues.json"), joues)
     pct = lambda v: "non mesuré" if v is None else f"{round(100 * v)} %"
     print(f"{'Tout se déroule comme je l’avais prévu.' if out['atteint'] else 'Je sens un grand trouble.'} "
-          f"Rejeu de {n['repo']}#{n['pr']} ({n['ticket']}) : {total}/100 (cible {CIBLE}).\n"
+          f"Rejeu de {n['repo']}#{n['pr']} ({n['ticket']}) : {total}/100 (cible {CIBLE}){', angle ' + d['angle'] if d.get('angle') else ''}.\n"
           f"- tests de la vraie PR : {pct(parts['tests'])}\n- fichiers touchés : {pct(parts['fichiers'])}\n"
           f"- lignes communes : {pct(parts['lignes'])}\n- juge : {pct(parts['juge'])}"
           + (f"\n\n{j['resume']}" if j.get("resume") else ""))

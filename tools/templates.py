@@ -923,7 +923,8 @@ def config_id(cfg, where):
 
 
 # rejeu (impl_rejeu) : étapes d'impl_chain retirées (les gates : personne ne tranche ; la PR et sa revue : rien à livrer),
-# un renvoi vers l'une d'elles va à la note ; fin_essai (escalade) ne s'arrête plus, la note suit aussi
+# un renvoi vers l'une d'elles va à la note ; fin_essai (escalade) ne s'arrête plus, la note suit aussi ; l'angle du
+# lanceur (rejeu.py ANGLES) arrive au poste Plan par sa variable retours, vide sans gate : la vraie chaîne ne change pas
 REJEU_RETIRES = ("gate_plan", "gate_escalade", "livraison", "recap", "gate_pr", "publication", "commente_plan")
 REJEU_JUGE = {"type": "object", "properties": {
     "score": {"type": "integer"}, "approche": {"type": "string"}, "resume": {"type": "string"},
@@ -943,8 +944,14 @@ def rejeu_template(chain):
     for v in d.get("variables") or []:
         if v["name"] == "mode":  # toujours en essai : ni push, ni PR, ni Jira
             v["control"] = {**v["control"], "options": [o for o in v["control"]["options"] if o["value"] == "essai"], "default_value": "essai"}
+    d["variables"] = (d.get("variables") or []) + [{
+        "name": "angle", "label": "Angle imposé", "placeholder": "", "required": False, "source": "user_input",
+        "allow_manual_override": False,
+        "description": "Posé par le lanceur du rejeu : une consigne d'angle pour le poste Plan, rangée avec les retours de l'humain ; vide : aucun."}]
     steps = [s for s in d["steps"] if s["name"] not in REJEU_RETIRES]
     for s in steps:
+        if s["name"] == "cadrage":  # sans gate, aucun retour humain n'arrive : la place sert à l'angle
+            s["sub_workflow_variables"] = {**s["sub_workflow_variables"], "retours": '{{angle ?? ""}}'}
         for r in s.get("on_result") or []:
             a = r.get("action") or {}
             if a.get("type") == "Goto" and a.get("step_name") in REJEU_RETIRES:

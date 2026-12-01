@@ -9,7 +9,7 @@ Refaire avec la chaîne d'implémentation un ticket dont la PR est déjà mergé
 ## Forme
 
 ```
-rejeu (lanceur, 0 token)      jeu (rotation | temoin), cas (n° de PR ou clé de ticket, facultatif)
+rejeu (lanceur, 0 token)      jeu (rotation | temoin), cas (n° de PR ou clé de ticket, facultatif), angle (libre | symptome | cause)
   lance                         choisit la PR, base = premier parent du merge, demande rangée,
                                 POST /mcp/workflow-trigger vers impl_rejeu (mode essai, reprise non, base)
 └─ impl_rejeu (16 étapes, concurrency_limit 1, require_isolation)
@@ -23,6 +23,7 @@ rejeu (lanceur, 0 token)      jeu (rotation | temoin), cas (n° de PR ou clé de
 - Un Goto vers une étape retirée va à `note`, par exemple « livrer » de l'aiguillage.
 - `fin_essai` (escalade) n'a plus de Stop : un rejeu escaladé est noté aussi (`escalade` dans la note).
 - Le mode ne propose que `essai`.
+- Une variable `angle` en plus, et le poste Plan (`cadrage`) reçoit `{{angle ?? ""}}` dans sa variable `retours` au lieu du retour d'une gate (voir « Angle imposé »). `impl_chain` et les sous-workflows des postes ne changent pas.
 - `templates.py export` saute les modèles dérivés.
 
 Le lanceur et la variante s'installent avec la chaîne (`install.with_posts` : `impl` amène `impl_*` et `rejeu`). Sans Jira, ils ne sont pas créés (`skipped`) [src: file: tools/install.py:with_posts].
@@ -34,6 +35,15 @@ Le lanceur et la variante s'installent avec la chaîne (`install.with_posts` : `
 - Jeu `rotation` : parmi les 200 dernières PR mergées du dépôt, celles qui ont une clé de ticket, ne sont pas écartées par le titre (`#autocode`, dépendances, CI, traductions), font entre `lignes` ajoutées + retirées (20 à 600 par défaut) et au plus `fichiers` fichiers (30), touchent du code et des tests, ne sont pas du jeu témoin, n'ont pas été jouées depuis `pause_jours` (60) et ne sont pas déjà demandées (demande de moins d'un jour, pas encore notée : `demandees`, car `joues.json` ne s'écrit qu'à la fin du run). On garde le genre (premier mot du titre : fix, feat…), puis le coin du code (deux premiers dossiers parlants), les moins joués, et la plus récente à égalité.
 - Refus : PR non mergée, sans clé de ticket, un rejeu qui tourne déjà (quel que soit son ticket : `concurrency_limit 1`, et Kronn refuse le suivant sans file d'attente), dépôt sans projet Kronn, ou Kronn qui ne rend pas de run ou refuse le lancement (la demande est alors retirée).
 - La demande (`<dossier>/demandes/<ticket>.json` : PR, merge, base, jeu, genre, zone) relie le run à sa PR. La note la refuse si sa `base` n'est pas le `depart` du run.
+
+## Angle imposé (comparer deux façons de traiter la même PR)
+
+Sans gate, personne ne choisit entre deux plans. Pour mesurer ce que vaudrait ce choix, on rejoue la même PR une fois par angle (`cas` = son numéro, l'un après l'autre : un rejeu à la fois, même branche `kronn/<ticket>`) et on compare les notes [src: file: workflows/rejeu.py:ANGLES].
+
+- Variable `angle` du lanceur : `libre` (défaut, aucune consigne), `symptome` (corriger au plus près du symptôme, le code partagé en dernier recours) ou `cause` (remonter au mécanisme commun et corriger là, ouvrir chaque fichier qui lie le même composant). Les textes sont dans `ANGLES` : des consignes générales, les mêmes pour tous les tickets, jamais un indice sur la vraie PR.
+- Le lanceur envoie le texte dans la variable `angle` d'`impl_rejeu` ; le poste Plan le reçoit comme un retour humain (`note_retours` l'écrit dans `retours.md`, « à respecter en priorité »), l'orchestrateur et le Code le lisent dans le dossier. Aucun script de la chaîne n'est touché, et l'empreinte de version de la chaîne ne bouge pas : un rejeu libre et un rejeu à angle se comparent à version égale.
+- L'angle est gardé dans la demande, la note (`<ticket>/<run>.json`, champ `angle`) et `joues.json`. Un rejeu à angle imposé mesure une façon de faire, pas la chaîne telle quelle : il n'entre ni dans les leçons de la mémoire du soir (`faits_rejeu`), ni dans la moyenne et les passages du jeu témoin (`par_version`, `bilan`), ni dans les écarts par cause de la page, qui le marque d'une étiquette « angle … » dans le tableau.
+- Limite : le bilan du run compte l'angle comme un retour humain au poste Plan (`retours.md`) ; la mémoire du soir écarte déjà les dossiers en essai.
 
 ## La note (`note`, `juge`, `range`)
 
@@ -81,6 +91,6 @@ Cron `rejeu_bilan` (0 token, `47 @@cron_hours@@ * * 1-5`, comme le bilan des rev
 - **État** : `palpState` (accroché dans `stateAt`, 35-state.js) lit le run `impl_rejeu` actif dans `AT_RUNS` ; bulle = étape (`atStepName`) ; fini : la note 5 min (`run.res`) ; en panne : l'étape en échec.
 - **La note** : `_lib.run_res` relit la sortie de l'étape `range` des runs réussis d'`impl_rejeu` (`rejeu_res` : ticket, PR, note, cible, parts en %) [src: file: workflows/_lib.py:rejeu_res]. Garder le format de la sortie de `cmd_range` (testé dans `tests/test_rejeu.py`).
 - **Sa fiche** : `palpBlock` (accroché dans `drawSide`, 50-panel.js) : « Maintenant » (`palpMoment`), la dernière note (`palpLast` : le dernier run réussi d'`AT_RUNS` avec `run.res`, sinon `REJEU_SUM.dernier` s'il est plus récent) avec un tag « cible » / « sous 80 », le tag « ⚡ N leçons à valider ce soir » (`palpLessons` : `sandRejeuLessons()` de 49-marchand.js, la gate `boss_rejeu` ouverte, sinon `REJEU_SUM.lecons.a_valider`), le bouton. Pas de liste des rejeux ni de parts : elles sont dans le bilan. Le bloc TÉMOIN (`palpTemoin`) se pose dans l'en-tête de la fiche (`.face`, à gauche du ✎) : `REJEU_SUM.temoin.moyenne`, la pastille d'écart (▲ vert si `ecart` ≥ 1, ▼ rouge si ≤ -1, « = 0 » gris sinon, aucune sans `version_prec`), le title « Moyenne du jeu témoin : 74, +6 depuis la version <version_prec> » (empreinte courte de la chaîne). Sans dataset `rejeu_resume` ou sans `temoin` : pas de bloc [src: file: page/src/49-palpatine.js:palpBlock].
-- **Lancer** : blocs `bureau-rejeu` (sa fiche, `jeu` et `cas` saisis) et `bureau-rejeu-ticket` (fiche d'un ticket terminé, `cas` lié au ticket), clé `rejeu` (`MODEL_ACTIONS`).
+- **Lancer** : blocs `bureau-rejeu` (sa fiche, `jeu`, `cas` et `angle` saisis) et `bureau-rejeu-ticket` (fiche d'un ticket terminé, `cas` lié au ticket), clé `rejeu` (`MODEL_ACTIONS`).
 - **Dessin** : `palpDraw` (accroché dans `drawChar`) dessine la salle (pénombre, flash, arcs, étincelles, fumée, alarme) et ses images de lancer (`SPR.palpatine_cast`, `sprites/common/palpatine/palpatine-cast.png` ; mains : `PALP_HANDS` = `palpatine-cast.json`).
 - **Tests** : `tests/palpatine.test.js` ; capture de la fiche : `tools/shots.py fiche-palpatine` (`REJEU_SUM` de démo).

@@ -107,7 +107,7 @@ def version_de(v):
 def ligne(r, c):
     j, parts = r.get("juge") or {}, r.get("parts") or {}
     return {"run": r.get("run"), "ticket": r.get("ticket"), "pr": r.get("pr"), "url": r.get("url"), "titre": r.get("titre"),
-            "jeu": r.get("jeu") or "rotation", "genre": r.get("genre"), "zone": r.get("zone"), "fini_le": r.get("fini_le"),
+            "jeu": r.get("jeu") or "rotation", "angle": r.get("angle") or None, "genre": r.get("genre"), "zone": r.get("zone"), "fini_le": r.get("fini_le"),
             "note": r.get("note_sur_100"), "atteint": bool(r.get("atteint")), "escalade": bool(r.get("escalade")),
             "parts": {k: parts.get(k) for k in ("tests", "fichiers", "lignes", "juge")}, "version": version_de(r.get("version")),
             "resume": j.get("resume"), "echecs_tests": j.get("echecs_tests"),
@@ -147,7 +147,7 @@ def par_version(rows, vus, dates):
     for r in sorted(rows, key=lambda x: x["fini_le"] or ""):
         if r["version"]:
             debut.setdefault(r["version"], r["fini_le"])
-            if r["jeu"] == "temoin":
+            if r["jeu"] == "temoin" and not r["angle"]:  # un angle imposé au Plan ne mesure pas la chaîne telle quelle
                 notes.setdefault(r["version"], {})[r["pr"]] = r["note"]  # la dernière note de la PR avec cette version
     out, avant, dates = [], None, [t for t in map(when, dates) if t]
     for h in sorted(notes, key=lambda h: debut[h]):
@@ -187,7 +187,7 @@ def bilan(now=None):
     temoin = [int(x) for x in conf().get("temoin") or [] if str(x).isdigit()]
     passages = {}
     for r in sorted(rows, key=lambda x: x["fini_le"] or ""):
-        if r["jeu"] == "temoin":
+        if r["jeu"] == "temoin" and not r["angle"]:
             passages.setdefault(r["pr"], []).append({"note": r["note"], "version": r["version"], "fini_le": r["fini_le"], "run": r["run"]})
     titres = {r["pr"]: (r["ticket"], r["titre"]) for r in rows}
     res = resume(rows, versions, lec)

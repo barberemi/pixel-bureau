@@ -110,6 +110,14 @@ class RejeuBilanTest(unittest.TestCase):
                          (82, 4.0, 5400000, "b2c3d4e", [{"cause": "choix_agent", "lecon": "Lire le service voisin."}]))
         self.assertEqual([(v["hash"], v["moyenne"], v["n"], v["lecons"]) for v in out["versions"]],
                          [("a1b2c3d", 70, 2, 0), ("b2c3d4e", 78.5, 2, 1)], "⚡ : la leçon validée entre les deux versions")
+        # un témoin rejoué avec un angle imposé au Plan est listé, mais ne compte ni dans la moyenne ni dans ses passages
+        self.rejeu("DM-101", "t6", 101, 20, "2026-11-22T10:00:00+00:00", "temoin", V2, angle="cause")
+        avec = self.m.bilan(NOW)
+        self.assertEqual(next(r["angle"] for r in avec["rejeux"] if r["run"] == "t6"), "cause")
+        self.assertIsNone(avec["rejeux"][0]["angle"])
+        self.assertEqual(avec["versions"], out["versions"])
+        self.assertEqual(avec["temoins"], out["temoins"])
+        os.remove(os.path.join(self.dos, "DM-101", "t6.json"))
         self.assertEqual([[p["note"] for p in t["passages"]] for t in out["temoins"]], [[60, 70, 80], [70, 77]])
         self.assertEqual(out["lecons"], {"a_valider": 2, "validees": 2})
         self.assertEqual(out["version"], V2)

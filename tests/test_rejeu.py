@@ -40,6 +40,20 @@ class GabaritTest(unittest.TestCase):
         self.assertLessEqual(set(self.steps) - {"note", "juge", "range"}, chaine)
         self.assertEqual(self.steps["code"], next(s for s in self.tpl["impl_chain"]["definition"]["steps"] if s["name"] == "code"))
 
+    def test_angle_va_au_poste_plan_sans_toucher_la_chaine(self):
+        """L'angle du lanceur arrive au poste Plan par sa variable retours (aucune gate ne la remplit dans un rejeu) ;
+        la vraie chaîne garde les retours de ses gates et n'a pas de variable angle."""
+        self.assertIn("angle", [v["name"] for v in self.d["variables"]])
+        self.assertEqual(self.steps["cadrage"]["sub_workflow_variables"]["retours"], '{{angle ?? ""}}')
+        chaine = self.tpl["impl_chain"]["definition"]
+        self.assertNotIn("angle", [v["name"] for v in chaine["variables"]])
+        cadrage = next(s for s in chaine["steps"] if s["name"] == "cadrage")
+        self.assertEqual(cadrage["sub_workflow_variables"]["retours"], '{{state.last_human_feedback ?? ""}}')
+        lanceur = self.tpl["rejeu"]["definition"]
+        angle = next(v for v in lanceur["variables"] if v["name"] == "angle")
+        self.assertEqual([o["value"] for o in angle["control"]["options"]], ["libre", "symptome", "cause"])
+        self.assertEqual(lanceur["steps"][0]["exec_args"][-1], '{{angle ?? ""}}')
+
     def test_rendu(self):
         cfg = copy.deepcopy(FIXTURE)
         cfg.setdefault("jira", {})["config_id"] = cfg.get("jira", {}).get("config_id") or "jira-1"
@@ -186,6 +200,23 @@ class RejeuTest(unittest.TestCase):
         self.assertEqual(rejeu_res(r.stdout), {"ticket": "ABC-1", "pr": 42, "note": 81, "cible": 80, "atteint": True,
                                                "parts": {"tests": 100, "fichiers": 67, "lignes": 40, "juge": 70}})
         self.assertIsNone(rejeu_res("Pas de note (étape note) : rien à ranger."))
+        self.assertIsNone(h["angle"])
+
+    def test_range_garde_l_angle(self):
+        """Un rejeu à angle imposé le garde dans sa note et dans joues.json ; la page relit toujours la note dans la sortie."""
+        self.depot()
+        dem = Path(self.store, "demandes", "ABC-1.json")
+        dem.write_text(json.dumps({**json.loads(dem.read_text()), "angle": "cause"}))
+        self.assertEqual(self.run_("note", "run1").returncode, 0)
+        r = self.run_("range", "run1", stdin=json.dumps({"score": 70, "resume": "x"}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(Path(self.store, "ABC-1", "run1.json").read_text())["angle"], "cause")
+        self.assertEqual(json.loads(Path(self.store, "joues.json").read_text())["42"]["angle"], "cause")
+        self.assertIn("81/100 (cible 80), angle cause.", r.stdout)
+        os.environ.setdefault("BUREAU_CONFIG", os.path.join(ROOT, "tests", "fixtures", "bureau.config.json"))
+        sys.path.insert(0, os.path.join(ROOT, "workflows"))
+        from _lib import rejeu_res
+        self.assertEqual(rejeu_res(r.stdout)["note"], 81)
 
     def test_tests_rouges_et_juge_absent(self):
         self.depot()
@@ -309,7 +340,7 @@ class RejeuTest(unittest.TestCase):
         Path(self.store, "demandes", "ABC-5.json").write_text(json.dumps({"pr": 5, "lance_le": "2026-01-01T00:00:00+00:00"}))
         self.assertEqual(self.choisit("rotation", {}).stdout.strip(), "5")  # demande de plus d'un jour (run perdu) : ne la retient plus
 
-    def lance(self, runs, refus=False):
+    def lance(self, runs, refus=False, angle=""):
         """cmd_lance avec Kronn et gh simulés dans le module : runs d'impl_rejeu en cours, trigger refusé ou non."""
         os.makedirs(self.wt, exist_ok=True)
         code = f"""
@@ -326,9 +357,10 @@ rejeu.gh_json = gh_json
 def send(*a, **k):
     if {refus!r}:
         raise RuntimeError("Kronn a refusé /mcp/workflow-trigger : Concurrency limit reached (1/1)")
+    open("envoi.json", "w").write(__import__("json").dumps(a[2]))
     return {{"run_id": "run-neuf"}}
 rejeu.send = send
-rejeu.cmd_lance("rotation", "5")
+rejeu.cmd_lance("rotation", "5", {angle!r})
 """
         cfg = copy.deepcopy(FIXTURE)
         cfg["rejeu"] = {"dossier": self.store, "depot": REPO}
@@ -352,6 +384,26 @@ rejeu.cmd_lance("rotation", "5")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("run run-neuf", r.stdout)
         self.assertTrue(Path(self.store, "demandes", "ABC-5.json").exists())
+
+    def test_lanceur_angle_impose(self):
+        """L'angle choisi part en consigne dans la variable angle de la chaîne de rejeu et reste dans la demande ;
+        « libre », vide ou inconnu : aucune consigne."""
+        for angle, debut in (("cause", "Angle imposé pour ce rejeu : corrige à la cause"),
+                             ("Symptôme", "Angle imposé pour ce rejeu : corrige au plus près du symptôme")):
+            r = self.lance([], angle=angle)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            v = json.loads(Path(self.wt, "envoi.json").read_text())["variables"]
+            self.assertTrue(v["angle"].startswith(debut), v["angle"])
+            self.assertNotIn("{" + "{", v["angle"])
+            cle = "cause" if angle == "cause" else "symptome"
+            self.assertEqual(json.loads(Path(self.store, "demandes", "ABC-5.json").read_text())["angle"], cle)
+            self.assertIn(f", angle {cle})", r.stdout)
+        for angle in ("libre", "", "n'importe quoi"):
+            r = self.lance([], angle=angle)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(Path(self.wt, "envoi.json").read_text())["variables"]["angle"], "")
+            self.assertIsNone(json.loads(Path(self.store, "demandes", "ABC-5.json").read_text())["angle"])
+            self.assertNotIn("angle", r.stdout)
 
     def test_rotation_ne_rejoue_pas_trop_tot(self):
         self.faux_gh([self.pr(5, "fix(Cache):ABC-5", ["src/a.php", "tests/aTest.php"])])

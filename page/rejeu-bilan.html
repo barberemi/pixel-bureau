@@ -101,6 +101,7 @@ const sum=a=>a.reduce((x,y)=>x+(+y||0),0);
 const mean=a=>a.length?sum(a)/a.length:null;
 const pct=v=>v==null?'·':Math.round(v*100)+' %';
 const plural=(n,un,plus)=>n+' '+(n>1?plus:un);
+const ANGLES={symptome:'symptôme',cause:'cause'}, angle=r=>ANGLES[r.angle]||r.angle;
 const pill=(c,l)=>`<span class="pill ${c}">${esc(l)}</span>`;
 const day=iso=>{const d=new Date(iso||'');return isNaN(d)?'':d.toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');};
 const cls=n=>n==null?'n-0':n>=80?'n-ok':n>=60?'n-warn':'n-err'; // rouge sous 60, ambre sous 80, vert à 80 et plus
@@ -129,9 +130,9 @@ function aggregate(data){
   a.parts=Object.fromEntries(PARTS.map(([k])=>[k,mean(rows.map(r=>(r.parts||{})[k]).filter(v=>v!=null))]));
   const couts=rows.map(r=>r.cout).filter(v=>v!=null), ms=rows.map(r=>r.ms).filter(v=>v!=null);
   a.cout=mean(couts);a.coutN=couts.length;a.ms=mean(ms);
-  // écarts du juge par semaine, hors jeu témoin (il mesure, il n'apprend pas), 8 semaines au plus
+  // écarts du juge par semaine, hors jeu témoin et angle imposé (ils mesurent, ils n'apprennent pas), 8 semaines au plus
   const sem={};
-  for(const r of (data.rejeux||[]).filter(r=>r.jeu!=='temoin')){const k=semaine(r.fini_le);if(!k)continue;const s=sem[k]||(sem[k]={k});
+  for(const r of (data.rejeux||[]).filter(r=>r.jeu!=='temoin'&&!r.angle)){const k=semaine(r.fini_le);if(!k)continue;const s=sem[k]||(sem[k]={k});
     for(const e of r.ecarts||[])if(CAUSES[e.cause])s[e.cause]=(s[e.cause]||0)+1;}
   a.semaines=Object.values(sem).sort((x,y)=>x.k.localeCompare(y.k)).slice(-8);
   return a;
@@ -191,7 +192,7 @@ function table(data,sel){
   const rows=(data.rejeux||[]).map(r=>`<tr class="row${r.run===sel?' on':''}" data-run="${esc(r.run)}" tabindex="0"><td class="num">${esc(day(r.fini_le))}</td>
     <td style="white-space:normal;max-width:340px"><b>${esc(r.ticket)}</b> <span class="mut">${esc(String(r.titre||'').slice(0,70))}</span></td>
     <td class="num">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">#${esc(r.pr)}</a>`:'#'+esc(r.pr)}</td>
-    <td>${r.jeu==='temoin'?pill('info','témoin'):pill('idle','rotation')}</td><td class="mut">${esc(r.genre||'?')} · ${esc(r.zone||'?')}</td>
+    <td>${r.jeu==='temoin'?pill('info','témoin'):pill('idle','rotation')}${r.angle?' '+pill('n-warn','angle '+angle(r)):''}</td><td class="mut">${esc(r.genre||'?')} · ${esc(r.zone||'?')}</td>
     <td>${badge(r,data.cible||80)}</td><td>${mini(r)}</td><td class="r num">${(r.ecarts||[]).length}</td>
     <td class="r num">${r.ms==null?'·':esc(fmtDur(r.ms/1000))}</td><td class="r num"><b>${fmtUsd(r.cout)}</b></td></tr>`).join('');
   return `<div class="box"><div class="h">Les rejeux <span class="mut">${plural((data.rejeux||[]).length,'rejeu','rejeux')} sur ${data.periode_jours||90} jours · le plus récent d'abord · clic : son détail</span></div>
@@ -201,7 +202,7 @@ function detail(r,cible){
   if(!r)return '';
   const j=([k,l,w])=>{const v=(r.parts||{})[k];return `<div class="jauge"><span>${esc(l)} · poids ${String(w).replace('.',',')}</span><b>${pct(v)}</b><div class="g"><i style="width:${v==null?0:(v*100).toFixed(0)}%;background:var(--${v==null?'idle':v>=.8?'ok':v>=.6?'warn':'err'})"></i></div></div>`;};
   return `<div class="box"><div class="h">${esc(r.ticket)} · #${esc(r.pr)} <span class="mut">${esc(r.titre||'')}${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener">la vraie PR ↗</a>`:''}</span></div>
-  <p class="why">Note ${badge(r,cible)} · version de la chaîne ${esc(r.version||'?')} · ${r.jeu==='temoin'?'jeu témoin (mesure, jamais source de leçon)':'rotation'}${r.echecs_tests&&r.echecs_tests!=='aucun'?' · tests rouges : '+esc(r.echecs_tests):''}</p>
+  <p class="why">Note ${badge(r,cible)} · version de la chaîne ${esc(r.version||'?')} · ${r.jeu==='temoin'?'jeu témoin (mesure, jamais source de leçon)':'rotation'}${r.angle?' · angle imposé au Plan : '+esc(angle(r))+' (hors leçons et moyenne du témoin)':''}${r.echecs_tests&&r.echecs_tests!=='aucun'?' · tests rouges : '+esc(r.echecs_tests):''}</p>
   <div class="jauges">${PARTS.map(j).join('')}</div>
   ${r.resume?`<p class="quote">⚖️ ${esc(r.resume)}</p>`:'<p class="mut">Pas d\'avis du juge.</p>'}
   ${(r.ecarts||[]).length?`<div class="ecarts">${r.ecarts.map(e=>{const c=CAUSES[e.cause]||[e.cause||'?','idle','idle'];return `<div class="ecart">${pill(c[2],c[0])} ${esc(e.lecon||'')}</div>`;}).join('')}</div>`:'<p class="mut">Aucun écart relevé.</p>'}</div>`;
