@@ -20,6 +20,12 @@ dans le dépôt : les relancer avec les mêmes planches redonne les mêmes fichi
         transparence ou un fond magenta) : <nom>-vol.png, une bande de cases carrées : plané, battement d'ailes (haut,
         milieu, bas, bas) puis le parchemin seul. L'œil de la monture est au même point de chaque case : la page pose la
         bande sur ce point, le parchemin compris. --taille : la largeur de la figure.
+    .venv/bin/python sprites/decoupe.py fouet <planche.png> <nom> [--taille 170]
+        planche de 1408 x 768 du Balrog (7 poses, fouet de feu dessiné) : <nom>-poses.png, une bande de cases : six
+        poses sans leur fouet (repos ailes fermées, ailes ouvertes, tourné, un pas, l'élan, le claquement), les pieds au
+        même point, puis la flamme du bout du fouet et l'éclat du claquement ; <nom>-poses.json : la case, le point des
+        pieds, la main de chaque pose, le point d'attache de la flamme et de l'éclat. Le fouet est dessiné par la page,
+        depuis la main (il sautait d'une pose à l'autre). --taille : la hauteur de la pose de repos.
 """
 import argparse, json, os
 from PIL import Image, ImageChops
@@ -299,15 +305,81 @@ def vol(src, nom, taille):
     return {f"{nom}-vol.png": out}
 
 
+# le Balrog (2026-12-01) : sur la planche de 1408 x 768, la boîte de chaque pose, la main qui tient le fouet et la zone où
+# le fouet dessiné est effacé (repos ailes fermées, ailes ouvertes, tourné, un pas, l'élan, le claquement). La 7e pose
+# de la planche est coupée par sa voisine (un pied manque) : elle n'est pas gardée.
+FOUET_PLANCHE = (1408, 768)
+FOUET = (
+    ((9, 409, 344, 754), (278, 612), lambda x, y: (x >= 276 and y >= 555) or (x >= 236 and y >= 660)),
+    ((353, 412, 699, 754), (612, 656), None),
+    ((9, 44, 345, 366), (270, 226), lambda x, y: (x >= 268 and y >= 180) or (x >= 236 and y >= 285)),
+    ((352, 54, 642, 374), (606, 286), None),
+    ((709, 393, 1054, 754), (922, 668), lambda x, y: x >= 915 and y >= 628),
+    ((709, 12, 1390, 374), (957, 303), lambda x, y: (x >= 955 and y >= 222) or (x >= 1100 and y >= 200)),
+)
+FOUET_FLAMME = ((1000, 646, 1048, 712), (1022, 708))  # boîte, point d'attache
+FOUET_ECLAT = ((1318, 205, 1404, 332), (1362, 282))
+
+
+def sans_fouet(im, box, zone):
+    """La pose de la boîte, fond transparent, sans le feu de la zone (ni son liseré) ; le corps, sombre, reste."""
+    x0, y0, x1, y1 = box
+    src, out = im.load(), key(im.crop(box))
+    if not zone:
+        return out
+    feu = lambda p: p[0] > 120 and p[0] - p[2] > 60  # noqa: E731
+    hot = {(x, y) for y in range(y0, y1) for x in range(x0, x1) if zone(x, y) and feu(src[x, y])}
+    kill = set(hot)
+    for x, y in hot:
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if x0 <= q[0] < x1 and y0 <= q[1] < y1 and zone(*q) and src[q][0] >= 110:
+                kill.add(q)
+    op = out.load()
+    for x, y in kill:
+        op[x - x0, y - y0] = (0, 0, 0, 0)
+    return out
+
+
+def fouet(src, nom, taille):
+    im = Image.open(src).convert("RGB")
+    if im.size != FOUET_PLANCHE:
+        raise SystemExit(f"fouet : planche de {FOUET_PLANCHE[0]} x {FOUET_PLANCHE[1]} attendue, pas {im.size[0]} x {im.size[1]}")
+    figs = []
+    for box, hand, zone in FOUET:
+        f = largest(sans_fouet(im, box, zone), 0.002)  # les braises détachées restent, les miettes du liseré partent
+        bx0, by0, bx1, by1 = f.getbbox()
+        a = f.getchannel("A").load()
+        feet = [x for y in range(by1 - 14, by1) for x in range(bx0, bx1) if a[x, y]]
+        figs.append((f.crop((bx0, by0, bx1, by1)), sum(feet) / len(feet) - bx0, (hand[0] - box[0] - bx0, by1 - (hand[1] - box[1]))))
+    s = taille / figs[0][0].size[1]
+    left = max(round(fx * s) for _, fx, _ in figs)
+    right = max(round((f.size[0] - fx) * s) for f, fx, _ in figs)
+    cw, ch = left + right + 2, max(round(f.size[1] * s) for f, _, _ in figs) + 2
+    ax, ay = left + 1, ch - 1
+    out = Image.new("RGBA", (cw * (len(figs) + 2), ch))
+    mains = []
+    for i, (f, fx, (hx, hup)) in enumerate(figs):
+        d = down(f, s)
+        out.alpha_composite(d, (i * cw + ax - round(fx * s), ay - d.size[1]))
+        mains.append([ax + round((hx - fx) * s), ay - round(hup * s)])
+    at = {}
+    for k, (name, (box, piv), where) in enumerate((("flamme", FOUET_FLAMME, (cw // 2, ch - 4)), ("eclat", FOUET_ECLAT, (cw // 2, ch // 2)))):
+        d = down(key(im.crop(box)), s)
+        out.alpha_composite(d, ((len(figs) + k) * cw + where[0] - round((piv[0] - box[0]) * s), where[1] - round((piv[1] - box[1]) * s)))
+        at[name] = list(where)
+    print(f"{nom}-poses.png : {len(figs)} poses + flamme + éclat, cases de {cw} x {ch}, pieds en ({ax}, {ay})")
+    return {f"{nom}-poses.png": out, f"{nom}-poses.json": {"case": [cw, ch], "pied": [ax, ay], "mains": mains, **at}}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("mode", choices=("marche", "eclairs", "grille", "vol"))
+    ap.add_argument("mode", choices=("marche", "eclairs", "grille", "vol", "fouet"))
     ap.add_argument("planche")
     ap.add_argument("nom")
     ap.add_argument("--taille", type=int)
     a = ap.parse_args()
-    out = {"marche": marche, "eclairs": eclairs, "grille": grille, "vol": vol}[a.mode](
-        a.planche, a.nom, a.taille or {"marche": 42, "eclairs": 44, "grille": 42, "vol": 80}[a.mode])
+    out = {"marche": marche, "eclairs": eclairs, "grille": grille, "vol": vol, "fouet": fouet}[a.mode](
+        a.planche, a.nom, a.taille or {"marche": 42, "eclairs": 44, "grille": 42, "vol": 80, "fouet": 170}[a.mode])
     d = os.path.join(HERE, "common", a.nom)
     os.makedirs(d, exist_ok=True)
     for name, v in out.items():

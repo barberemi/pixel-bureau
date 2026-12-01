@@ -9,7 +9,7 @@ function render(now){
   ctx.drawImage(bg,0,0); drawWindows(T,now); PILE_HITS=[];
   const list=FURN.map(f=>({y:f.y,d:f.draw}));
   for(const c of chars)if(c.present&&c.pos&&!popHidden(c,now)&&!ufoHides(c))list.push({y:c._st&&c._st.cloud?Infinity:c.pos.y,d:n=>drawChar(c,n)}); // popHidden : 66-newagent.js ; sur son nuage (49-marchand.js) : devant tout
-  DUCK_POS=duckAt(T); if(DUCK_POS)list.push({y:DUCK_POS.y,d:drawDuck}); // 39-duck.js : le canard, trié avec les personnages
+  DUCK_POS=balDuck(now)||duckAt(T); if(DUCK_POS)list.push({y:DUCK_POS.y,d:drawDuck}); // 39-duck.js : le canard, trié avec les personnages
   for(const m of coffeeMugs())list.push({y:m.z,d:n=>drawMug(m,n)}); // 49-coffee.js : les tasses de la tournée de café
   for(const m of cleaningCarts())list.push({y:m.z,d:()=>drawCart(m)}); // 49-menage.js : le chariot du ménage du soir
   list.sort((a,b)=>a.y-b.y);
@@ -18,6 +18,7 @@ function render(now){
   ufoDraw(now); // 43-fx.js : vaisseau-mère d'un ticket entré dans le sprint en cours de route
   themeOverlay(now); // 46-themes.js : chauves-souris, confettis
   oeilOverlay(now); // 69-oeil.js : le faisceau et l'œil de la tour, sous les bulles et les noms
+  balOverlay(now); // 69-balrog.js : plus de jetons, le Balrog dans sa faille et son fouet autour du cadre
   const shown=c=>inFilter(c)||c.key===sel;
   if(FILTER){ // les autres familles passent dans l'ombre, la famille choisie est redessinée par-dessus
     ctx.fillStyle='rgba(10,12,22,.58)';ctx.fillRect(0,0,W,H);
