@@ -125,6 +125,23 @@ class ChaineModelesTest(unittest.TestCase):
             for s in templates.render(TPL[key], c)["steps"]:
                 self.assertNotIn("_poste", s, key)
 
+    def test_a_fix_is_placed_where_the_defect_lives_and_no_risk_is_left_open(self):
+        """Rejeux du 30 novembre : deux correctifs livrés avec six contrôles « ok » et notés 47 et 7 sur 100. Le Plan avait
+        écarté le code partagé qui portait le défaut, laissé un risque « à vérifier », et 🎯 Besoin avait classé en avis un
+        symptôme du ticket jamais suivi. Le Plan situe la cause, l'orchestrateur conteste le périmètre et ferme chaque
+        risque, 🎯 Besoin ne dit « fait » que pour un comportement suivi ou testé. La variante du rejeu en hérite."""
+        plan = steps("impl_cadrage")["propose"]["prompt_template"]
+        for texte in ("où vit le défaut", "n'est pas une raison de corriger ailleurs", "est une hypothèse", "ne va dans `exclus` qu'avec sa raison"):
+            self.assertIn(texte, plan)
+        for key in ("impl_chain", "impl_rejeu"):
+            orch = steps(key)["orchestrateur_plan"]["prompt_template"]
+            for texte in ("Conteste le périmètre", "Suis les conséquences", "Aucun risque ne reste « à vérifier »"):
+                self.assertIn(texte, orch, key)
+        besoin = steps("impl_controles")["parallele"]["prompt_template"]
+        mission = besoin[besoin.index("## Mission besoin"):besoin.index("## Mission doc")]
+        self.assertIn("ou si un test de la branche l'exerce", mission)
+        self.assertIn("seuls le ticket ou l'humain excluent", mission)
+
     def test_plan_is_one_agent_and_code_loops_three_times_at_most(self):
         """Le poste 📋 Plan : un agent, sans critique (ta gate du plan tranche), le relevé git grep avant lui et la
         vérification des chemins après, rangée dans son rapport ; il fait ce que faisaient cadrage, schéma et patterns."""
