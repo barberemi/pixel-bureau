@@ -60,6 +60,7 @@ class FakeKronn:
         self.questions = {}  # id de discussion -> questions (GET /discussions/{id}/questions)
         self.variables = {}  # id de workflow -> variables de lancement (GET /workflows/{id})
         self.disc_pages = []  # numéros de page des GET /discussions reçus (0 : sans page)
+        self.quotas = None  # GET /orchestration/provider-quotas (Kronn 0.15.1) : [{provider, blocked, reset_at}] ; None : route absente (404)
         self.broken = set()  # routes en échec (404), pour les échecs partiels (#8) : "/projects", "/stats/tokens"…
         self.discussions = [
             {"id": "d1", "title": "Pourquoi ça casse ?", "agent": "ClaudeCode", "participants": ["ClaudeCode"], "message_count": 4,
@@ -117,6 +118,8 @@ class FakeKronn:
             return {"questions": qs, "pending_count": sum(q["state"] == "pending" for q in qs)}
         if re.fullmatch(r"/discussions/[\w-]+/important", p):
             return {"total": 1}
+        if p == "/orchestration/provider-quotas" and self.quotas is not None:
+            return self.quotas
         if p == "/stats/tokens":
             return {"total_cost": {"recorded_usd": 12.5}, "discussion_tokens": 2_500_000}
         raise KeyError(path)
@@ -1036,6 +1039,28 @@ print(json.dumps(val))
         self.assertEqual(len(out["warnings"]), 1)  # … mais le dit (#8) : une ligne pour tous les workflows suivis
         self.assertIn("gh introuvable", out["warnings"][0])
         self.assertIn("live : déploiements de", self.stderr)
+
+    def test_live_snapshot_dates_quota_blocks(self):
+        """Le Balrog du RDC : Kronn ne donne que l'état du moment, le relevé date le début et la fin d'un blocage d'un
+        passage à l'autre ; un Kronn sans la route (404) ne publie rien et n'avertit pas."""
+        fake = FakeKronn()
+        api = self.kronn(fake)
+        self.assertEqual(self.run_script("live_snapshot.py", api=api)["quotas"], [])  # route absente
+        self.assertNotIn("quota", self.stderr)
+        fake.quotas = [{"provider": "ClaudeCode", "blocked": True, "reset_at": "2026-12-01T17:00:00Z"},
+                       {"provider": "Codex", "blocked": False, "reset_at": None}]
+        first = self.run_script("live_snapshot.py", api=api)["quotas"]
+        self.assertEqual([(b["provider"], b["to"], b["reset_at"]) for b in first], [("ClaudeCode", None, "2026-12-01T17:00:00Z")])
+        again = self.run_script("live_snapshot.py", api=api)["quotas"]
+        self.assertEqual(again, first)  # toujours bloqué : le même blocage, daté de son début
+        fake.quotas[0] = {"provider": "ClaudeCode", "blocked": False, "reset_at": None}
+        done = self.run_script("live_snapshot.py", api=api)["quotas"]
+        self.assertEqual(len(done), 1)
+        self.assertEqual(done[0]["from"], first[0]["from"])
+        self.assertTrue(done[0]["to"] >= done[0]["from"])
+        self.assertEqual(self.run_script("live_snapshot.py", api=api)["quotas"], done)  # débloqué : rien de neuf
+        fake.broken.add("/orchestration/provider-quotas")  # route en échec plus tard : ce qu'on savait reste publié
+        self.assertEqual(self.run_script("live_snapshot.py", api=api)["quotas"], done)
 
     def test_live_snapshot_support_poste_says_its_actions_only(self):
         """« 👁 Ce qu'il fait » au -1 : le poste du Support au travail porte ses actions (outil, fichier), jamais une phrase

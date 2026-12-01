@@ -25,6 +25,11 @@ PORT = 9335
 # pause à 11h, personnages posés à leur place
 # récap du matin fermé : il s'ouvre seul avant midi (heure réelle), la capture ne dépend pas de l'heure où on la prend
 AT = lambda h: f"applySkin('darkmode');if(TV)setTv(false);if(typeof CB_OPEN!=='undefined')CB_OPEN=false;try{{localStorage.removeItem('bureau:combles');}}catch(e){{}}setFloor(0);setMode('pause');T=DAY0+{h}*3600e3;needTeleport=true;RECAP_OPEN=false;renderRecap();"  # noqa: E731
+# un blocage de quota commencé 10 min plus tôt et fini à l'instant, retour annoncé dans 3 h ; BALROG_AT % (scène, ms écoulées)
+BALROG = ("LIVE={...(LIVE||{runs:[]}),quotas:[{provider:'ClaudeCode',from:new Date(T-600e3).toISOString(),to:new Date(T).toISOString(),"
+          "reset_at:new Date(T+3*36e5).toISOString()}]};setSpeed(1);setMode('play');")
+BALROG_AT = ("(()=>{const e=balFxEvents(()=>true).find(x=>x.kind==='%s');if(!e)return;Object.defineProperty(e,'t0',{get:()=>performance.now()-(%s)});"
+             "FX.cur.set(e.id,e);})();")
 WAIT = "new Promise(r=>setTimeout(r,2500))"
 # nom -> (largeur, hauteur, JS de mise en scène, sélecteur à rogner ; None = la fenêtre[, échelle de la capture[, autre plan]])
 # pages Kronn du boss simulées (#61) : 5 pages aux miniatures dessinées, le workflow pages branché, deux pages à ajouter
@@ -334,6 +339,11 @@ SHOTS = {
     "nazgul": (1400, 1000, AT(11) + "setSpeed(1);setMode('play');FX.cur.set('n',{id:'n',kind:'nazgul',"
                "txt:'📜 Le rapport de l\\'Œil : 3 nouveautés depuis hier soir',ms:9e3,t0:performance.now()-1500});", "#cv", 1.5),
     "oeil-dort": (1400, 1000, AT(11) + "OEIL={...OEIL,mine:[],asked:[]};GATES=[];STATUTS=null;MAILS=null;", "#cv", 1.5),
+    # le Balrog (69-balrog.js) : le quota de jetons épuisé, son coup de fouet ; puis le canard qui vient le payer. L'instant
+    # de la scène est figé (t0 suit l'horloge), l'heure du plan tourne ; avec « réduire les animations » (tools/visual.py), pas
+    # de scène : le cadre fixe et le bandeau
+    "balrog": (1400, 1000, AT(11) + BALROG + "LIVE.quotas[0].to=null;" + BALROG_AT % ("bal_in", "14600"), "#cv", 1.5),
+    "balrog-canard": (1400, 1000, AT(11) + BALROG + BALROG_AT % ("bal_out", "e.plan.a*1e3+1500"), "#cv", 1.5),
     "retours": (1600, 1100, AT(11) + "setFloor(3);", None),
     "retours-kanban": (1600, 1100, AT(11) + "setFloor(3);rtKbOpen('demo-f1');", None),
     "retours-calme": (1600, 1100, AT(22.5) + "RETOURS={...RETOURS,rooms:RETOURS.rooms.filter(r=>r.poste==='fix'),events:RETOURS.events.filter(e=>e.run==='demo-f1')};setFloor(3);", None),

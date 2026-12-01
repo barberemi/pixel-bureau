@@ -101,10 +101,13 @@ def render(used, rows):
     for n, name in heralds.GENERATED_FX.items():
         lines.append(f"- {name} (`sprites/common/{n}/`) : planche générée par IA pour le Bureau, découpée en bande d'images "
                      "par `sprites/decoupe.py vol`.")
+    for n, name in heralds.GENERATED_POSES.items():
+        lines.append(f"- {name} (`sprites/common/{n}/`) : planche générée par IA pour le Bureau, découpée en poses sans "
+                     "fouet par `sprites/decoupe.py fouet`.")
     lines.append("- Le sorcier du pack d'exemple (`tests/fixtures/pack-exemple/sprites/sorcier/`) : copie du mage, mêmes crédits.")
     lines += ["", "## Personnages", "",
-              "La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*) et à Gandalf "
-              "et au Nazgûl (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a "
+              "La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*), à Gandalf"
+              ", au Nazgûl et au Balrog (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a "
               "aucun lien avec eux, ni leur approbation, et n'en fait aucun usage commercial.", ""]
     return "\n".join(lines)
 

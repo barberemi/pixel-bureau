@@ -81,6 +81,7 @@ function popFxEvents(recent){
   for(const r of holoReviews())if(recent(r.at))out.push({id:'holo:'+r.run,kind:'holo',ms:12e3,...r});
   if(!REDUCED_MOTION)for(const l of letterFloods(T))if(recent(l.at))out.push({id:'letters:'+l.a.id+':'+l.at,kind:'letters',ms:9e3,...l});
   out.push(...nazFxEvents(recent)); // 69-nazgul.js : le messager de l'Œil
+  out.push(...balFxEvents(recent)); // 69-balrog.js : le quota de jetons épuisé, puis revenu
   return out;
 }
 function popOverlay(now){for(const e of FX.cur.values()){if(e.kind==='holo')popHolo(e,now);else if(e.kind==='letters')popLetters(e,now);else if(e.kind==='nazgul')nazDraw(e,now);}}

@@ -46,6 +46,8 @@ RECIPES = {
 GENERATED = {"yoda": "Le sage (Yoda)", "palpatine": "L'empereur (Palpatine), pour le rejeu", "ackbar": "L'amiral Ackbar"}
 # images générées qui ne sont pas des personnages (decoupe.py vol : une bande d'images, sans marche)
 GENERATED_FX = {"nazgul": "Le Nazgûl et sa monture ailée, messager de l'Œil"}
+# poses sans fouet (decoupe.py fouet) : le fouet de feu est dessiné par la page
+GENERATED_POSES = {"balrog": "Le Balrog, quand le quota de jetons est épuisé"}
 DRAWN = (KEPI, ECHARPE)  # pas des calques LPC : dessinés case par case
 
 

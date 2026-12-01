@@ -61,6 +61,8 @@ function galleryScenes(){
     play:{len:12e3,speed:1,setup:galFx('holo',{c:dev,v:'request_changes',n:9999,ms:12e3})}});
   if(OEIR&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'📜',n:'Le Nazgûl messager',d:'Il part de la tour de l\'Œil et pose un parchemin sur ton bureau',w:'Le rapport du matin avant le daily, puis chaque nouveauté pour toi',
     play:{len:NAZ_MS,speed:1,setup:galFx('nazgul',{txt:'📜 Le rapport de l\'Œil : 3 nouveautés depuis hier soir',ms:NAZ_MS})}}); // 69-nazgul.js
+  if(BAL_CFG&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'🔥',n:'Le Balrog · plus de jetons',d:'Son fouet fait le tour du cadre, il sort d\'une faille ; au retour des jetons, le canard vient le payer',
+    w:'Le quota de '+BAL_CFG.fournisseurs.map(balName).join(', ')+' est épuisé, jusqu\'à son retour',play:{len:BAL_IN+6e3+52e3,speed:1,setup:s=>{SCENE_DEMO.flag='balrog';}}}); // 69-balrog.js
   {const acc=typeof mailAccounts==='function'?mailAccounts().filter(a=>a.ok):[];
     if(acc.length&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'✉',n:'Les lettres de Poudlard',d:'Les lettres s\'envolent de la boîte aux lettres',w:'Les mails utiles d\'un compte passent '+POP_CFG.lettres.mails,
       play:{len:9e3,speed:1,setup:galFx('letters',{a:acc[0],n:POP_CFG.lettres.mails,ms:9e3})}});}

@@ -19,7 +19,7 @@ envs : les envs du dépôt (réglage `envs`, par exemple ["stg", "prd"] sans DEV
 warnings (#8) : déploiements non relus (gh absent, accès refusé…), republiés depuis la lecture précédente ; écrit aussi
 sur stderr (run Kronn). Un 304 (rien n'a changé) n'en est pas un.
 """
-import json, os as _os, re, subprocess, sys
+import json, os as _os, re, subprocess, sys, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from _lib import CFG, TZ, ACTIVE, dumps, get, is_bureau, is_bureau_disc, run_row, disc_row, read_json
@@ -307,6 +307,51 @@ def branch_envs():
     return out
 
 
+# ---------- quota des fournisseurs (le Balrog du RDC) ----------
+QUOTA_CACHE = _os.path.join(_os.path.expanduser("~"), ".cache", "pixel-bureau", "quotas.json")
+
+
+def quotas():
+    """Blocages de quota du jour, par fournisseur : [{provider, from, to, reset_at}], to à None tant qu'il dure. Kronn ne
+    dit que l'état du moment (bloqué ou non, heure de retour annoncée) : le début et la fin sont datés ici, d'un passage
+    à l'autre (cache). Un Kronn d'avant la route (404) : rien, sans avertissement."""
+    at, day = datetime.now(timezone.utc).isoformat(), now.strftime("%Y-%m-%d")
+    try:
+        prev = read_json(QUOTA_CACHE)
+    except (OSError, ValueError):
+        prev = {}
+    # un blocage fini hier ne se rejoue pas aujourd'hui ; celui qui dure encore est gardé
+    blocks = [b for b in prev.get("blocks") or [] if prev.get("day") == day or not b.get("to")]
+    try:
+        states = get("/orchestration/provider-quotas", timeout=10) or []
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            warnings.append(f"quota des fournisseurs non relu : HTTP {e.code}")
+            print(f"live : quota des fournisseurs non relu : {e}", file=sys.stderr)
+        return blocks
+    except (OSError, ValueError) as e:
+        warnings.append(f"quota des fournisseurs non relu : {e}"[:240])
+        print(f"live : quota des fournisseurs non relu : {e}", file=sys.stderr)
+        return blocks
+    for st in states:
+        name = st.get("provider")
+        cur = next((b for b in blocks if b["provider"] == name and not b.get("to")), None)
+        if st.get("blocked") and cur:
+            cur["reset_at"] = st.get("reset_at") or cur.get("reset_at")
+        elif st.get("blocked"):
+            blocks.append({"provider": name, "from": at, "to": None, "reset_at": st.get("reset_at")})
+        elif cur:
+            cur["to"] = at
+    blocks = blocks[-20:]
+    try:
+        _os.makedirs(_os.path.dirname(QUOTA_CACHE), exist_ok=True)
+        with open(QUOTA_CACHE, "w") as fh:
+            json.dump({"day": day, "blocks": blocks}, fh)
+    except OSError:
+        pass
+    return blocks
+
+
 print(dumps({"generated_at": datetime.now(timezone.utc).isoformat(), "day": now.strftime("%Y-%m-%d"),
              "runs": runs, "discussions": discs,
-             "deploys": {"staging": by_tag("staging"), "prod": by_tag("prod")}, "envs": occupants(), "branch_envs": branch_envs(), "departs": departs(), "warnings": warnings}))
+             "deploys": {"staging": by_tag("staging"), "prod": by_tag("prod")}, "envs": occupants(), "branch_envs": branch_envs(), "departs": departs(), "quotas": quotas(), "warnings": warnings}))

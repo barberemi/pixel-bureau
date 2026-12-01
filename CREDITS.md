@@ -90,8 +90,9 @@ Benjamin K. Smith (BenCreating), bluecarrot16, Carlo Enrico Victoria (Nemisys), 
 - L'empereur (Palpatine), pour le rejeu (`sprites/common/palpatine/`) : planche générée par IA pour le Bureau, sans calque LPC, découpée au format des sprites par `sprites/decoupe.py`.
 - L'amiral Ackbar (`sprites/common/ackbar/`) : planche générée par IA pour le Bureau, sans calque LPC, découpée au format des sprites par `sprites/decoupe.py`.
 - Le Nazgûl et sa monture ailée, messager de l'Œil (`sprites/common/nazgul/`) : planche générée par IA pour le Bureau, découpée en bande d'images par `sprites/decoupe.py vol`.
+- Le Balrog, quand le quota de jetons est épuisé (`sprites/common/balrog/`) : planche générée par IA pour le Bureau, découpée en poses sans fouet par `sprites/decoupe.py fouet`.
 - Le sorcier du pack d'exemple (`tests/fixtures/pack-exemple/sprites/sorcier/`) : copie du mage, mêmes crédits.
 
 ## Personnages
 
-La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*) et à Gandalf et au Nazgûl (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a aucun lien avec eux, ni leur approbation, et n'en fait aucun usage commercial.
+La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*), à Gandalf, au Nazgûl et au Balrog (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a aucun lien avec eux, ni leur approbation, et n'en fait aucun usage commercial.

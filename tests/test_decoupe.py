@@ -121,6 +121,62 @@ class DecoupeTest(unittest.TestCase):
         scroll = out.crop((5 * cw, 0, 6 * cw, cw))
         self.assertTrue(scroll.getbbox() and all(p[0] > 200 for p in scroll.getdata() if p[3]))  # le parchemin seul
 
+    def test_fouet(self):
+        """Le Balrog : six poses gardées sans leur fouet de feu (effacé dans sa zone seulement, le corps sombre et le feu
+        hors zone restent), les pieds au même point, puis la flamme et l'éclat ; la main de chaque pose dans sa case."""
+        src = Image.new("RGB", decoupe.FOUET_PLANCHE, MAGENTA)
+        fire = (250, 150, 30)
+        for (x0, y0, x1, y1), (hx, hy), zone in decoupe.FOUET:
+            src.paste(BODY, (x0 + 60, y0 + 20, hx, y1))  # le corps, jusqu'à la main
+            src.paste(fire, (x0 + 100, y0 + 40, x0 + 130, y0 + 70))  # ses flammes, hors de la zone du fouet : gardées
+            if zone:
+                src.paste(fire, (hx, hy + 30, hx + 40, hy + 40))  # le fouet dessiné, qui part de la main
+                self.assertTrue(zone(hx + 20, hy + 35))
+        for box, _ in (decoupe.FOUET_FLAMME, decoupe.FOUET_ECLAT):
+            src.paste(fire, box)
+        out = decoupe.fouet(self.save(src), "test", 170)
+        strip, meta = out["test-poses.png"], out["test-poses.json"]
+        cw, ch = meta["case"]
+        self.assertEqual(strip.size, (cw * 8, ch))
+        self.assertEqual(len(meta["mains"]), 6)
+        for i, (hx, hy) in enumerate(meta["mains"]):
+            cell = strip.crop((i * cw, 0, (i + 1) * cw, ch))
+            box = cell.getbbox()
+            self.assertEqual(box[3], meta["pied"][1], i)  # les pieds sur la même ligne
+            self.assertTrue(0 <= hx < cw and 0 <= hy < ch, (i, hx, hy))
+            px = cell.load()
+            hot = [(x, y) for x in range(cw) for y in range(ch) if px[x, y][3] and px[x, y][0] > 200]
+            self.assertTrue(hot, i)  # ses flammes sont restées
+            self.assertFalse([p for p in hot if p[0] >= hx], i)  # rien de chaud au-delà de la main : le fouet est parti
+        self.assertEqual(strip.crop((0, 0, cw, ch)).getbbox()[3] - strip.crop((0, 0, cw, ch)).getbbox()[1], 170)  # --taille : la pose de repos
+        for k, name in ((6, "flamme"), (7, "eclat")):
+            cell = strip.crop((k * cw, 0, (k + 1) * cw, ch))
+            box = cell.getbbox()
+            self.assertTrue(box and box[0] <= meta[name][0] <= box[2], name)  # posée autour de son point d'attache
+        with self.assertRaises(SystemExit):  # une autre planche : les boîtes ne voudraient rien dire
+            decoupe.fouet(self.save(Image.new("RGB", (800, 600), MAGENTA)), "test", 170)
+
+    def test_poses_are_shipped_credited_and_embedded(self):
+        """La bande du Balrog et ses mains sont dans sprites/common/balrog/, créditées, et embarquées telles quelles sous
+        balrog_poses (build_sprites.sheets, sprites/common.json)."""
+        import base64, heralds, build_sprites
+        with open(os.path.join(ROOT, "CREDITS.md"), encoding="utf-8") as f:
+            credits = f.read()
+        with open(os.path.join(ROOT, "sprites", "common.json"), encoding="utf-8") as f:
+            common = json.load(f)
+        for name in heralds.GENERATED_POSES:
+            d = os.path.join(ROOT, "sprites", "common", name)
+            with open(os.path.join(d, f"{name}-poses.png"), "rb") as f:
+                self.assertEqual(common[f"{name}_poses"], "data:image/png;base64," + base64.b64encode(f.read()).decode())
+            with open(os.path.join(d, f"{name}-poses.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+            with Image.open(os.path.join(d, f"{name}-poses.png")) as im:
+                w, h = im.size
+            self.assertEqual((w, h), (meta["case"][0] * (len(meta["mains"]) + 2), meta["case"][1]))
+            self.assertIn(f"`sprites/common/{name}/`) : planche générée", credits)
+            self.assertNotIn(name, common)  # pas un personnage : aucune planche de marche
+        self.assertIn("poses", build_sprites.EXTRAS)
+
     def test_generated_sheets_are_shipped_and_credited(self):
         """Chaque planche générée a sa marche et son attente dans sprites/common/, et sa ligne dans CREDITS.md."""
         import heralds
