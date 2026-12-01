@@ -16,6 +16,7 @@ KEYS = [k for k in templates.TEMPLATES if k.startswith("impl")]
 SEP = "\n===SEP===\n"
 CTRL_CMDS = ('dossier', 'missions', 'range', 'quoi', 'bilan_controles', 'aiguillage', 'fin_essai', 'retours_local')  # sous-commandes de chaine_controles.py
 PR_CMDS = ('lance', 'pousse', 'pr', 'pret', 'reviewers', 'fin', 'revue_prep', 'retours_pr', 'repasse', 'revue_locale', 'retours_synchro', 'recap')  # sous-commandes de chaine_pr.py ; les autres : chaine.py
+REPRO_CMDS = ('repro', 'rouge', 'compris')  # sous-commandes de chaine_repro.py (le test rouge d'abord, résumé de la gate du plan)
 TICKET = {"key": "AB-12", "fields": {"summary": "Bouton partager sur la fiche", "description": "Ajouter un bouton partager.",
                                      "components": [{"name": "site"}], "issuetype": {"name": "Story"}}}
 
@@ -36,6 +37,38 @@ def steps(key, c=None):
 
 
 class ChaineModelesTest(unittest.TestCase):
+    def test_the_plan_post_reproduces_a_fix_before_its_report(self):
+        """Le test rouge d'abord vit dans le poste Plan (la chaîne est à 20 étapes) : contexte (code 5 : pas un correctif,
+        droit au rapport), agent sans outil Kronn ni MCP, puis les tests lancés par un script. Le résumé de la gate du plan
+        et ces étapes sont dans chaine_repro.py, chaine.py étant au bord de sa limite."""
+        c = cfg()
+        cad = templates.render(TPL["impl_cadrage"], c)
+        self.assertEqual([s["name"] for s in cad["steps"]], ["entree", "releve", "propose", "existe", "repro", "reproduit", "rouge", "rapport"])
+        st = {s["name"]: s for s in cad["steps"]}
+        self.assertEqual(st["repro"]["on_result"], [{"contains": "exit_5", "action": {"type": "Goto", "step_name": "rapport"}}])
+        self.assertEqual(st["repro"]["exec_stdin"], '{{steps.propose.data_json ?? "null"}}')
+        self.assertEqual(st["rouge"]["exec_stdin"], '{{steps.reproduit.data_json ?? "null"}}')
+        self.assertNotIn("on_result", st["rouge"])
+        agent = st["reproduit"]
+        self.assertEqual(agent["agent_settings"], {"tools": {"cli": ["Bash", "Read", "Edit", "Write", "Grep", "Glob"], "kronn_internal": []}, "tier": "default"})
+        self.assertEqual(agent["output_format"]["on_invalid"], "Continue")
+        for part in ("Tu ne corriges rien", "Il doit donc échouer aujourd'hui", "Ne remplace jamais par un mock la partie qui porte le défaut",
+                     "N'écris jamais un test complaisant", "reproduit <le symptôme>"):
+            self.assertIn(part, agent["prompt_template"])
+        for n in ("repro", "rouge"):
+            self.assertIn("def cmd_rouge", st[n]["exec_args"][1])
+        props = st["propose"]["output_format"]["schema"]["properties"]
+        self.assertEqual((props["correctif"], props["symptomes"]["type"]), ({"type": "boolean"}, "array"))
+        self.assertIn("quel que soit son type dans Jira", st["propose"]["prompt_template"])
+        chain = {s["name"]: s for s in templates.render(TPL["impl_chain"], c)["steps"]}
+        self.assertIn("def cmd_compris", chain["compris"]["exec_args"][1])
+        self.assertIn("def cmd_rouge", chain["compris"]["exec_args"][1])
+        self.assertIn("Les lots doivent faire passer ces tests", chain["orchestrateur_plan"]["prompt_template"])
+        code = {s["name"]: s for s in templates.render(TPL["impl_code"], c)["steps"]}
+        self.assertIn("sans les affaiblir", code["code"]["prompt_template"])
+        self.assertIn("affaibli ou supprimé sans raison dite", code["relecture"]["prompt_template"])
+        self.assertNotIn("repro_md", templates.script_code("workflows/chaine_pr.py", c), "chaine_pr.py ne porte pas la reproduction : octets comptés")
+
     def test_postes_are_subworkflows_and_gates_stay_in_the_parent(self):
         c = cfg()
         chain = templates.render(TPL["impl_chain"], c)
@@ -146,7 +179,7 @@ class ChaineModelesTest(unittest.TestCase):
         """Le poste 📋 Plan : un agent, sans critique (ta gate du plan tranche), le relevé git grep avant lui et la
         vérification des chemins après, rangée dans son rapport ; il fait ce que faisaient cadrage, schéma et patterns."""
         plan = steps("impl_cadrage")
-        self.assertEqual(list(plan), ["entree", "releve", "propose", "existe", "rapport"])
+        self.assertEqual(list(plan), ["entree", "releve", "propose", "existe", "repro", "reproduit", "rouge", "rapport"])  # repro à rouge : correctifs seulement
         self.assertEqual(plan["rapport"]["exec_stdin"], '{{steps.propose.data_json ?? "null"}}\n===SEP===\n{{steps.existe.data.stdout ?? "null"}}')
         self.assertEqual(plan["propose"]["output_format"]["on_invalid"], "Continue")
         props = plan["propose"]["output_format"]["schema"]["properties"]
@@ -292,7 +325,7 @@ class ChaineScriptTest(unittest.TestCase):
     def render(self, c):
         """Les trois scripts de la chaîne rendus avec cette config ; sh choisit celui qui porte la sous-commande."""
         self.code = templates.script_code("workflows/chaine.py", c)
-        self.codes = {p: templates.script_code(f"workflows/{p}.py", c) for p in ("chaine_controles", "chaine_pr")}
+        self.codes = {p: templates.script_code(f"workflows/{p}.py", c) for p in ("chaine_controles", "chaine_pr", "chaine_repro")}
 
     def tearDown(self):
         import shutil
@@ -301,6 +334,7 @@ class ChaineScriptTest(unittest.TestCase):
     def sh(self, *args, stdin=""):
         env = {**os.environ, "KRONN_WORKTREE": self.wt, "HOME": os.path.join(self.tmp, "home"), **getattr(self, "env_extra", {})}  # cache du dossier : jetable
         code = self.codes["chaine_controles"] if args[0] in CTRL_CMDS else self.codes["chaine_pr"] if args[0] in PR_CMDS else self.code
+        code = self.codes["chaine_repro"] if args[0] in REPRO_CMDS else code
         r = subprocess.run(["python3", "-c", code, *args], input=stdin, capture_output=True, text=True, cwd=self.wt, env=env)
         return r.returncode, r.stdout + r.stderr
 
@@ -703,6 +737,93 @@ class ChaineScriptTest(unittest.TestCase):
         code, outp = self.sh("prepare", "AB-12", "essai", "run2", stdin=json.dumps(TICKET))
         self.assertEqual(code, 0, outp)
         self.assertIn("depuis origin/master", outp)
+
+    def test_a_fix_is_reproduced_by_red_tests_before_the_plan(self):
+        """Le test rouge d'abord : pour un correctif, des tests écrits avant le plan des lots sont lancés sur le code de
+        départ. Rouge : le défaut est reproduit. Vert, absent ou sans commande : dit à la gate du plan, à l'orchestrateur
+        et au Code. Rejeux du 2026-12-01 : deux correctifs livrés avec six contrôles « ok », notés 18 et 46 contre la
+        vraie PR ; ce qui manquait était du comportement que rien n'exerçait."""
+        c = cfg()
+        c["impl"]["repos"]["dm/site"]["checks"]["tests"] = ["cd {worktree} && for f in {files}; do grep -q ROUGE $f && { echo \"FAIL $f\"; exit 1; }; done; exit 0"]
+        self.render(c)
+        self.prepare()
+        # le Bureau commite un test laissé sans commit : sans identité git sur la machine (CI), celle de l'essai
+        self.env_extra = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        plan = {"resume": "r", "comprehension": "le focus saute", "criteres_acceptation": ["le champ garde le focus"], "correctif": True,
+                "symptomes": ["le curseur quitte le champ", "ENTRÉE ne cherche pas", "la loupe plante"], "questions": []}
+        code, ctx = self.sh("repro", stdin=json.dumps(plan))
+        self.assertEqual(code, 0, ctx)
+        for part in ("Ce que le poste Plan a compris", "le curseur quitte le champ", "Commandes de test du dépôt", "grep -q ROUGE", "Bouton partager"):
+            self.assertIn(part, ctx)
+        avant = self.dossier("repro.json")["avant"]
+        self.sh("rapport", "cadrage", stdin=json.dumps(plan) + SEP + "null")
+        self.assertNotIn("Reproduction", self.sh("compris")[1], "rien à montrer tant que les tests n'ont pas été lancés")
+        # l'agent : un test rouge laissé sans commit, un test déjà vert commité avec un fichier de code, un fichier jamais écrit
+        Path(self.wt, "tests").mkdir()
+        Path(self.wt, "tests", "focus_test.txt").write_text("ROUGE : le champ perd le focus\n")
+        Path(self.wt, "tests", "entree_test.txt").write_text("passe déjà\n")
+        Path(self.wt, "app", "A.php").write_text("<?php // touché\n")
+        g = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run([*g, "add", "tests/entree_test.txt", "app/A.php"], cwd=self.wt, check=True)
+        subprocess.run([*g, "commit", "-qm", "test: AB-12 reproduit"], cwd=self.wt, check=True)
+        rep = {"resume": "x", "cause_observee": "la librairie relie le champ une seconde fois",
+               "tests": [{"fichier": "tests/focus_test.txt", "symptome": "le curseur quitte le champ", "echec": "expected focus"},
+                         {"fichier": "tests/entree_test.txt", "symptome": "ENTRÉE ne cherche pas"},
+                         {"fichier": "tests/absent_test.txt", "symptome": "jamais écrit"}],
+               "non_reproduits": [{"symptome": "la loupe plante", "pourquoi": "aucune suggestion à charger dans le test"}]}
+        code, outp = self.sh("rouge", stdin=json.dumps(rep))
+        self.assertEqual(code, 0, outp)
+        r = self.dossier("repro.json")
+        self.assertEqual([(t["fichier"], t["etat"]) for t in r["tests"]],
+                         [("tests/focus_test.txt", "rouge"), ("tests/entree_test.txt", "vert"), ("tests/absent_test.txt", "absent")])
+        self.assertEqual((r["avant"], r["hors_tests"]), (avant, ["app/A.php"]))
+        self.assertIn("FAIL tests/focus_test.txt", r["tests"][0]["sortie"])
+        log = subprocess.run(["git", "log", "--format=%s", "-1", "--", "tests/focus_test.txt"], cwd=self.wt, capture_output=True, text=True).stdout
+        self.assertIn("AB-12 reproduit le défaut avant le correctif", log, "le test laissé sans commit est commité par le Bureau")
+        code, q = self.sh("compris")
+        for part in ("🧪 Reproduction", "✅ reproduit (rouge) : le curseur quitte le champ · `tests/focus_test.txt`",
+                     "❌ pas reproduit (le test passe déjà) : ENTRÉE ne cherche pas", "❌ pas reproduit (fichier de test absent) : jamais écrit",
+                     "❌ pas reproduit : la loupe plante (aucune suggestion à charger dans le test)",
+                     "⚠ fichiers hors tests modifiés par la reproduction : app/A.php", "Cause observée : la librairie relie le champ"):
+            self.assertIn(part, q)
+        self.assertLess(q.index("🎯 Compréhension"), q.index("🧪 Reproduction"))
+        self.assertLess(q.index("🧪 Reproduction"), q.index("✅ Critères d'acceptation"))
+        for cmd in (("dossier",), ("entree", "code", "AB-12")):  # l'orchestrateur et le Code les lisent dans leur prompt
+            code, outp = self.sh(*cmd)
+            self.assertIn("## Tests de reproduction (écrits avant le correctif, lancés sur le code de départ)", outp)
+            self.assertIn("FAIL tests/focus_test.txt", outp)
+            self.assertIn("le correctif est fait quand il passe, sans l'affaiblir", outp)
+        # un retour à la gate : les tests d'avant sont redonnés à l'agent, le point de départ ne bouge pas
+        code, ctx = self.sh("repro", stdin=json.dumps(plan))
+        self.assertIn("Tes tests du passage précédent", ctx)
+        self.assertEqual(self.dossier("repro.json")["avant"], avant)
+        # l'agent ne rend rien (sortie invalide) : la gate le dit au lieu de se taire
+        self.sh("rouge", stdin="null")
+        self.assertIn("⚠ aucun test de reproduction rendu : la cause reste une hypothèse", self.sh("compris")[1])
+
+    def test_no_reproduction_for_a_feature_or_when_switched_off(self):
+        """Une fonctionnalité, un dépôt hors périmètre ou impl.repro à false : code 5 (le poste Plan saute à son rapport),
+        rien à la gate ni dans le dossier ; un plan qui n'est plus un correctif efface la reproduction d'avant."""
+        self.prepare()
+        plan = {"resume": "r", "comprehension": "c", "questions": []}
+        for p in (plan, {**plan, "correctif": False}, {**plan, "correctif": True, "concerne": False}):
+            code, outp = self.sh("repro", stdin=json.dumps(p))
+            self.assertEqual(code, 5, outp)
+            self.assertIn("pas de reproduction", outp)
+        self.sh("rapport", "cadrage", stdin=json.dumps(plan) + SEP + "null")
+        self.assertNotIn("Reproduction", self.sh("compris")[1])
+        self.assertNotIn("Tests de reproduction", self.sh("dossier")[1])
+        self.assertEqual(self.sh("repro", stdin=json.dumps({**plan, "correctif": True}))[0], 0)
+        self.sh("rouge", stdin=json.dumps({"resume": "x", "tests": []}))
+        self.assertIn("Reproduction", self.sh("compris")[1])
+        self.assertEqual(self.sh("repro", stdin=json.dumps(plan))[0], 5)
+        self.assertNotIn("Reproduction", self.sh("compris")[1], "le plan n'est plus un correctif : plus rien à montrer")
+        c = cfg()
+        c["impl"]["repro"] = False
+        self.render(c)
+        code, outp = self.sh("repro", stdin=json.dumps({**plan, "correctif": True}))
+        self.assertEqual(code, 5)
+        self.assertIn("coupée (impl.repro)", outp)
 
     def test_cadrage_out_of_scope_goes_to_the_gate(self):
         """Ticket à plusieurs dépôts dont rien ne revient à ce bureau : la gate du plan propose de l'arrêter."""

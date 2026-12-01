@@ -15,7 +15,6 @@ chaine.py : dossier, postes et Code.
   releve                            # poste Plan : fichiers du dépôt qui parlent du ticket (git grep), 0 token
   existe                            # stdin proposition du poste Plan : chemins cités qui n'existent pas
   rapport <poste>                   # stdin proposition ===SEP=== vérification : rapport du poste dans le dossier
-  compris                           # « ce que j'ai compris » et les questions à trancher, en tête de ta gate du plan
   mode <plan|complet|essai>         # code 4 : plan seulement (commentaire Jira puis Stop), code 0 : on code
   plan [consignes] [retours]        # stdin plan de l'orchestrateur : plan.json en lots ; consignes ou retours : code 3
   lot                               # lot suivant du plan ; code 3 : plus de lot
@@ -31,6 +30,7 @@ import fnmatch, hashlib, json, os, re, shlex, subprocess, sys, time
 from _lib import CFG, get, read_json, send, write_json, write_text
 from _chaine import *  # noqa: F401,F403  (recopié au rendu, comme _lib)
 from _memoire import MEM_TITRE, memoire_texte
+from _repro import repro_lignes, repro_md  # noqa: F401  (recopié au rendu)
 
 SEP = "\n===SEP===\n"
 
@@ -461,6 +461,7 @@ def cmd_entree(p, ticket, retours="", extra=""):
         parts.append(contrat_soeurs())
     if p in ("code", "tests"):
         parts.append(deps_md())
+        parts.append(repro_md())
     if p == "tests":
         parts.append(tests_budget())
     if p == "code":
@@ -518,37 +519,6 @@ def cmd_rapport(p):
         return
     rep = ecrit_rapport(p, prop, crit)
     out({"poste": p, "statut": rep["statut"], "resume": prop.get("resume") or ""})
-
-
-def liste(items):
-    return "\n".join(f"- {x}" for x in items if x) or "- (rien)"
-
-
-def cmd_compris():
-    """« ✋ Ce que j'ai compris », en tête de ta gate du plan (une seule gate avant le code, à chaque ticket) : la
-    compréhension du poste Plan, ce qui est à trancher, les chemins qu'il cite et qui n'existent pas. Changements = ta
-    correction repart au poste Plan puis à l'orchestrateur, autant de tours que tu veux. Essai d'DM-6550 : le cadrage avait
-    compris de travers, la chaîne a filé jusqu'au code ; la gate s'ouvre donc toujours (impl.gate_cadrage n'a plus d'effet)."""
-    r = load("cadrage.json") or {}
-    c = r.get("resultat") or {}
-    qs = [q for q in c.get("questions") or [] if isinstance(q, dict) and q.get("question")]
-    absents = (r.get("critique") or {}).get("absents") if isinstance(r.get("critique"), dict) else None
-    parts = []
-    if c.get("concerne") is False:
-        parts.append(f"**🚫 Rien à faire dans {etat().get('repo')} ?** {c.get('hors_perimetre') or '(sans raison)'}\n"
-                     "Rejeter : ce bureau s'arrête sans PR. Approuver : on continue quand même.")
-    parts.append("**🎯 Compréhension**\n" + (c.get("comprehension") or c.get("resume") or "(absente)"))
-    if c.get("inclus") or c.get("exclus"):
-        parts.append("**📦 Inclus**\n" + liste(c.get("inclus") or []) + "\n\n**🚧 Exclus**\n" + liste(c.get("exclus") or []))
-    parts.append("**✅ Critères d'acceptation**\n" + liste(c.get("criteres_acceptation") or []))
-    if qs:
-        bloq = [q for q in qs if q.get("bloquante")]
-        parts.append(f"**❓ À trancher** ({len(bloq)} bloquante{'s' if len(bloq) > 1 else ''})\n" + "\n".join(
-            f"{i}. {'(bloquante) ' if q.get('bloquante') else ''}{q.get('question')}"
-            + (f"\n   Hypothèse si pas de réponse : {q['hypothese']}" if q.get("hypothese") else "") for i, q in enumerate(qs, 1)))
-    if absents:
-        parts.append("**⚠️ Chemins cités introuvables** (l'orchestrateur les a vus)\n" + liste(absents[:10]))
-    print("\n\n".join(parts))
 
 
 def cmd_mode(mode):
@@ -690,7 +660,7 @@ def cmd_bilan():
 
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), argv[2:]
-    simple = {"releve": cmd_releve, "existe": cmd_existe, "compris": cmd_compris, "tri_code": cmd_tri_code, "tri_tests": cmd_tri_tests, "bilan_code": cmd_bilan_code, "rattrape_code": cmd_rattrape_code, "bilan": cmd_bilan}
+    simple = {"releve": cmd_releve, "existe": cmd_existe, "tri_code": cmd_tri_code, "tri_tests": cmd_tri_tests, "bilan_code": cmd_bilan_code, "rattrape_code": cmd_rattrape_code, "bilan": cmd_bilan}
     if cmd in simple:
         return simple[cmd]()
     if cmd == "prepare":
