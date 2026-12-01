@@ -343,7 +343,11 @@ class ChaineScriptTest(unittest.TestCase):
         self.assertEqual(set(chemins), {"assets/Search/AbstractSearch.ts", "assets/Search/Search.ts", "templates/search_weather.html.twig", "tests/WeatherSearch.test.ts"})
         self.assertNotIn("assets/Weather/WeatherSearch.ts", chemins)  # le plan le modifie déjà
         self.assertIn("- assets/Search/AbstractSearch.ts (lu par le Plan) : AbstractSearch", v)  # lu, pas modifié : à trancher quand même
-        self.assertIn("c-search-form__input", next(x for x in lignes if "search_weather" in x))  # un template, par sa classe CSS
+        tpl = next(x for x in lignes if "search_weather" in x)
+        self.assertIn("c-search-form__input", tpl)  # un template, par sa classe CSS
+        self.assertIn("(par un littéral)", tpl)  # une convention, qu'aucun appel ne révèle : devant les liens que l'agent suit seul
+        self.assertEqual(chemins[0], "templates/search_weather.html.twig")
+        self.assertNotIn("(par un littéral)", next(x for x in lignes if "assets/Search/Search.ts" in x))  # même langage : une référence de code
         self.assertNotIn("vendor/", v)
         self.assertNotIn("is-loading-state", v)
         self.assertNotIn("assets/autres/", v)
@@ -359,6 +363,7 @@ class ChaineScriptTest(unittest.TestCase):
         for key in ("impl_chain", "impl_rejeu"):
             st = steps(key)
             self.assertIn("Tranche les voisins", st["orchestrateur_plan"]["prompt_template"], key)
+            self.assertIn("par un littéral", st["orchestrateur_plan"]["prompt_template"], key)
             self.assertIn("workflows/chaine_controles.py", st["dossier"]["exec_args"][1] if "@@" in st["dossier"]["exec_args"][1] else "workflows/chaine_controles.py")
             self.assertEqual(st["dossier"]["exec_timeout_secs"], 180)
         raw = json.loads(Path(ROOT, "workflows", "templates", "impl_chain.json").read_text())["definition"]["steps"]

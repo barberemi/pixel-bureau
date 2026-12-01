@@ -328,12 +328,15 @@ VOISINS_MAX, VOISINS_RARE, VOISINS_NOMS = 20, 15, 300  # fichiers listés ; au-d
 VOISINS_HORS = (":!vendor", ":!node_modules", ":!*.lock", ":!*.min.*", ":!dist", ":!*.snap", ":!*.svg", ":!*.map", ":!.kronn")
 
 
+LITTERAL = r"""['"`]([#.]?[a-zA-Z][\w-]{5,})['"`]"""  # une classe CSS, un identifiant, une clé : écrit entre guillemets
+
+
 def noms_de(path, src):
     """Les noms que porte un fichier du plan : déclarations, méthodes, littéraux qui ressemblent à une classe ou un
     identifiant (CSS, template), modules importés, et son propre nom. Six lettres au moins : en dessous, des homonymes."""
     noms = set(re.findall(r"(?:class|function|interface|enum|type|const|let|def|trait)\s+([A-Za-z_]\w{5,})", src))
     noms |= set(re.findall(r"^\s*(?:(?:public|private|protected|static|async|readonly|abstract)\s+)*#?([a-zA-Z_]\w{7,})\s*[(=:<]", src, re.M))
-    noms |= set(re.findall(r"""['"`]([#.]?[a-zA-Z][\w-]{5,})['"`]""", src))
+    noms |= set(re.findall(LITTERAL, src))
     noms |= {m.split("/")[-1] for m in re.findall(r"""from\s+['"]([^'"]+)['"]""", src)}
     noms |= set(re.findall(r"^use\s+[\w\\]+\\(\w{6,})\s*;", src, re.M))
     noms.add(os.path.basename(path).split(".")[0])
@@ -342,10 +345,9 @@ def noms_de(path, src):
 
 def voisins(plan):
     """Qui d'autre en parle : les fichiers que le plan ne modifie pas et qui citent les noms de ceux qu'il modifie (git grep
-    du mot entier), les plus liés d'abord (noms partagés, plus 3 dans le même dossier). Rend (classement, noms par fichier,
-    noms cherchés, noms trop courants). Rejeux du 2026-11-30 : un plan corrigeait une sous-classe et oubliait les trois
-    templates qui lient le même composant ; ce relevé les remonte dans les six premiers."""
-    noms, vus, courants = set(), {}, 0
+    du mot entier), les plus liés d'abord. Rend (classement, noms par fichier, noms cherchés, trop courants, liés par un
+    littéral). Voir docs/architecture/chaine-implementation.md, « Voisins du plan »."""
+    noms, lits, vus, courants = set(), set(), {}, 0
     for p in plan:
         try:
             with open(os.path.join(root(), p), encoding="utf-8", errors="replace") as fh:
@@ -354,6 +356,7 @@ def voisins(plan):
             continue
         if not p.endswith(".md"):
             noms |= noms_de(p, src)
+            lits |= {x.lstrip("#.") for x in re.findall(LITTERAL, src)}
     cherches = sorted(noms, key=lambda n: (-len(n), n))[:VOISINS_NOMS]  # les plus longs d'abord : plus parlants
     for n in cherches:
         fs = [f for f in git("grep", "-l", "-w", "-F", "-e", n, "--", ".", *VOISINS_HORS).splitlines() if f]
@@ -365,7 +368,11 @@ def voisins(plan):
                 vus.setdefault(f, set()).add(n)
     dirs = {os.path.dirname(p) for p in plan if os.path.dirname(p)}
     proche = lambda f: any(os.path.dirname(f) == d or os.path.dirname(f).startswith(d + "/") for d in dirs)  # noqa: E731
-    return sorted(vus, key=lambda f: (-(len(vus[f]) + (3 if proche(f) else 0)), f)), vus, len(cherches), courants
+    # lié par un littéral depuis un autre langage (template, style, config) : une convention, qu'aucun appel ne révèle et
+    # qu'on ne trouve pas en suivant les références du code ; ceux-là passent devant
+    exts = {os.path.splitext(p)[1] for p in plan}
+    conv = {f for f in vus if os.path.splitext(f)[1] not in exts and vus[f] & lits}
+    return sorted(vus, key=lambda f: (-(len(vus[f]) + (3 if proche(f) else 0) + (4 if f in conv else 0)), f)), vus, len(cherches), courants, conv
 
 
 def section_voisins(res):
@@ -373,9 +380,9 @@ def section_voisins(res):
     plan = [f["chemin"] for f in fic if f.get("action") in ("modifier", "supprimer")]
     if not plan:
         return ""
-    rang, vus, n, courants = voisins(plan)
+    rang, vus, n, courants, conv = voisins(plan)
     lus = {f["chemin"] for f in fic if f.get("action") == "lire"}
-    lignes = [f"- {f}" + (" (lu par le Plan)" if f in lus else "") + " : " + ", ".join(sorted(vus[f], key=lambda x: (-len(x), x))[:5]) for f in rang[:VOISINS_MAX]]
+    lignes = [f"- {f}" + (" (lu par le Plan)" if f in lus else "") + (" (par un littéral)" if f in conv else "") + " : " + ", ".join(sorted(vus[f], key=lambda x: (-len(x), x))[:5]) for f in rang[:VOISINS_MAX]]
     tete = (f"Fichiers que le plan ne modifie pas et qui citent les noms de ceux qu'il modifie ({n} noms cherchés, {courants} trop courants écartés). "
             + (f"Les {VOISINS_MAX} plus liés sur {len(rang)} :" if len(rang) > VOISINS_MAX else "Les plus liés d'abord :"))
     return section("Voisins du plan (0 token, à trancher)", tete + "\n" + "\n".join(lignes) if lignes else "aucun fichier hors du plan ne cite ses noms")
