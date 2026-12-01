@@ -153,12 +153,13 @@ const RD_EXIT={x:(RD_X1+RD_VX)/2*RD_T-13,y:RD_HH-23};
 // le chapeau mou et la carte de presse des reporters ; la visière verte des correcteurs
 function rdHat(g,kind,x,y,dir){const hx=x+(dir==='left'?-2:dir==='right'?2:0), hy=y-44;
   if(kind==='presse'){R(g,hx-13,hy+2,26,3,'#4a3a2a');R(g,hx-8,hy-7,16,10,'#5a4636');R(g,hx-8,hy-1,16,3,'#2a2018');if(dir!=='up')R(g,hx+1,hy-6,7,5,'#fbfbf6');}
-  else{R(g,hx-9,hy+3,18,2,'#2a6a3a');if(dir!=='up'){g.fillStyle='rgba(60,180,90,.75)';g.fillRect(hx-10,hy+5,20,5);}}}
+  else{R(g,hx-9,hy+3,18,2,'#2a6a3a');if(dir!=='up'){g.fillStyle='rgba(60,180,90,.75)';g.fillRect(hx-10,hy+5,20,5);}}
+  themeHat(g,hx,kind==='presse'?hy-7:hy-4,dir,x);} // 46-themes.js : sur le chapeau mou, ou sur la tête au-dessus de la visière
 function rdLate(people,f,y){people.push([{pos:{x:0,y:y==null?1e6:y}},null,false,f]);}
 // un agent : s = run (au travail, halo), wait (gris), idle ; o.hat (assis, il descend avec la tête), o.dir, o.desk (bureau
 // devant lui), o.bubble, o.badge (✓ ou ! à côté de lui, comme au 1er ; o.pop : il apparaît en grossissant)
 function rdAgent(people,k,x,y,s,o,now){
-  o=o||{};const a=atWorker(k,x,y,o.dir||'down',false,'',null);if(!a)return;a._st={st:s==='run'?'work':'idle'};a.pose=o.pose||'type';const hy=y+(a.pose==='type'?6:0);
+  o=o||{};const a=atWorker(k,x,y,o.dir||'down',false,'',null);if(!a)return;a._st={st:s==='run'?'work':'idle'};a.pose=o.pose||'type';a.coiffe=!!o.hat;const hy=y+(a.pose==='type'?6:0);
   const after=()=>{if(o.hat)rdHat(ctx,o.hat,x,hy,o.dir||'down');if(o.desk)atDesk(x,y-6,s==='run');if(o.front)o.front();if(o.badge)atBadge(x+18,y-42,o.badge,o.badgeCol||ST_FONCE.ok,o.pop);if(o.bubble)atBubble(x+(o.bx||0),y-66+(o.by||0),o.bubble);};
   if(s==='wait'){people.push([{pos:{x,y}},null,false,()=>{const g=atLayer();atDrawInto(g,a,now);if(o.hat)rdHat(g,o.hat,x,hy,o.dir||'down');ctx.save();ctx.globalAlpha=.38;ctx.filter='grayscale(1)';ctx.drawImage(AT_OFF,0,0);ctx.restore();if(o.desk)atDesk(x,y-6,false);}]);return;}
   if(s==='run'){const gl=ctx.createRadialGradient(x,y-24,4,x,y-24,46);gl.addColorStop(0,'rgba(255,246,190,.6)');gl.addColorStop(1,'rgba(255,246,190,0)');ctx.fillStyle=gl;ctx.fillRect(x-48,y-72,96,96);RD_LIT.push({x,y});}
@@ -332,7 +333,7 @@ function rdBoss(people,tks,now){
   rdLate(people,()=>atPill(tp,Math.min(x+10,RD_X1*RD_T-8-tw/2),y+28,g?WAIT_BG:'#f4efe4',g?WAIT_INK:'#3a3530',`bold 12px ${FONT_UI}`),y);
 }
 // un banc comme au 1er : ceux qui ne travaillent pas s'y assoient (descendus dans l'assise, qui leur cache les jambes)
-function rdBench(people,x,y,ks,hat){atSofa(x,y);ks.forEach((k,j)=>{const a=atWorker(k,x+(j?22:-22),y+9,'down',false,'',null);if(!a)return;a._st={st:'idle'};a.pose='stand';
+function rdBench(people,x,y,ks,hat){atSofa(x,y);ks.forEach((k,j)=>{const a=atWorker(k,x+(j?22:-22),y+9,'down',false,'',null);if(!a)return;a._st={st:'idle'};a.pose='stand';a.coiffe=true;
   people.push([a,null,false,()=>{rdHat(ctx,hat,x+(j?22:-22),y+9,'down');if(j===ks.length-1)atSofaFront(x,y);}]);});}
 // ---------- la salle de revue ----------
 const RD_RV=[RD_H,RDP(RD_VX,RD_HY),RDP(RD_VX+1.4,RD_HY)]; // du palier, par la porte de la revue

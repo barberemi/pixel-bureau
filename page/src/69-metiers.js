@@ -35,6 +35,7 @@ function mtChirurgien(g,x,y,dir,seated){
   R(g,x-8,y-26+d,16,12,'#4f9a8a');R(g,x-8,y-26+d,16,1,'#3f7a6e');if(dir!=='up')R(g,x-2,y-26+d,4,3,'#3f7a6e'); // la blouse
   g.fillStyle='#5fb0a0';g.beginPath();g.arc(hx,hy+1,10,Math.PI,0);g.fill();R(g,hx-10,hy,20,3,'#4f9a8a'); // le calot
   if(dir!=='up'){const w=dir==='down'?12:8, mx=dir==='left'?hx-7:dir==='right'?hx-1:hx-6;R(g,mx,hy+11,w,5,'#cfe8e2');R(g,mx,hy+11,w,1,'#a8cfc6');} // le masque
+  themeHat(g,hx,hy-8,dir,x); // 46-themes.js : le chapeau du thème, sur le calot
 }
 function mtKit(c,m){
   m=m||metierOf(c);if(!m||!c.pos)return;

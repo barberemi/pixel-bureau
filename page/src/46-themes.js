@@ -51,11 +51,16 @@ function bannerText(th){
 function banner(){ // sur le mur des toilettes (onF('toilets'))
   const th=themeNow(); if(!th)return;
   const pal={'nouvel-an':['#1d2440','#f2c314'],'saint-valentin':['#b0254f','#ffe1ea'],'halloween':['#2a1a38','#ff9a2e'],'noel':['#8e1b1b','#fff6e0']}[th.id];
-  const x0=33*TS+14, x1=38*TS+18, y=5*TS+7;
+  let x0=33*TS+14, x1=38*TS+18; const y=5*TS+7;
+  // le digicode (68-combles.js) se pose sur ce mur, près de la porte : la banderole s'arrête avant lui, sans emoji de ce côté
+  const d=typeof digiRect==='function'?digiRect():null, hit=d&&d.y<y+17&&d.y+d.h>y-3&&d.x<x1+21&&d.x+d.w>x0-17, right=hit&&d.x+d.w/2>(x0+x1)/2;
+  const txt=bannerText(th);ctx.font=`bold 12px ${FONT_MONO}`;
+  if(hit){const tw=ctx.measureText(txt).width+8; // raccourcie d'un côté, rallongée de l'autre si le texte ne tient plus (jamais sous 12 px)
+    if(right){x1=d.x-7;x0=Math.min(x0,x1-tw);}else{x0=d.x+d.w+7;x1=Math.max(x1,x0+tw);}}
   R(ctx,x0,y,x1-x0,15,pal[0]);R(ctx,x0,y,x1-x0,2,'rgba(255,255,255,.25)');R(ctx,x0,y+15,x1-x0,2,'rgba(0,0,0,.25)');
   R(ctx,x0-3,y-3,3,20,'#5a4636');R(ctx,x1,y-3,3,20,'#5a4636');
-  ctx.fillStyle=pal[1];ctx.font=`bold 12px ${FONT_MONO}`;ctx.textAlign='center';ctx.fillText(bannerText(th),(x0+x1)/2,y+11);ctx.textAlign='left';
-  E(th.ico,x0-10,y+8,14);E(th.ico,x1+12,y+8,14);
+  ctx.fillStyle=pal[1];ctx.font=`bold 12px ${FONT_MONO}`;ctx.textAlign='center';ctx.fillText(txt,(x0+x1)/2,y+11);ctx.textAlign='left';
+  if(!hit||right)E(th.ico,x0-10,y+8,14);if(!hit||!right)E(th.ico,x1+12,y+8,14);
 }
 function garland(now){
   const th=themeNow(); if(!th)return;
@@ -170,21 +175,43 @@ function themeWindow(x,y,w,h,now,i){
 }
 
 // ---------- sur les personnages : chapeaux, cœurs ----------
-function themeOnChar(c,x,top,now){
+// le haut de la tête : la première ligne dessinée de l'image (une coiffure haute, un dessin d'étage ou un chapeau déjà
+// dans le sprite ne sont pas à la même hauteur ; à 14 px pour tous, le bonnet tombait sur le front de certains)
+const HEAD_TOP=new WeakMap(); let HEAD_G=null;
+function headTop(img,sx,sy){
+  let m=HEAD_TOP.get(img); if(!m)HEAD_TOP.set(img,m={});
+  const k=sx+','+sy; if(m[k]!=null)return m[k];
+  try{
+    if(!HEAD_G){const c=document.createElement('canvas');c.width=c.height=64;HEAD_G=c.getContext('2d',{willReadFrequently:true});}
+    HEAD_G.clearRect(0,0,64,64);HEAD_G.drawImage(img,sx,sy,64,64,0,0,64,64);
+    const d=HEAD_G.getImageData(0,0,64,64).data;
+    for(let i=3;i<d.length;i+=4)if(d[i]>40)return m[k]=(i>>2)/64|0;
+  }catch(e){}
+  return m[k]=14;
+}
+const HAT_LIFT=2; // le bord du chapeau part du haut des cheveux
+// le chapeau du thème, bord en top+2 : sur la tête nue (themeOnChar) ou posé sur la coiffe de l'étage, qui l'appelle
+// après s'être dessinée (casque, chapeau mou, calot : sinon il restait dessous, ou n'en dépassait qu'un bout)
+function themeHat(g,x,top,dir,seed){
   const th=themeNow(); if(!th)return;
-  const side=c.dir==='left'?-1:c.dir==='right'?1:0;
+  const side=dir==='left'?-1:dir==='right'?1:0;
   if(th.id==='noel'){
-    ctx.fillStyle='#d32f2f';ctx.beginPath();ctx.moveTo(x-7,top+3);ctx.lineTo(x+7,top+3);ctx.lineTo(x+9-side*3,top-8);ctx.closePath();ctx.fill();
-    R(ctx,x-8,top+2,16,3,'#fafafa');R(ctx,x+8-side*3,top-10,4,4,'#fafafa');
+    g.fillStyle='#d32f2f';g.beginPath();g.moveTo(x-7,top+3);g.lineTo(x+7,top+3);g.lineTo(x+9-side*3,top-8);g.closePath();g.fill();
+    R(g,x-8,top+2,16,3,'#fafafa');R(g,x+8-side*3,top-10,4,4,'#fafafa');
   }else if(th.id==='nouvel-an'){
-    ctx.fillStyle=[MEP_COLOR,'#e0457b','#2e9e9b'][keySeed(c.key)%3];ctx.beginPath();ctx.moveTo(x-5,top+3);ctx.lineTo(x+5,top+3);ctx.lineTo(x+side,top-10);ctx.closePath();ctx.fill();
-    R(ctx,x-3,top-1,6,1,'#ffd23f');R(ctx,x-2,top-5,4,1,'#3fb8c9');R(ctx,x-1+side,top-12,3,3,'#ffd23f');
+    g.fillStyle=[MEP_COLOR,'#e0457b','#2e9e9b'][(seed||0)%3];g.beginPath();g.moveTo(x-5,top+3);g.lineTo(x+5,top+3);g.lineTo(x+side,top-10);g.closePath();g.fill();
+    R(g,x-3,top-1,6,1,'#ffd23f');R(g,x-2,top-5,4,1,'#3fb8c9');R(g,x-1+side,top-12,3,3,'#ffd23f');
   }else if(th.id==='halloween'){
-    R(ctx,x-10,top+2,20,2,'#1d1726');ctx.fillStyle='#1d1726';ctx.beginPath();ctx.moveTo(x-6,top+2);ctx.lineTo(x+6,top+2);ctx.lineTo(x+3-side*2,top-12);ctx.closePath();ctx.fill();
-    R(ctx,x-6,top,12,2,'#7a3fb0');
-  }else if(th.id==='saint-valentin'&&!c.moving){
-    const k=((now/2200)+c.phase*.37)%1; if(k<.6)E(['💕','❤️','💖'][keySeed(c.key)%3],x+9,top-6-k*30,12,1-k/.6);
+    R(g,x-10,top+2,20,2,'#1d1726');g.fillStyle='#1d1726';g.beginPath();g.moveTo(x-6,top+2);g.lineTo(x+6,top+2);g.lineTo(x+3-side*2,top-12);g.closePath();g.fill();
+    R(g,x-6,top,12,2,'#7a3fb0');
   }
+}
+// hatted : il porte une coiffe (wearsHat, 41-people.js), qui posera le chapeau elle-même
+function themeOnChar(c,x,top,now,hatted){
+  const th=themeNow(); if(!th)return;
+  if(th.id==='saint-valentin'){
+    if(!c.moving){const k=((now/2200)+c.phase*.37)%1; if(k<.6)E(['💕','❤️','💖'][keySeed(c.key)%3],x+9,top-6-k*30,12,1-k/.6);}
+  }else if(!hatted)themeHat(ctx,x,top-HAT_LIFT,c.dir,keySeed(c.key));
 }
 // enveloppes entre agents : cadeau, bonbon, lettre d'amour, cotillons ; false = enveloppe normale
 function themeEnvelope(x,y){

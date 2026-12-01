@@ -107,6 +107,51 @@ test('Thèmes : chaque décor se dessine sans erreur', () => {
   run(`THEME_FORCE=null; THEME_MEMO={k:null,v:null}`);
 });
 
+test('Thèmes : le chapeau se pose sur la coiffe de l\'étage, pas dessous, et au haut réel de la tête', () => {
+  // la coiffe (casque, chapeau mou, calot, casque de chantier) appelle themeHat après s'être dessinée, au-dessus d'elle
+  const hats = code => JSON.parse(run(`(()=>{const t0=themeHat, got=[];themeHat=(g,x,top)=>{got.push([x,top]);};
+    try{${code}}finally{themeHat=t0;}return JSON.stringify(got);})()`));
+  run(`THEME_FORCE='noel'; THEME_MEMO={k:null,v:null}`);
+  assert.deepEqual(hats(`csHelmet(ctx,100,100,'down',false);`), [[100, 49]]); // casque : son sommet est à y-53
+  assert.deepEqual(hats(`csHelmet(ctx,100,100,'left',true);`), [[98, 46]]); // le chef : plus haut, avec sa crête
+  assert.deepEqual(hats(`rdHat(ctx,'presse',100,100,'down');rdHat(ctx,'visiere',100,100,'right');`), [[100, 49], [102, 52]]);
+  assert.deepEqual(hats(`mtChirurgien(ctx,100,100,'down',false);mtChirurgien(ctx,100,100,'down',true);`), [[100, 50], [100, 56]]); // assis : 6 px plus bas
+  assert.deepEqual(hats(`drawGear({pos:{x:100,y:100},dir:'down',pose:'stand',moving:false},'chantier');`), [[100, 49]]);
+  // tête nue : le chapeau part du haut de la tête (2 px au-dessus) ; coiffé : rien ici, la coiffe s'en charge
+  assert.deepEqual(hats(`themeOnChar({key:'k',dir:'down',phase:0},100,60,1000,false);`), [[100, 58]]);
+  assert.deepEqual(hats(`themeOnChar({key:'k',dir:'down',phase:0},100,60,1000,true);`), []);
+  assert.equal(run(`wearsHat({coiffe:true})`), true);
+  assert.equal(run(`wearsHat({gear:'chantier'})`), true);
+  assert.equal(run(`wearsHat({gear:null})`), false);
+  // le haut de la tête se lit dans l'image : sans image lisible (ici, le bouchon du canvas), la hauteur d'avant
+  assert.equal(run(`headTop({},0,0)`), 14);
+  // sans thème, la coiffe ne dessine rien de plus
+  run(`THEME_FORCE='off'; THEME_MEMO={k:null,v:null}`);
+  assert.equal(run(`(()=>{const c0=ctx;let n=0;ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:(()=>{n++;}),set:(t,k,v)=>{t[k]=v;return true;}});
+    try{themeHat(ctx,10,10,'down',0);}finally{ctx=c0;}return n;})()`), 0);
+  run(`THEME_FORCE=null; THEME_MEMO={k:null,v:null}`);
+});
+
+test('Noël : la banderole du décompte s\'arrête avant le digicode, son texte entier et à 12 px', () => {
+  const draw = () => JSON.parse(run(`(()=>{const c0=ctx, got={rects:[],text:null,font:null};
+    ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='measureText'?(s=>({width:String(s).length*7.2})):k==='fillRect'?((x,y,w,h)=>{got.rects.push([x,y,w,h]);})
+      :k==='fillText'?((s,x)=>{got.text=[s,x];got.font=t.font;}):(()=>{}),set:(t,k,v)=>{t[k]=v;return true;}});
+    const e0=E;E=()=>{};try{banner();}finally{ctx=c0;E=e0;}return JSON.stringify(got);})()`));
+  run(`THEME_FORCE='noel'; T=Date.parse('2026-12-01T10:00:00Z'); THEME_MEMO={k:null,v:null}`);
+  const d = JSON.parse(run('JSON.stringify(digiRect())')), b = draw();
+  const band = b.rects.find(r => r[3] === 15), [x, , w] = band;
+  assert.ok(d && d.x < 38 * 32 + 18 + 21, 'le digicode est bien sur ce mur, dans la banderole d\'origine');
+  assert.ok(x + w <= d.x - 7, `la banderole (${x} à ${x + w}) s'arrête avant le digicode (${d.x})`);
+  assert.equal(b.text[0], 'JOYEUX NOËL · J-24');
+  assert.ok(b.text[0].length * 7.2 + 8 <= w, 'le texte tient dans la banderole');
+  assert.match(b.font, /12px/);
+  assert.ok(Math.abs(b.text[1] - (x + w / 2)) < 1, 'texte centré');
+  // sans digicode sur ce mur : la banderole d'origine
+  run(`var digi0=digiRect; digiRect=()=>null;`);
+  assert.deepEqual(draw().rects.find(r => r[3] === 15).slice(0, 3), [33 * 32 + 14, 5 * 32 + 7, 5 * 32 + 4]);
+  run(`digiRect=digi0; THEME_FORCE=null; THEME_MEMO={k:null,v:null}`);
+});
+
 test("Nouvel an : les confettis couvrent toute la largeur (pas seulement la gauche)", () => {
   const xs = JSON.parse(run('JSON.stringify([...Array(60)].map((_,i)=>spread(i)))'));
   assert.ok(Math.min(...xs) < 0.05 && Math.max(...xs) > 0.95);

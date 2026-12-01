@@ -160,8 +160,8 @@ function rvfFolder(x,y,stamp,k){
   R(ctx,x-11,y-9,22,15,'#d9b46a');R(ctx,x-11,y-12,9,4,'#d9b46a');R(ctx,x-11,y-9,22,3,'#e8c987');R(ctx,x-9,y-4,16,1,'#a8843e');R(ctx,x-9,y-1,12,1,'#a8843e');
   const v=stamp&&RVF_V[stamp];if(v&&(k==null||k>0)){const s=k==null?1:k;ctx.save();ctx.translate(x+3,y-1);ctx.rotate(-.25);ctx.scale(s,s);ctx.strokeStyle=v[1];ctx.lineWidth=2;ctx.strokeRect(-9,-6,18,12);ctx.restore();}}
 const rvfStack=(x,y,vs)=>vs.forEach((v,k)=>rvfFolder(x,y-k*4,v));
-function rvfPerson(people,src,p,dir,moving,now,after){if(!src||rvfOut(p))return;
-  const c=Object.assign(Object.create(Object.getPrototypeOf(src)),src,{pos:{x:p.x,y:p.y},tile:null,dir:dir||'down',moving:!!moving,pose:'stand',present:true,_st:{st:'idle'}});
+function rvfPerson(people,src,p,dir,moving,now,after,coiffe){if(!src||rvfOut(p))return; // coiffe : after lui pose une coiffe
+  const c=Object.assign(Object.create(Object.getPrototypeOf(src)),src,{pos:{x:p.x,y:p.y},tile:null,dir:dir||'down',moving:!!moving,pose:'stand',present:true,_st:{st:'idle'},coiffe:!!coiffe});
   people.push([{pos:{x:p.x,y:p.y}},null,false,()=>{drawChar(c,now);if(after)after(p);}]);}
 // le transpalette : poussé 36 px devant Bernard, garé sous lui pendant qu'il range
 function rvfJack(people,B,now){
@@ -216,7 +216,7 @@ function rvfDraw(now,people){
   if(M.bern){const B=M.bern;rvfJack(people,B,now);rvfPerson(people,atBernard(B.w.pos,B.w.dir,B.w.moving),B.w.pos,B.w.dir,B.w.moving,now);}
   // le relecteur en marche (assis, il est dessiné avec le bureau)
   if(M.rel&&M.rel.w){const R_=M.rel, w=R_.w, src=atWorker(100,w.pos.x,w.pos.y,w.dir,false,'');
-    rvfPerson(people,src,w.pos,w.dir,w.moving,now,q=>{rdHat(ctx,'visiere',q.x,q.y,w.dir);if(R_.carry)rvfFolder(q.x+12,q.y-30,R_.carry==='new'?null:R_.carry);});}
+    rvfPerson(people,src,w.pos,w.dir,w.moving,now,q=>{rdHat(ctx,'visiere',q.x,q.y,w.dir);if(R_.carry)rvfFolder(q.x+12,q.y-30,R_.carry==='new'?null:R_.carry);},true);}
   // les auteurs, leur pancarte (PR restantes) et leurs verdicts
   const left=a=>st?st.queue.filter(p=>p.author===a).length+(st.reading&&st.reading.author===a?1:0):0;
   Object.keys(M.who).forEach((a,i)=>{const h=M.who[a], src=rvfName(a)||atWorker(110+i,0,0,'down',false,''), nm=rvfName(a)?rvfName(a).name.split(' ')[0]:'🤖 remplaçant';

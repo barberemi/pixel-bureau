@@ -33,7 +33,7 @@ function lvKit(kit,c){const x=Math.round(c.pos.x), y=Math.round(c.pos.y), seated
 function lvDraw(M,people,now,out){
   for(const id in M.who){const h=M.who[id], sp=M.spec[id];if(!sp||lvSeated(M,id)||h.w&&h.delay>0)continue;const p=h.pos;if(out(p))continue;
     const sofa=!h.w&&h.spot.sofa, base=sp.src?sp.src():atWorker(sp.k,p.x,p.y,h.dir,false,'',null);if(!base)continue;
-    const c=Object.assign(Object.create(Object.getPrototypeOf(base)),base,{pos:{x:p.x,y:p.y+(sofa?9:0)},tile:null,dir:h.dir,moving:h.moving,pose:'stand',present:true,_st:{st:'idle'},gear:null});
+    const c=Object.assign(Object.create(Object.getPrototypeOf(base)),base,{pos:{x:p.x,y:p.y+(sofa?9:0)},tile:null,dir:h.dir,moving:h.moving,pose:'stand',present:true,_st:{st:'idle'},gear:null,coiffe:!!sp.kit});
     people.push([c,null,false,()=>{lvKit(sp.kit,c);if(sofa&&h.spot.front)h.spot.front();}]);}
 }
 // le ✓ d'un poste fini, à côté de l'agent comme au 1er : il apparaît en grossissant un peu, posé tel quel en arrivant

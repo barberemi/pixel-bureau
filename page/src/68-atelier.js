@@ -607,6 +607,7 @@ function drawGear(c,gear,up){
   ctx.fillStyle=rim;ctx.beginPath();ctx.arc(hx,hy,11,Math.PI,0);ctx.fill();
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(hx,hy,10,Math.PI,0);ctx.fill();
   R(ctx,hx-13,hy-1,26,3,col);R(ctx,hx-13,hy+2,26,1,rim);R(ctx,hx-1,hy-10,2,10,'rgba(0,0,0,.18)');R(ctx,hx-6,hy-7,3,4,'rgba(255,255,255,.55)');
+  themeHat(ctx,hx,hy-9,dir,x); // 46-themes.js : le chapeau du thème, sur le casque
 }
 // un agent de l'étage : l'apparence d'un agent du Bureau (un intérimaire en dernier recours), le nom de ce qu'il fait,
 // l'hologramme bleu des agents du quotidien, en tenue de chantier (le pompier : casque blanc de la sécurité) ; gear :

@@ -73,6 +73,15 @@ function drawChar(c,now){if(c.pos&&c._st&&c._st.palp&&palpDraw(c,now))return; //
   if(c.pos&&c._st&&c._st.cloud&&typeof drawSandman==='function')drawSandman(c,now); // 49-marchand.js : son ours et son nuage
   if(c.pos&&typeof floorAgentRobot==='function'&&floorAgentRobot(c))drawAgentRobot(c,now); // 69-metiers.js : le petit robot des agents des étages
   if(c.pos&&c._st&&c._st.palp)palpAfter(c,now);} // 49-palpatine.js : son étincelle au repos
+// une coiffe par-dessus sa tête : la tenue de son métier, le casque de chantier, ou celle que son étage dessine juste
+// après lui (c.coiffe) ; le chapeau du thème se pose alors dessus (themeHat, appelé par la coiffe), pas dessous
+const KIT_HATS={pompier:1,presse:1,visiere:1,chirurgien:1,chantier:1};
+function wearsHat(c){
+  if(c.coiffe)return true;
+  const m=metierOf(c); if(m)return !!KIT_HATS[m.kit];
+  const g=c.gear!==undefined?c.gear:typeof atIsLauncher==='function'&&atIsLauncher(c)?'chantier':null;
+  return !!(g&&typeof GEAR!=='undefined'&&GEAR[g]);
+}
 function drawChar0(c,now){
   const img=spriteOf(c); if(!ready(img)||!c.pos)return;
   const [fx,fy]=frameFor(c,now); const x=Math.round(c.pos.x), y=Math.round(c.pos.y);
@@ -119,7 +128,7 @@ function drawChar0(c,now){
     ctx.globalAlpha=glitch?.45:hs?.95:.92;
     ctx.drawImage(holoFrame(img,fx*64,fy*64,now,true,hs),gx,dy);ctx.restore();
   }else ctx.drawImage(img,fx*64,fy*64,64,64,dx,dy+guestBob(c,fx),64,64);
-  themeOnChar(c,x,dy+(c.sprite==='boss_sax'?3:14),now); // 46-themes.js : chapeau, lunettes, couronne
+  themeOnChar(c,x,dy+headTop(img,fx*64,fy*64),now,wearsHat(c)); // 46-themes.js : chapeau du thème, au haut réel de sa tête
   drawPassion(c,x,y,now); // 38-passions.js : volant, panier, sac de frappe, hologramme du soir
 }
 // chemin vers sa place quand le personnage sélectionné n'y est pas (café, réunion, toilettes...)
