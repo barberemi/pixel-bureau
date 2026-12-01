@@ -52,6 +52,15 @@ test('chiffres sur 30 jours, écarts par semaine hors jeu témoin', () => {
     'semaines du lundi ; le témoin (t5, 21/11) est écarté');
 });
 
+test('un rejeu à angle imposé : étiqueté, hors des écarts par cause', () => {
+  const avec = {...DATA, rejeux: [r('a1', {angle: 'cause', fini_le: '2026-11-26T10:00:00+00:00'}), ...DATA.rejeux]};
+  assert.deepEqual(JSON.parse(JSON.stringify(B.aggregate(avec).semaines)), JSON.parse(JSON.stringify(B.aggregate(DATA).semaines)));
+  const h = B.render(avec, {});
+  assert.ok(h.includes('<span class="pill n-warn">angle cause</span>'));
+  assert.ok(!B.render(DATA, {}).includes('angle'));
+  assert.ok(B.render({...DATA, rejeux: [r('a2', {angle: 'symptome'})]}, {}).includes('angle symptôme'));
+});
+
 test('rendu complet : six chiffres, courbe et ⚡, PR témoins, causes, parts, tableau, détail, textes échappés', () => {
   const h = B.render(DATA, {});
   for (const s of ['⚡ Rejeu · bilan', 'dm/site', 'chaîne en service b2c3d4e', 'jeu témoin #101 #102', 'dernier rejeu · DM-2041 · cible atteinte',

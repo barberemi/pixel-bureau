@@ -10,7 +10,7 @@ Au rez-de-chaussée, c'est Palpatine qui le porte, dans la salle des serveurs.
 
 Seulement à la main, de deux endroits :
 
-- **Sa fiche** (clic sur Palpatine) : « ⚡ Rejouer un ticket ». La carte Kronn demande le jeu (rotation : une PR récente d'un genre et d'un coin du code peu joués ; jeu témoin : les PR fixes du réglage `rejeu.temoin`, pour mesurer) et, si tu veux, un n° de PR ou une clé de ticket.
+- **Sa fiche** (clic sur Palpatine) : « ⚡ Rejouer un ticket ». La carte Kronn demande le jeu (rotation : une PR récente d'un genre et d'un coin du code peu joués ; jeu témoin : les PR fixes du réglage `rejeu.temoin`, pour mesurer) et, si tu veux, un n° de PR ou une clé de ticket. Un troisième champ, « Angle imposé », sert à comparer deux façons de traiter la même PR : « au plus près du symptôme » ou « à la cause, dans le code partagé ». On rejoue alors la même PR une fois par angle, l'un après l'autre ; ces rejeux mesurent une façon de faire, ils ne donnent pas de leçon et ne comptent pas dans la moyenne du jeu témoin.
 - **La fiche d'un ticket terminé** : « ⚡ Rejouer avec Palpatine », le ticket déjà rempli.
 
 Les deux boutons sont grisés pendant un rejeu : un seul à la fois.

@@ -19,7 +19,7 @@ En haut : le dépôt rejoué, la version de la chaîne en service, la cible (80)
 - **Les PR témoins** : chaque PR du jeu témoin et ses six derniers passages (rouge sous 60, ambre sous 80, vert à 80 et plus), et l'écart entre les deux derniers. Le survol d'une case donne sa date et sa version.
 - **Écarts par cause**, par semaine : ce que le juge a relevé, rangé par cause (choix de l'agent, convention, ticket vague, acceptable), hors jeu témoin : il mesure la chaîne et n'est jamais source de leçon.
 - **Les parts de la note** sur 30 jours : tests de la vraie PR (poids 0,5), fichiers touchés (0,2), lignes communes (0,1), juge (0,2), et combien de rejeux n'ont pas pu lancer les tests (aucune commande de test ne prend leurs fichiers).
-- **Les rejeux**, le plus récent d'abord : fini le, ticket, PR, jeu (rotation ou témoin), genre et coin du code, la note (ou « escaladé » quand la chaîne s'est arrêtée sur une escalade), une mini barre des quatre parts (hachurée : non mesurée), les écarts comptés, durée et coût.
+- **Les rejeux**, le plus récent d'abord : fini le, ticket, PR, jeu (rotation ou témoin, avec l'étiquette « angle symptôme » ou « angle cause » quand un angle a été imposé au poste Plan : ce rejeu-là reste hors des écarts par cause et de la moyenne du témoin), genre et coin du code, la note (ou « escaladé » quand la chaîne s'est arrêtée sur une escalade), une mini barre des quatre parts (hachurée : non mesurée), les écarts comptés, durée et coût.
 - **Le détail d'un rejeu** (clic sur une ligne, ou Entrée) : les quatre parts en jauges, la phrase du juge, ses écarts en pastilles avec leur cause et leur leçon, et le lien vers la vraie PR.
 
 ## D'où viennent les données

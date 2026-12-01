@@ -76,13 +76,13 @@ class MemoireTest(unittest.TestCase):
         (d / f"{run}.json").write_text(json.dumps({"repo": "dm/site", "pr": 42, "retour_humain": {"at": iso(NOW - timedelta(hours=h)), "texte": texte,
                                                                                                     "repo": "dm/site", "pr": "42"}}))
 
-    def rejeu(self, ticket, run, ecarts, jeu="rotation", h=3):
+    def rejeu(self, ticket, run, ecarts, jeu="rotation", h=3, **o):
         d = Path(self.rj, ticket)
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{run}.json").write_text(json.dumps({"ticket": ticket, "run": run, "jeu": jeu, "pr": 7, "note_sur_100": 64, "atteint": False,
                                                    "fini_le": iso(NOW - timedelta(hours=h)), "juge": {"resume": "x", "ecarts": [
                                                        {"fichier": "a.py", "quoi": q, "cause": c, "lecon": l, **({"poste": p} if p else {})}
-                                                       for q, c, l, p in ecarts]}}))
+                                                       for q, c, l, p in ecarts]}, **o}))
 
     def lecons(self):
         return json.loads(Path(self.rj, "lecons.json").read_text())
@@ -329,6 +329,7 @@ class MemoireTest(unittest.TestCase):
                                        ("autre approche", "acceptable", "", ""),
                                        ("sans leçon", "choix_agent", "", "")])
         self.rejeu("DM-1000", "run2", [("x", "choix_agent", "Leçon du jeu témoin", "")], jeu="temoin")
+        self.rejeu("DM-3000", "run3", [("x", "choix_agent", "Leçon d'un angle imposé au Plan", "")], angle="cause")
         Path(self.rj, "demandes").mkdir(parents=True)
         Path(self.rj, "demandes", "DM-2041.json").write_text(json.dumps({"jeu": "rotation", "pr": 7}))
         r = self.run_("releve", "run-a")
@@ -343,6 +344,7 @@ class MemoireTest(unittest.TestCase):
         self.assertIn("- ⚡ DM-2041 · choix_agent [code] : Vide le cache touché par un changement de modèle", section)
         self.assertIn("- ⚡ DM-2041 · convention : Range les tests à côté du code testé", section, "un poste inconnu est oublié")
         self.assertNotIn("Leçon du jeu témoin", out, "le jeu témoin mesure, il n'apprend rien")
+        self.assertNotIn("Leçon d'un angle imposé", out, "un angle imposé au Plan mesure une façon de faire, il n'apprend rien")
         self.assertNotIn("autre approche", out, "acceptable : jamais retenu")
         self.assertEqual(len(Path(self.mem, "journal", NOW.strftime("%Y-%m-%d") + ".jsonl").read_text().splitlines()), 3)
         self.assertEqual(len(json.loads(Path(self.mem, "rejeu.json").read_text())["lecons"]), 2)

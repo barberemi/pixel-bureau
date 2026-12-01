@@ -190,8 +190,8 @@ def faits_rejeu(depuis):
             r = read_json(f)
         except (OSError, ValueError):
             continue
-        if not isinstance(r, dict) or "note_sur_100" not in r or r.get("jeu") == "temoin":
-            continue  # demandes/, ou le jeu témoin : il mesure, il n'apprend rien
+        if not isinstance(r, dict) or "note_sur_100" not in r or r.get("jeu") == "temoin" or r.get("angle"):
+            continue  # demandes/, le jeu témoin ou un angle imposé au Plan : ils mesurent, ils n'apprennent rien
         d = when(r.get("fini_le"))
         if not d or d < depuis:
             continue
