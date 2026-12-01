@@ -15,7 +15,6 @@ chaine.py : dossier, postes et Code.
   releve                            # poste Plan : fichiers du dépôt qui parlent du ticket (git grep), 0 token
   existe                            # stdin proposition du poste Plan : chemins cités qui n'existent pas
   rapport <poste>                   # stdin proposition ===SEP=== vérification : rapport du poste dans le dossier
-  dossier                           # rapport du poste Plan (cadrage.json) pour le prompt de l'orchestrateur
   compris                           # « ce que j'ai compris » et les questions à trancher, en tête de ta gate du plan
   mode <plan|complet|essai>         # code 4 : plan seulement (commentaire Jira puis Stop), code 0 : on code
   plan [consignes] [retours]        # stdin plan de l'orchestrateur : plan.json en lots ; consignes ou retours : code 3
@@ -521,19 +520,6 @@ def cmd_rapport(p):
     out({"poste": p, "statut": rep["statut"], "resume": prop.get("resume") or ""})
 
 
-def cmd_dossier():
-    """Le dossier pour l'orchestrateur, dans son prompt : il n'a aucun fichier à lire (essai du 2026-10-30 : une lecture
-    du dossier par l'agent a été coupée par les garde-fous de l'API)."""
-    parts = [perimetre(), lecture(), rejoue(), non_fiable(), section("Ticket", open(dossier("ticket.md"), encoding="utf-8").read() if os.path.exists(dossier("ticket.md")) else "")]
-    if os.path.exists(dossier("retours.md")):
-        parts.append(section("Retours de l'humain", open(dossier("retours.md"), encoding="utf-8").read()))
-    r = load("cadrage.json")
-    body = json.dumps({"proposition": r.get("resultat"), "chemins": r.get("critique")}, ensure_ascii=False, indent=1)[:24000] \
-        if r else "ABSENT : poste en panne, fais son travail toi-même et dis-le dans decisions"
-    parts.append(section("Rapport du poste Plan (cadrage : compris, fichiers impactés, façons de faire du dépôt)", body))
-    out("".join(parts))
-
-
 def liste(items):
     return "\n".join(f"- {x}" for x in items if x) or "- (rien)"
 
@@ -704,7 +690,7 @@ def cmd_bilan():
 
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), argv[2:]
-    simple = {"releve": cmd_releve, "dossier": cmd_dossier, "existe": cmd_existe, "compris": cmd_compris, "tri_code": cmd_tri_code, "tri_tests": cmd_tri_tests, "bilan_code": cmd_bilan_code, "rattrape_code": cmd_rattrape_code, "bilan": cmd_bilan}
+    simple = {"releve": cmd_releve, "existe": cmd_existe, "compris": cmd_compris, "tri_code": cmd_tri_code, "tri_tests": cmd_tri_tests, "bilan_code": cmd_bilan_code, "rattrape_code": cmd_rattrape_code, "bilan": cmd_bilan}
     if cmd in simple:
         return simple[cmd]()
     if cmd == "prepare":
