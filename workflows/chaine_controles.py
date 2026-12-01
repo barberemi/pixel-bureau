@@ -3,6 +3,7 @@
 La chaîne est en trois scripts, chacun passé à Kronn en un argument `python3 -c` (Linux : 128 Kio au plus par argument) :
 chaine.py (dossier, postes, Code, bilan), chaine_controles.py (contrôles, aiguillage), chaine_pr.py (lanceur, PR, revue, retours, publication) ; le commun est dans _chaine.py, recopié dans chacun au rendu.
 
+  dossier                           # rapport du poste Plan (cadrage.json) et voisins du plan, pour le prompt de l'orchestrateur
   quoi                              # contrôles : fichiers touchés, postes à lancer (réglages et plan)
   missions | range                  # contrôles en parallèle : contexte, vérifications des règles, relevé de la doc ; rapports rangés
   bilan_controles                   # rapports des postes de contrôle : bloquants et avis
@@ -323,9 +324,80 @@ def tour_controles():
     write_json(dossier("controles_tours.json"), tours)
 
 
+VOISINS_MAX, VOISINS_RARE, VOISINS_NOMS = 20, 15, 300  # fichiers listés ; au-delà de 15 fichiers, un nom est trop courant
+VOISINS_HORS = (":!vendor", ":!node_modules", ":!*.lock", ":!*.min.*", ":!dist", ":!*.snap", ":!*.svg", ":!*.map", ":!.kronn")
+
+
+def noms_de(path, src):
+    """Les noms que porte un fichier du plan : déclarations, méthodes, littéraux qui ressemblent à une classe ou un
+    identifiant (CSS, template), modules importés, et son propre nom. Six lettres au moins : en dessous, des homonymes."""
+    noms = set(re.findall(r"(?:class|function|interface|enum|type|const|let|def|trait)\s+([A-Za-z_]\w{5,})", src))
+    noms |= set(re.findall(r"^\s*(?:(?:public|private|protected|static|async|readonly|abstract)\s+)*#?([a-zA-Z_]\w{7,})\s*[(=:<]", src, re.M))
+    noms |= set(re.findall(r"""['"`]([#.]?[a-zA-Z][\w-]{5,})['"`]""", src))
+    noms |= {m.split("/")[-1] for m in re.findall(r"""from\s+['"]([^'"]+)['"]""", src)}
+    noms |= set(re.findall(r"^use\s+[\w\\]+\\(\w{6,})\s*;", src, re.M))
+    noms.add(os.path.basename(path).split(".")[0])
+    return {n.lstrip("#.") for n in noms if len(n.lstrip("#.")) >= 6}
+
+
+def voisins(plan):
+    """Qui d'autre en parle : les fichiers que le plan ne modifie pas et qui citent les noms de ceux qu'il modifie (git grep
+    du mot entier), les plus liés d'abord (noms partagés, plus 3 dans le même dossier). Rend (classement, noms par fichier,
+    noms cherchés, noms trop courants). Rejeux du 2026-11-30 : un plan corrigeait une sous-classe et oubliait les trois
+    templates qui lient le même composant ; ce relevé les remonte dans les six premiers."""
+    noms, vus, courants = set(), {}, 0
+    for p in plan:
+        try:
+            with open(os.path.join(root(), p), encoding="utf-8", errors="replace") as fh:
+                src = fh.read(200_000)
+        except OSError:
+            continue
+        if not p.endswith(".md"):
+            noms |= noms_de(p, src)
+    cherches = sorted(noms, key=lambda n: (-len(n), n))[:VOISINS_NOMS]  # les plus longs d'abord : plus parlants
+    for n in cherches:
+        fs = [f for f in git("grep", "-l", "-w", "-F", "-e", n, "--", ".", *VOISINS_HORS).splitlines() if f]
+        if len(fs) > VOISINS_RARE:
+            courants += 1
+            continue
+        for f in fs:
+            if f not in plan:
+                vus.setdefault(f, set()).add(n)
+    dirs = {os.path.dirname(p) for p in plan if os.path.dirname(p)}
+    proche = lambda f: any(os.path.dirname(f) == d or os.path.dirname(f).startswith(d + "/") for d in dirs)  # noqa: E731
+    return sorted(vus, key=lambda f: (-(len(vus[f]) + (3 if proche(f) else 0)), f)), vus, len(cherches), courants
+
+
+def section_voisins(res):
+    fic = [f for f in (res or {}).get("fichiers") or [] if isinstance(f, dict) and f.get("chemin")]
+    plan = [f["chemin"] for f in fic if f.get("action") in ("modifier", "supprimer")]
+    if not plan:
+        return ""
+    rang, vus, n, courants = voisins(plan)
+    lus = {f["chemin"] for f in fic if f.get("action") == "lire"}
+    lignes = [f"- {f}" + (" (lu par le Plan)" if f in lus else "") + " : " + ", ".join(sorted(vus[f], key=lambda x: (-len(x), x))[:5]) for f in rang[:VOISINS_MAX]]
+    tete = (f"Fichiers que le plan ne modifie pas et qui citent les noms de ceux qu'il modifie ({n} noms cherchés, {courants} trop courants écartés). "
+            + (f"Les {VOISINS_MAX} plus liés sur {len(rang)} :" if len(rang) > VOISINS_MAX else "Les plus liés d'abord :"))
+    return section("Voisins du plan (0 token, à trancher)", tete + "\n" + "\n".join(lignes) if lignes else "aucun fichier hors du plan ne cite ses noms")
+
+
+def cmd_dossier():
+    """Le dossier pour l'orchestrateur, dans son prompt : il n'a aucun fichier à lire (essai du 2026-10-30 : une lecture
+    du dossier par l'agent a été coupée par les garde-fous de l'API)."""
+    parts = [perimetre(), lecture(), rejoue(), non_fiable(), section("Ticket", open(dossier("ticket.md"), encoding="utf-8").read() if os.path.exists(dossier("ticket.md")) else "")]
+    if os.path.exists(dossier("retours.md")):
+        parts.append(section("Retours de l'humain", open(dossier("retours.md"), encoding="utf-8").read()))
+    r = load("cadrage.json")
+    body = json.dumps({"proposition": r.get("resultat"), "chemins": r.get("critique")}, ensure_ascii=False, indent=1)[:24000] \
+        if r else "ABSENT : poste en panne, fais son travail toi-même et dis-le dans decisions"
+    parts.append(section("Rapport du poste Plan (cadrage : compris, fichiers impactés, façons de faire du dépôt)", body))
+    parts.append(section_voisins((r or {}).get("resultat")))
+    out("".join(parts))
+
+
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), argv[2:]
-    simple = {"missions": cmd_missions, "range": cmd_range, "quoi": cmd_quoi, "bilan_controles": cmd_bilan_controles, "aiguillage": cmd_aiguillage, "fin_essai": cmd_fin_essai, "retours_local": cmd_retours_local}
+    simple = {"dossier": cmd_dossier, "missions": cmd_missions, "range": cmd_range, "quoi": cmd_quoi, "bilan_controles": cmd_bilan_controles, "aiguillage": cmd_aiguillage, "fin_essai": cmd_fin_essai, "retours_local": cmd_retours_local}
     if cmd in simple:
         return simple[cmd]()
     sys.exit(f"sous-commande inconnue : {cmd!r}")

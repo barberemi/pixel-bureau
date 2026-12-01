@@ -14,7 +14,7 @@ BASE = json.loads(Path(os.path.join(ROOT, "tests", "fixtures", "bureau.config.js
 TPL = templates.load_templates()
 KEYS = [k for k in templates.TEMPLATES if k.startswith("impl")]
 SEP = "\n===SEP===\n"
-CTRL_CMDS = ('missions', 'range', 'quoi', 'bilan_controles', 'aiguillage', 'fin_essai', 'retours_local')  # sous-commandes de chaine_controles.py
+CTRL_CMDS = ('dossier', 'missions', 'range', 'quoi', 'bilan_controles', 'aiguillage', 'fin_essai', 'retours_local')  # sous-commandes de chaine_controles.py
 PR_CMDS = ('lance', 'pousse', 'pr', 'pret', 'reviewers', 'fin', 'revue_prep', 'retours_pr', 'repasse', 'revue_locale', 'retours_synchro', 'recap')  # sous-commandes de chaine_pr.py ; les autres : chaine.py
 TICKET = {"key": "AB-12", "fields": {"summary": "Bouton partager sur la fiche", "description": "Ajouter un bouton partager.",
                                      "components": [{"name": "site"}], "issuetype": {"name": "Story"}}}
@@ -311,6 +311,58 @@ class ChaineScriptTest(unittest.TestCase):
         code, outp = self.sh("prepare", "AB-12", "plan", "run1", stdin=json.dumps(TICKET))
         self.assertEqual(code, 0, outp)
         self.assertEqual(self.dossier("etat.json")["repo"], "dm/site")
+
+    def test_dossier_lists_the_neighbours_of_the_plan(self):
+        """Qui d'autre en parle : les fichiers hors du plan qui citent les noms de ceux qu'il modifie, les plus liés d'abord,
+        sans les noms trop courants. Rejeux du 2026-11-30 : le plan corrigeait une sous-classe et oubliait la classe de
+        base et les templates qui lient le même composant ; l'orchestrateur ne voyait que les fichiers du plan."""
+        self.prepare()
+        files = {
+            "assets/Weather/WeatherSearch.ts": "import {AbstractSearch} from '../Search/AbstractSearch';\nexport class WeatherSearch extends AbstractSearch {\n"
+                                               "  rattrapeLaSaisie() { find('.c-search-form__input'); add('is-loading-state'); }\n}\n",
+            "assets/Search/AbstractSearch.ts": "export abstract class AbstractSearch {\n  initAwesomplete() {}\n}\n",
+            "assets/Search/Search.ts": "import {AbstractSearch} from './AbstractSearch';\nexport class Search extends AbstractSearch {}\n",
+            "templates/search_weather.html.twig": '<input class="c-search-form__input awesomplete">\n',
+            "templates/footer.html.twig": "<footer>rien à voir</footer>\n",
+            "tests/WeatherSearch.test.ts": "import {WeatherSearch} from '../assets/Weather/WeatherSearch';\n",
+            "vendor/lib/copy.ts": "class WeatherSearch {}\n",
+            **{f"assets/autres/a{i}.ts": "add('is-loading-state');\n" for i in range(16)}}  # is-loading-state : trop courant
+        for rel, body in files.items():
+            Path(self.wt, rel).parent.mkdir(parents=True, exist_ok=True)
+            Path(self.wt, rel).write_text(body)
+        subprocess.run(["git", "add", "-A"], cwd=self.wt, check=True)
+        prop = {"resume": "r", "comprehension": "c", "criteres_acceptation": ["a"], "questions": [],
+                "fichiers": [{"chemin": "assets/Weather/WeatherSearch.ts", "action": "modifier"}, {"chemin": "assets/Search/AbstractSearch.ts", "action": "lire"},
+                             {"chemin": "docs/neuf.md", "action": "creer"}]}
+        self.sh("rapport", "cadrage", stdin=json.dumps(prop) + SEP + "null")
+        code, dos = self.sh("dossier")
+        self.assertEqual(code, 0, dos)
+        v = dos[dos.index("## Voisins du plan"):]
+        lignes = [x for x in v.splitlines() if x.startswith("- ")]
+        chemins = [x[2:].split(" ")[0] for x in lignes]
+        self.assertEqual(set(chemins), {"assets/Search/AbstractSearch.ts", "assets/Search/Search.ts", "templates/search_weather.html.twig", "tests/WeatherSearch.test.ts"})
+        self.assertNotIn("assets/Weather/WeatherSearch.ts", chemins)  # le plan le modifie déjà
+        self.assertIn("- assets/Search/AbstractSearch.ts (lu par le Plan) : AbstractSearch", v)  # lu, pas modifié : à trancher quand même
+        self.assertIn("c-search-form__input", next(x for x in lignes if "search_weather" in x))  # un template, par sa classe CSS
+        self.assertNotIn("vendor/", v)
+        self.assertNotIn("is-loading-state", v)
+        self.assertNotIn("assets/autres/", v)
+        self.assertIn("1 trop courants écartés", v)
+        self.assertLess(dos.index("Rapport du poste Plan"), dos.index("## Voisins du plan"))
+        # un plan qui ne modifie rien d'existant : pas de section ; aucun voisin : dit
+        self.sh("rapport", "cadrage", stdin=json.dumps({**prop, "fichiers": [{"chemin": "docs/neuf.md", "action": "creer"}]}) + SEP + "null")
+        self.assertNotIn("Voisins du plan", self.sh("dossier")[1])
+        self.sh("rapport", "cadrage", stdin=json.dumps({**prop, "fichiers": [{"chemin": "templates/footer.html.twig", "action": "modifier"}]}) + SEP + "null")
+        self.assertIn("aucun fichier hors du plan ne cite ses noms", self.sh("dossier")[1])
+
+    def test_the_orchestrator_is_told_to_settle_the_neighbours(self):
+        for key in ("impl_chain", "impl_rejeu"):
+            st = steps(key)
+            self.assertIn("Tranche les voisins", st["orchestrateur_plan"]["prompt_template"], key)
+            self.assertIn("workflows/chaine_controles.py", st["dossier"]["exec_args"][1] if "@@" in st["dossier"]["exec_args"][1] else "workflows/chaine_controles.py")
+            self.assertEqual(st["dossier"]["exec_timeout_secs"], 180)
+        raw = json.loads(Path(ROOT, "workflows", "templates", "impl_chain.json").read_text())["definition"]["steps"]
+        self.assertEqual(next(s for s in raw if s["name"] == "dossier")["exec_args"][1], "@@script:workflows/chaine_controles.py@@")
 
     def test_each_poste_reads_its_lessons_from_the_team_memory(self):
         """Mémoire du soir : la fiche impl (dossier par défaut, sous HOME) dans le dossier de chaque poste, ses lignes
