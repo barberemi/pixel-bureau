@@ -28,8 +28,9 @@ import assemble  # noqa: E402  (roster du profil d'équipe)
 IMPL_POSTES = ("cadrage", "code", "tests", "revue_pr", "retours", "livraison", "publication")
 _C, _CC, _CP = ({"chaine": "workflows/chaine.py"}, {"chaine_controles": "workflows/chaine_controles.py"},
                 {"chaine_pr": "workflows/chaine_pr.py"})
-IMPL_SCRIPTS = {"cadrage": _C, "code": _C, "tests": _C, "revue_pr": _CP, "retours": {**_CC, **_CP}, "livraison": {**_C, **_CP},
-                "publication": _CP, "controles": _CC, "chain": {**_C, **_CC}, "lanceur": _CP}
+_CR = {"chaine_repro": "workflows/chaine_repro.py"}  # le test rouge d'abord (poste Plan) et le résumé de la gate du plan
+IMPL_SCRIPTS = {"cadrage": {**_C, **_CR}, "code": _C, "tests": _C, "revue_pr": _CP, "retours": {**_CC, **_CP}, "livraison": {**_C, **_CP},
+                "publication": _CP, "controles": _CC, "chain": {**_C, **_CC, **_CR}, "lanceur": _CP}
 # postes de l'investigation Support (#62) : un sous-workflow chacun, appelés par le parent support dans cet ordre
 SUPPORT_POSTES = ("tri", "logs", "cause", "reponse", "relecture")
 # salle de rédaction (2e étage) : les postes du modèle ticket (un sous-workflow chacun), puis un sous-workflow par ticket
@@ -250,7 +251,7 @@ def owner_name(cfg):
 _VERSION = {}
 
 
-CHAINE_COMMUNS = ("workflows/_chaine.py", "workflows/_noms.py")  # recopiés au rendu dans les scripts de la chaîne
+CHAINE_COMMUNS = ("workflows/_chaine.py", "workflows/_noms.py", "workflows/_repro.py")  # recopiés au rendu dans les scripts de la chaîne
 
 
 def impl_version(carnet=False):
@@ -299,10 +300,10 @@ def review_version():
 _RV_VERSION = {}
 
 
-LIB_IMPORT = re.compile(r"^from (_lib|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia) import [\w, *]+(?:  #.*)?$", re.M)
+LIB_IMPORT = re.compile(r"^from (_lib|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro) import [\w, *]+(?:  #.*)?$", re.M)
 # la chaîne d'implémentation : trois scripts et leur commun (_chaine.py, recopié dans chacun). Kronn passe un script en un
 # seul argument « python3 -c » : sous Linux, 128 Kio au plus (MAX_ARG_STRLEN) ; ils ne reçoivent que leur part de la config
-CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py")
+CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py", "workflows/chaine_repro.py")
 CHAINE_CFG = ("impl", "models", "github", "kronn", "rhythm", "workflows", "actions", "memoire")  # memoire : _memoire.py
 REVIEW_CFG = ("review", "jira", "kronn", "models", "rhythm", "workflows", "actions", "github", "memoire")
 PART_CHAINE = CHAINE_SCRIPTS + ("workflows/rejeu.py",)  # la part de la config de la chaîne (le rejeu y ajoute la sienne)
@@ -688,6 +689,8 @@ def render(tpl, cfg):
 # Réglage impl.postes.<rôle> du pack ou de la config : agent (ClaudeCode, CopilotCli, Codex…), tier, model, skills (ajoutés).
 IMPL_AGENTS = {
     "cadrage": ("reasoning", ["bureau:exigences"]),  # 📋 Plan : compris, fichiers impactés, façons de faire ; ta gate du plan tient lieu de critique
+    # 🧪 Reproduction (étape du poste Plan, correctifs seulement) : écrit les tests qui échouent à cause du défaut, avant le plan des lots
+    "repro": ("default", ["testing", "bureau:tests"]),
     "orchestrateur": ("default", []),  # en reasoning, Opus 5.5 a coupé deux fois (filtre reasoning_extraction)
     "code": ("reasoning", ["verification-before-completion"]), "code.relecture": ("default", []),
     # règles, sécurité, perf · a11y, besoin et doc : une étape, un sous-agent par poste, en même temps (Kronn ne lance pas

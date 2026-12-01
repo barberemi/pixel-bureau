@@ -14,6 +14,7 @@ import fnmatch, hashlib, json, os, re, subprocess, sys, time
 from _lib import CFG, get, read_json, send, write_json, write_text
 from _chaine import *  # noqa: F401,F403  (recopié au rendu, comme _lib)
 from _noms import introuvables  # noqa: F401  (recopié au rendu)
+from _repro import repro_lignes, repro_md  # noqa: F401  (recopié au rendu)
 from _memoire import MEM_MAX, MEM_TITRE, memoire_actifs, memoire_lignes  # noqa: F401  (recopié au rendu)
 
 PARALLELES = ("regles", "securite", "perf", "besoin", "doc")  # en lecture seule : sous-agents d'une même étape, en même temps
@@ -398,6 +399,7 @@ def cmd_dossier():
     body = json.dumps({"proposition": r.get("resultat"), "chemins": r.get("critique")}, ensure_ascii=False, indent=1)[:24000] \
         if r else "ABSENT : poste en panne, fais son travail toi-même et dis-le dans decisions"
     parts.append(section("Rapport du poste Plan (cadrage : compris, fichiers impactés, façons de faire du dépôt)", body))
+    parts.append(repro_md())
     parts.append(section_voisins((r or {}).get("resultat")))
     out("".join(parts))
 

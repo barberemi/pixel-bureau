@@ -236,6 +236,15 @@
         "items": {
          "type": "string"
         }
+       },
+       "correctif": {
+        "type": "boolean"
+       },
+       "symptomes": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
        }
       },
       "required": [
@@ -252,7 +261,7 @@
      "type": "Agent"
     },
     "description": "📋 Plan : compréhension et questions, fichiers impactés, façons de faire du dépôt ; ta gate du plan tient lieu de critique.",
-    "prompt_template": "Tu es le poste 📋 Plan d'une chaîne d'implémentation. Avant le code, tu fais seul trois choses : comprendre le ticket, trouver où le changement passe dans le dépôt, relever comment le dépôt fait déjà. L'orchestrateur en tire les lots, l'humain valide le tout à sa gate. Tu ne codes rien et ne modifies aucun fichier.\n\n{{steps.entree.data.stdout ?? \"(absent)\"}}\n\n## Relevé du dépôt (0 token, à vérifier)\n{{steps.releve.data.stdout ?? \"(absent)\"}}\n\n## Ta mission\n1. **Comprendre.** Lis le ticket ci-dessus, puis la doc du dépôt : `docs/AGENTS.md` d'abord s'il existe (il dit quoi charger), puis seulement les fichiers de `docs/` utiles à CE ticket (3 au plus), `CLAUDE.md` ou `AGENTS.md` à la racine sinon. Reformule le besoin (`comprehension`), le périmètre (`inclus`, `exclus`) et des critères d'acceptation vérifiables, dans les mots du ticket (skill « Bureau · conformité au ticket » : ce sont les exigences que 🎯 Besoin et la revue vérifieront).\n2. **Questions à trancher.** Ce que le dépôt peut trancher (un fichier, une classe, un flag, un format existe-t-il ?) n'est PAS une question : cherche-le (grep, lecture) et écris la réponse dans `comprehension`. `bloquante` = true seulement pour un choix produit ou métier que seul un humain peut faire, qui change ce qu'on code, sans hypothèse raisonnable ; donne toujours l'`hypothese` que tu prendrais sans réponse. Une question déjà répondue dans les retours de l'humain n'est plus posée.\n3. **Où le changement passe.** Pars du relevé, lis le code, suis les appels : `fichiers` = chaque fichier à modifier, créer ou supprimer, et ceux à lire pour comprendre (`action` = lire), avec son rôle ; chemins relatifs à la racine, qui doivent exister sauf `creer`. `modules` et `donnees` touchés (tables, API, caches, configs, traductions), un graphe `mermaid` (flowchart) court, `zones_risque` (code partagé, régression possible).\n   **Un correctif : où vit le défaut.** Avant de choisir les fichiers, remonte du symptôme à sa cause : quel code porte le comportement fautif ? S'il est partagé (classe de base, helper, template ou composant commun, mécanisme global), dis-le dans `comprehension`, liste dans `zones_risque` qui d'autre s'en sert (`git grep`) et corrige par défaut là où vit le défaut : « c'est partagé » n'est pas une raison de corriger ailleurs, c'est une raison de vérifier les autres usages. Corriger dans un seul héritier ou appelant est un `choix` à écrire, avec sa raison et ce que gardent les autres. Une cause déduite du code sans être observée est une hypothèse : écris-la dans `risques` avec le test qui la prouverait. Un symptôme que le ticket cite (une action qui ne marche pas, une erreur) ne va dans `exclus` qu'avec sa raison, vérifiée dans le dépôt.\n4. **Comment le dépôt fait.** Pour chaque décision de structure que le ticket impose (où mettre le code, quelle abstraction, quoi réutiliser), cherche un cas voisin dans le dépôt et imite-le : `choix` (2 à 6 : `sujet`, `decision` en citant le fichier voisin, `pourquoi`, `alternatives`). N'introduis un pattern que si une douleur réelle le justifie (YAGNI, ne pas réimplémenter le framework). `a_eviter` : les pièges vus dans le dépôt.\n5. `docs_lues` : les fichiers lus ; `risques` : ce qui peut mal tourner.\n6. `concerne` : true par défaut. Si une section « Périmètre de ce bureau » est présente et qu'aucune part du ticket ne revient à CE dépôt (le travail est tout entier dans un dépôt sœur), `concerne` = false et `hors_perimetre` dit pourquoi en une phrase, après avoir vérifié dans le dépôt.\n\nSi des retours de l'humain sont présents, ils priment : reprends ton rapport précédent (s'il est dans le contexte) et corrige ce qu'ils demandent, sans tout refaire.\n\nÉcris tout en français (les noms de code restent tels quels).\n\nRéponds par le JSON demandé, complet, sans texte autour.",
+    "prompt_template": "Tu es le poste 📋 Plan d'une chaîne d'implémentation. Avant le code, tu fais seul trois choses : comprendre le ticket, trouver où le changement passe dans le dépôt, relever comment le dépôt fait déjà. L'orchestrateur en tire les lots, l'humain valide le tout à sa gate. Tu ne codes rien et ne modifies aucun fichier.\n\n{{steps.entree.data.stdout ?? \"(absent)\"}}\n\n## Relevé du dépôt (0 token, à vérifier)\n{{steps.releve.data.stdout ?? \"(absent)\"}}\n\n## Ta mission\n1. **Comprendre.** Lis le ticket ci-dessus, puis la doc du dépôt : `docs/AGENTS.md` d'abord s'il existe (il dit quoi charger), puis seulement les fichiers de `docs/` utiles à CE ticket (3 au plus), `CLAUDE.md` ou `AGENTS.md` à la racine sinon. Reformule le besoin (`comprehension`), le périmètre (`inclus`, `exclus`) et des critères d'acceptation vérifiables, dans les mots du ticket (skill « Bureau · conformité au ticket » : ce sont les exigences que 🎯 Besoin et la revue vérifieront).\n2. **Questions à trancher.** Ce que le dépôt peut trancher (un fichier, une classe, un flag, un format existe-t-il ?) n'est PAS une question : cherche-le (grep, lecture) et écris la réponse dans `comprehension`. `bloquante` = true seulement pour un choix produit ou métier que seul un humain peut faire, qui change ce qu'on code, sans hypothèse raisonnable ; donne toujours l'`hypothese` que tu prendrais sans réponse. Une question déjà répondue dans les retours de l'humain n'est plus posée.\n3. **Où le changement passe.** Pars du relevé, lis le code, suis les appels : `fichiers` = chaque fichier à modifier, créer ou supprimer, et ceux à lire pour comprendre (`action` = lire), avec son rôle ; chemins relatifs à la racine, qui doivent exister sauf `creer`. `modules` et `donnees` touchés (tables, API, caches, configs, traductions), un graphe `mermaid` (flowchart) court, `zones_risque` (code partagé, régression possible).\n   **Un correctif : où vit le défaut.** Avant de choisir les fichiers, remonte du symptôme à sa cause : quel code porte le comportement fautif ? S'il est partagé (classe de base, helper, template ou composant commun, mécanisme global), dis-le dans `comprehension`, liste dans `zones_risque` qui d'autre s'en sert (`git grep`) et corrige par défaut là où vit le défaut : « c'est partagé » n'est pas une raison de corriger ailleurs, c'est une raison de vérifier les autres usages. Corriger dans un seul héritier ou appelant est un `choix` à écrire, avec sa raison et ce que gardent les autres. Une cause déduite du code sans être observée est une hypothèse : écris-la dans `risques` avec le test qui la prouverait. Un symptôme que le ticket cite (une action qui ne marche pas, une erreur) ne va dans `exclus` qu'avec sa raison, vérifiée dans le dépôt.\n4. **Comment le dépôt fait.** Pour chaque décision de structure que le ticket impose (où mettre le code, quelle abstraction, quoi réutiliser), cherche un cas voisin dans le dépôt et imite-le : `choix` (2 à 6 : `sujet`, `decision` en citant le fichier voisin, `pourquoi`, `alternatives`). N'introduis un pattern que si une douleur réelle le justifie (YAGNI, ne pas réimplémenter le framework). `a_eviter` : les pièges vus dans le dépôt.\n5. `docs_lues` : les fichiers lus ; `risques` : ce qui peut mal tourner.\n6. `correctif` : true si le ticket répare un comportement fautif (quelque chose qui devrait marcher et ne marche pas), quel que soit son type dans Jira ; false pour une fonctionnalité, une évolution ou du rangement. Si true, `symptomes` = chaque symptôme que le ticket décrit, un par ligne, dans ses mots : ce que fait l'utilisateur, ce qu'il voit, ce qu'il devrait voir. Un test de reproduction sera écrit pour chacun avant le correctif.\n7. `concerne` : true par défaut. Si une section « Périmètre de ce bureau » est présente et qu'aucune part du ticket ne revient à CE dépôt (le travail est tout entier dans un dépôt sœur), `concerne` = false et `hors_perimetre` dit pourquoi en une phrase, après avoir vérifié dans le dépôt.\n\nSi des retours de l'humain sont présents, ils priment : reprends ton rapport précédent (s'il est dans le contexte) et corrige ce qu'ils demandent, sans tout refaire.\n\nÉcris tout en français (les noms de code restent tels quels).\n\nRéponds par le JSON demandé, complet, sans texte autour.",
     "_poste": "cadrage",
     "retry": {
      "max_retries": 1,
@@ -280,6 +289,139 @@
     ],
     "exec_timeout_secs": 30,
     "exec_stdin": "{{steps.propose.data_json ?? \"null\"}}"
+   },
+   {
+    "name": "repro",
+    "agent": "ClaudeCode",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "step_type": {
+     "type": "Exec"
+    },
+    "exec_command": "python3",
+    "description": "Le test rouge d'abord : contexte du poste 🧪 Reproduction quand le poste Plan dit que le ticket est un correctif (0 token) ; sinon, ou impl.repro à false : code 5, droit au rapport.",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/chaine_repro.py@@",
+     "repro"
+    ],
+    "exec_timeout_secs": 60,
+    "exec_stdin": "{{steps.propose.data_json ?? \"null\"}}",
+    "on_result": [
+     {
+      "contains": "exit_5",
+      "action": {
+       "type": "Goto",
+       "step_name": "rapport"
+      }
+     }
+    ]
+   },
+   {
+    "name": "reproduit",
+    "agent": "ClaudeCode",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "TypedSchema",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "resume": {
+        "type": "string"
+       },
+       "tests": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "fichier": {
+           "type": "string"
+          },
+          "symptome": {
+           "type": "string"
+          },
+          "echec": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       "non_reproduits": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "symptome": {
+           "type": "string"
+          },
+          "pourquoi": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       "cause_observee": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "resume",
+       "tests"
+      ]
+     },
+     "on_invalid": "Continue"
+    },
+    "step_type": {
+     "type": "Agent"
+    },
+    "description": "🧪 Reproduction (correctifs seulement) : écrit et commite les tests qui échouent à cause du défaut, avant le plan des lots ; ne corrige rien.",
+    "prompt_template": "Tu es le poste 🧪 Reproduction d'une chaîne d'implémentation. Le ticket est un correctif. Avant qu'un plan de correction soit arrêté, tu prouves que le défaut se déclenche : tu écris les tests qui échouent aujourd'hui à cause de lui. Tu ne corriges rien : tu ne modifies aucun fichier hors des tests.\n\n{{steps.repro.data.stdout ?? \"(absent)\"}}\n\n## Ta mission\n1. **Un test par symptôme.** Pour chaque symptôme du ticket (la liste du poste Plan, complétée par ta lecture du ticket), écris un test qui décrit le comportement attendu une fois le défaut corrigé. Il doit donc échouer aujourd'hui.\n2. **Au plus près du vrai.** Exerce le chemin que suit l'utilisateur : le vrai template ou le vrai balisage rendu, la vraie classe, la vraie configuration, les vraies librairies quand elles se chargent dans les tests. Ne remplace jamais par un mock la partie qui porte le défaut : un test qui ne passe que par des doublures ne reproduit rien. La compréhension du poste Plan est une hypothèse : ton test part du symptôme, pas de la cause supposée.\n3. **Rouge pour la bonne raison.** Lance chaque test, ciblé sur son fichier. Il doit échouer sur l'assertion qui porte le symptôme, pas sur une erreur d'import, de configuration ou d'environnement. Note le message d'échec dans `echec`.\n4. **S'il passe déjà**, le défaut n'est pas là où tu le cherches : ne force rien. Cherche ce qui manque à ton test pour ressembler à la vraie page (un autre fichier qui lie le même composant : template, style, config, script chargé à côté, librairie qui s'accroche à une classe ou à un sélecteur) et recommence, deux fois au plus. Toujours vert : retire ce test et range le symptôme dans `non_reproduits`, avec ce que tu as essayé. N'écris jamais un test complaisant, qui échoue par construction.\n5. **Comme le dépôt.** Imite les tests voisins : emplacement, nommage, helpers, fixtures. Trois fichiers de test au plus, courts. Pas de commentaire qui cite le ticket.\n6. **Commite les tests seuls** : `git add` de tes fichiers de test (jamais `.kronn/`), puis `git commit --no-verify -s -m \"test(<portée>): {{ticket}} reproduit <le symptôme>\"`. Ne pousse pas, ne change pas de branche.\n7. `cause_observee` : ce que les tests rouges et tes essais montrent de la cause, en deux phrases, et si cela confirme ou contredit la compréhension du poste Plan.\n\n`tests` : un élément par fichier de test gardé, `{fichier, symptome, echec}`, chemin relatif à la racine du dépôt. `non_reproduits` : `{symptome, pourquoi}`. Après toi, le Bureau relance tes fichiers sur le code de départ : un test vert y est signalé à l'humain comme « pas reproduit ».\n\nÉcris tout en français (les noms de code restent tels quels).\n\nRéponds par le JSON demandé, complet, sans texte autour.",
+    "_poste": "repro",
+    "retry": {
+     "max_retries": 1,
+     "backoff": "exponential"
+    },
+    "agent_settings": {
+     "tools": {
+      "cli": [
+       "Bash",
+       "Read",
+       "Edit",
+       "Write",
+       "Grep",
+       "Glob"
+      ],
+      "kronn_internal": []
+     }
+    }
+   },
+   {
+    "name": "rouge",
+    "agent": "ClaudeCode",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "step_type": {
+     "type": "Exec"
+    },
+    "exec_command": "python3",
+    "description": "Les tests de reproduction lancés sur le code de départ par les commandes du dépôt (0 token) : chacun doit être rouge ; vert = pas reproduit, dit à ta gate du plan.",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/chaine_repro.py@@",
+     "rouge"
+    ],
+    "exec_timeout_secs": 1800,
+    "exec_stdin": "{{steps.reproduit.data_json ?? \"null\"}}"
    },
    {
     "name": "rapport",
