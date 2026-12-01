@@ -184,7 +184,7 @@ function rtRoom(r,i,now,people){
     ctx.fillStyle='rgba(20,22,30,.35)';ctx.fillRect(z.x0+4,z.y0+4,z.w-8,z.h-8);
     let zk=0;RT_POSTES.forEach((p,j)=>{if(p.gate)return;const {x,y}=z.pts[j];
       if(!lvSeated(RT_LV,rtCrewId(i,p.k))){rtLate(people,()=>atDesk(x,y-6,false),y);return;}
-      const a=atWorker(i*7+j,x,y,'down',false,p.n,null);if(!a)return;a._st={st:'idle'};a.pose='type';const k=zk++;
+      const a=atWorker(i*7+j,x,y,'down',false,p.n,null);if(!a)return;a._st={st:'idle'};a.pose='type';a.coiffe=true;const k=zk++;
       people.push([a,null,false,()=>{rtKit(ctx,x,y,'down');atDesk(x,y-6,false);lvZz(x,y,k,now);}]);atHitRt('agent',x-16,y-56,32,60,{i,k:p.k});});
     if(!lv)rtLate(people,()=>atPill(zk?'💤 Libre : ils somnolent à leur poste':'libre',z.x0+z.w/2,zk?z.y0+4.7*T:z.y0+z.h/2+18,'#1c2440','#bfe6ff',`bold 12px ${FONT_MONO}`),1);
     if(lv&&lv.carton)rtLate(people,()=>{ctx.save();ctx.globalAlpha=lv.carton;atCarton(z.pts[RT_POSTES.length-1].x,z.ry+.2*T,null);ctx.restore();},z.ry+1);
@@ -201,7 +201,7 @@ function rtRoom(r,i,now,people){
     const id=rtCrewId(i,p.k), pop=lvPop(RT_LV,id,s==='ok',now);
     if(!lvSeated(RT_LV,id)){rtLate(people,()=>atDesk(x,y-6,false),y);return;} // il monte encore : le bureau éteint
     const a=atWorker(i*7+j,x,y,'down',s==='err',p.n,null);if(!a)return;
-    a._st={st:s==='run'?'work':s==='err'?'error':'idle'};a.pose='type';
+    a._st={st:s==='run'?'work':s==='err'?'error':'idle'};a.pose='type';a.coiffe=true;
     const desk=()=>atDesk(x,y-6,s==='run'||s==='err',s==='err'?'#ff9a8a':null);
     if(!s){people.push([{pos:{x,y}},null,false,()=>{const g=atLayer();atDrawInto(g,a,now);rtKit(g,x,y,'down');ctx.save();ctx.globalAlpha=.38;ctx.filter='grayscale(1)';ctx.drawImage(AT_OFF,0,0);ctx.restore();desk();}]);} // là, pas encore lancé : gris
     else{if(s==='run'){const gl=ctx.createRadialGradient(x,y-24,4,x,y-24,46);gl.addColorStop(0,'rgba(255,246,190,.6)');gl.addColorStop(1,'rgba(255,246,190,0)');ctx.fillStyle=gl;ctx.fillRect(x-48,y-72,96,96);RT_LIT.push({x,y});}

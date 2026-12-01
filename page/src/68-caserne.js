@@ -203,10 +203,11 @@ function csHelmet(g,x,y,dir,chief){
   R(g,hx-6,hy-8,3,5,'#f4f7fa');R(g,hx-1,hy-11,2,11,'#9aa2ac');
   if(dir!=='up')R(g,hx-10,hy-2,20,3,'#d9b44a');
   if(chief){R(g,hx-11,hy-5,22,2,'#d0392b');R(g,hx-2,hy-14,4,4,'#f2d22a');}
+  themeHat(g,hx,hy-(chief?12:9),dir,x); // 46-themes.js : le chapeau du thème, sur le casque
 }
 // un pompier : s = ok (a travaillé, ✓), run (au travail, halo), err (en panne), wait (attend son tour, gris), idle (de garde)
 function csPompier(k,x,y,s,dir){
-  return {key:'cs_'+k,sprite:'cs_pomp'+(k%CS_CREW.length),name:'Pompier',person:false,family:'jour',pos:{x,y},tile:null,dir:dir||'down',moving:false,pose:'stand',present:true,
+  return {key:'cs_'+k,sprite:'cs_pomp'+(k%CS_CREW.length),name:'Pompier',person:false,family:'jour',pos:{x,y},tile:null,dir:dir||'down',moving:false,pose:'stand',present:true,coiffe:true,
     phase:(k*.37)%1,_st:{st:s==='run'?'work':s==='err'?'error':'idle'}};
 }
 function csGrey(c,now,f){ // attend son tour : la silhouette grise, comme au 1er étage (f : fondu à l'arrivée)
@@ -377,7 +378,7 @@ function csCaptain(slots,now,dt,people){
   // son dessin de capitaine : captain_sprite de la personne du boss (roster du pack) s'il est réglé et embarqué, sinon le sien
   // avec le casque du chef ; il garde son nom, sa fiche et son rôle
   const look=csCaptainSprite(boss);
-  const c=Object.assign(Object.create(Object.getPrototypeOf(boss)),boss,{pos:{x:p.x,y:p.y},tile:null,dir,moving:!arrived,pose:'stand',present:true,_st:{st:target==null?'idle':'gate'},sprite:look||boss.sprite});
+  const c=Object.assign(Object.create(Object.getPrototypeOf(boss)),boss,{pos:{x:p.x,y:p.y},tile:null,dir,moving:!arrived,pose:'stand',present:true,_st:{st:target==null?'idle':'gate'},sprite:look||boss.sprite,coiffe:!look});
   people.push([c,null,false,()=>{if(!look)csHelmet(ctx,p.x,p.y,dir,true);
     if(!home_)atPill(boss.name+' · capitaine',p.x,p.y+16,'#8a1f17','#fff',`bold 12px ${FONT_UI}`);
     if(arrived&&target!=null)atBubble(p.x,p.y-66,'✋ j\'ouvre la vanne ?',WAIT_TXT);}]);
