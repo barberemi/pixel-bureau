@@ -207,6 +207,32 @@ class MemoireTest(unittest.TestCase):
         self.assertEqual(self.run_("propose", stdin=json.dumps({"fiches": [{"nom": "ticket", "contenu": "- x", "pourquoi": ""}]}),
                                    workflows=["revue"]).returncode, 3, "fiche d'un workflow éteint")
 
+    def test_a_promotion_aimed_at_a_sheet_writes_nothing_and_the_gate_says_so(self):
+        self.fiche("ticket", "Ancienne leçon")
+        promos = [{"lecon": "[redaction] Décris les cas limites d'une requête lancée pendant la saisie", "cible": "ticket", "pourquoi": "revenu"},
+                  {"lecon": "Relis chaque attente sortie d'un délai global", "cible": "Fiche `impl`", "pourquoi": "rejeu"},
+                  *({"lecon": f"Règle du dépôt {i}", "cible": "docs/coding-rules.md", "pourquoi": "nette"} for i in range(4))]
+        r = self.run_("propose", stdin=json.dumps({"fiches": [], "promotions": promos, "resume": "Trois leçons de rédaction."}))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        gate = r.stdout
+        self.assertTrue(gate.startswith("🟠 À GRAVER · Mémoire du soir du "), gate[:80])
+        self.assertEqual(gate.splitlines()[1], "Aucune fiche ne change, 0 leçon à valider : Trois leçons de rédaction.", "la bulle du marchand lit toujours le compte")
+        self.assertIn("◦ ⚠ 3 à graver · ⚠ 2 mal rangées · ⚠ 1 avis", gate)
+        self.assertIn("⚠ 2 leçon(s) rangée(s) en « à graver » alors qu'elle(s) vise(nt) une fiche de la mémoire (ticket, Fiche `impl`)", gate)
+        self.assertIn("▶ Rien à écrire dans les fiches : on passe à la suite ?", gate)
+        self.assertIn("✅ Approuver : aucune fiche n'est réécrite ; ce qui est à graver reste à faire toi-même, en PR", gate)
+        self.assertNotIn("les fiches sont réécrites", gate)
+        self.assertIn("⚠ Écrite nulle part : [redaction] Décris les cas limites d'une requête lancée pendant la saisie → fiche ticket", gate)
+        p = json.loads(Path(self.mem, "proposition.json").read_text())
+        self.assertEqual([x["lecon"] for x in p["promotions"]], ["Règle du dépôt 0", "Règle du dépôt 1", "Règle du dépôt 2"],
+                         "trois au plus, comme le dit le prompt ; celles qui visent une fiche n'en sont pas")
+        self.assertEqual(p["fiches"], {})
+        seule = self.run_("propose", stdin=json.dumps({"fiches": [], "promotions": promos[:1], "resume": "x"}))
+        self.assertEqual(seule.returncode, 0, "une leçon mal rangée garde la gate ouverte : sans elle, le run finirait sans rien dire")
+        self.assertIn("Approuver : aucune fiche n'est réécrite\n", seule.stdout)
+        self.assertNotIn("À graver dans le dépôt", seule.stdout)
+        self.assertIn("La cible n'est jamais une fiche de la mémoire", Path(ROOT, "tools/memoire_prompt.md").read_text(), "le prompt le dit aussi")
+
     # ---------- lecture par les postes ----------
     def lit(self, workflow, poste="", **memoire):
         code = ("import sys; sys.path.insert(0, %r); from _memoire import memoire_texte; print(memoire_texte(%r, %r or None))"
@@ -272,6 +298,7 @@ class MemoireTest(unittest.TestCase):
         self.assertIn("Tu tiens la mémoire de l'équipe", steps["consolide"]["prompt_template"])
         self.assertTrue(steps["consolide"]["prompt_template"].endswith("{{steps.releve.data.stdout}}"))
         self.assertEqual(steps["boss"]["gate_request_changes_target"], "consolide")
+        self.assertEqual(steps["consolide"]["retry"], {"max_retries": 1, "backoff": "exponential"}, "un échec de l'agent après Changements ne tue pas le run")
         self.assertEqual(steps["boss"]["gate_message"], "{{steps.propose.data.stdout}}")
         for s in ("releve", "propose_rejeu"):
             self.assertEqual(steps[s]["on_result"], [{"contains": "exit_3", "action": {"type": "Goto", "step_name": "fin"}}])
@@ -408,6 +435,13 @@ class MemoireTest(unittest.TestCase):
         self.assertEqual(r.returncode, 4, "rien pour la gate boss : directement à celle du rejeu")
         self.assertEqual(self.lecons()["a_valider"]["lecons"][0]["lecon"], "Écris la doc du réglage ajouté", "sans champ rejeu : la leçon du juge")
         self.assertEqual(self.lecons()["a_valider"]["lecons"][0]["poste"], "doc")
+        brut = "1 leçon(s) du rejeu telles que le juge les a écrites, non fusionnées"
+        self.assertIn(brut, json.loads(Path(self.mem, "rejeu.json").read_text())["avis"][0], "dit à la gate du rejeu (alertes de propose_rejeu)")
+        self.fiche("ticket", "Ancienne leçon")
+        deux = self.run_("propose", "run-a", stdin=json.dumps({"fiches": [{"nom": "ticket", "contenu": "- Nouvelle leçon", "pourquoi": "x"}], "resume": "x"}))
+        self.assertIn("⚠ " + brut, deux.stdout, "et dès la gate boss : ses Changements refont aussi le rejeu")
+        self.assertTrue(deux.stdout.startswith("🟠 1 LEÇON · "), deux.stdout[:60])
+        os.remove(os.path.join(self.mem, "proposition.json"))
         self.assertEqual(self.run_("propose", "run-a", stdin="pas du json").returncode, 4, "agent illisible : la leçon du juge quand même")
         vide = self.run_("propose", "run-a", stdin=json.dumps({"fiches": [], "promotions": [], "resume": "rien", "rejeu": []}))
         self.assertEqual(vide.returncode, 3, "l'agent n'en retient aucune")

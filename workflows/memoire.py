@@ -39,6 +39,7 @@ MAX_NOUVEAUX, MAX_ANCIENS, MAX_FAIT = 16000, 8000, 600  # caractères dans le do
 MAX_LIGNES = {"equipe": 25}  # leçons par fiche au plus ; les autres fiches : MAX_LIGNES_FICHE
 MAX_LIGNES_FICHE, MAX_LIGNE = 40, 400
 VERSIONS = 30  # validations gardées dans versions/
+MAX_PROMOS = 3  # promotions (« à graver dans le dépôt ») montrées à la gate, comme le demande le prompt (règle 8)
 REJEU_CAUSES = {"ticket_vague": "ticket", "choix_agent": "impl", "convention": "impl"}  # « acceptable » : jamais retenu
 POSTES_IMPL = ("cadrage", "code", "tests", "regles", "securite", "perf", "besoin", "doc", "livraison")
 VALIDEES = 300  # leçons du rejeu validées gardées dans lecons.json (pour la page « Rejeu · bilan »)
@@ -357,6 +358,13 @@ def releve(*args):
 
 
 # ---------- proposition ----------
+def vers_fiche(cible):
+    """La cible d'une promotion est une fiche de la mémoire (« ticket », « fiche impl », « impl.md ») : rien à graver dans le dépôt."""
+    c = str(cible or "").strip().lower().strip("`« »\"'")
+    c = c[len("fiche "):] if c.startswith("fiche ") else c
+    return (c[:-3] if c.endswith(".md") else c).strip("`« »\"' ") in ("equipe",) + MEM_WORKFLOWS
+
+
 def propre(nom, contenu):
     """Le contenu d'une fiche ramené à son format : un titre, une leçon par ligne « - … », bornée ; ce qui dépasse est
     signalé à la gate."""
@@ -387,6 +395,9 @@ def rejeu_propose(p, run):
     brutes = [x for x in (r.get("lecons") or []) if isinstance(x, dict) and x.get("lecon")] if r.get("run", run) == run else []
     par, avis, items = {source(x): x for x in brutes}, [], []
     agent = p.get("rejeu") if isinstance(p, dict) else None
+    if brutes and not isinstance(agent, list):  # l'agent devait les fusionner (règle 11 du prompt) : le dire à la gate
+        avis.append(f"{len(brutes)} leçon(s) du rejeu telles que le juge les a écrites, non fusionnées (l'agent n'a pas rendu "
+                    "le champ rejeu) : Changements pour les faire fusionner")
     for a in agent if isinstance(agent, list) else brutes:
         a = a if isinstance(a, dict) else {}
         lecon = court(a.get("lecon"), MAX_LIGNE - 20)
@@ -443,8 +454,15 @@ def propose(run=""):
         ajout, retrait = ajout + a, retrait + r_  # leçon nouvelle ou reformulée ; leçon retirée
         diffs.append((f"Fiche {nom} · +{a} −{r_}", d))
         lignes.append(f"{'🔀' if r_ else '📝'} Fiche {nom} : {court(f.get('pourquoi'), 220) or 'sans explication'}")
-    promos = [x for x in (p.get("promotions") or [] if isinstance(p, dict) and not deja else []) if isinstance(x, dict) and str(x.get("lecon") or "").strip()][:5]
-    if not fiches and not promos:
+    promos = [x for x in (p.get("promotions") or [] if isinstance(p, dict) and not deja else []) if isinstance(x, dict) and str(x.get("lecon") or "").strip()]
+    # une promotion se grave dans le dépôt, à la main : visant une fiche de la mémoire, elle ne serait écrite nulle part
+    mal = [x for x in promos if vers_fiche(x.get("cible"))]
+    promos = [x for x in promos if x not in mal][:MAX_PROMOS]
+    if mal:
+        avis.append(f"{len(mal)} leçon(s) rangée(s) en « à graver » alors qu'elle(s) vise(nt) une fiche de la mémoire ("
+                    + ", ".join(dict.fromkeys(court(x.get("cible"), 40) for x in mal)) + ") : approuver ne les écrit nulle part, "
+                    "Changements pour que l'agent les mette dans la fiche")
+    if not fiches and not promos and not mal:
         fin_ = "L'agent ne propose aucun changement : la mémoire reste telle quelle." + (" " + " ; ".join(avis) if avis else "")
         if rejeu:  # code 4 : directement à la gate des leçons du rejeu
             print(("La proposition classique est déjà décidée." if deja else fin_) + f" {len(rejeu)} leçon(s) du rejeu à valider.")
@@ -454,14 +472,18 @@ def propose(run=""):
     write_json(mpath("proposition.json"), {"at": iso(now()), "fiches": fiches, "promotions": promos, "lecons": ajout, "retirees": retrait})
     # le verdict porte le compte (« N leçons à valider »), que la page lit dans le message de la gate (bulle du marchand
     # de sable) ; l'alerte ⚡ annonce les leçons du rejeu, validées à la gate suivante (le second parchemin)
-    compte = f"{ajout} leçon{'s' if ajout > 1 else ''} à valider" + (f", {retrait} retirée{'s' if retrait > 1 else ''}" if retrait else "")
+    compte = ("" if fiches else "Aucune fiche ne change, ") + f"{ajout} leçon{'s' if ajout > 1 else ''} à valider" + (
+        f", {retrait} retirée{'s' if retrait > 1 else ''}" if retrait else "")
+    brutes = [x for x in ravis if "non fusionnées" in x]  # dit dès cette gate : ses Changements refont aussi le rejeu
     alertes = ([f"⚡ Rejeu de Palpatine · {len(rejeu)} leçon{'s' if len(rejeu) > 1 else ''} à valider ensuite, à leur propre validation "
-                "(fiche impl), juste après celle-ci."] if rejeu else []) + [f"⚠ {x}" for x in avis]
-    graver = [f"🔨 À graver : {court(x.get('lecon'), 220)} → {court(x.get('cible'), 120) or 'docs/'}" for x in promos]
-    print(carte("regarder" if retrait or avis or promos else "pret", f"Mémoire du soir du {now().astimezone(TZ).strftime('%d/%m')}",
+                "(fiche impl), juste après celle-ci."] if rejeu else []) + [f"⚠ {x}" for x in avis + brutes]
+    graver = [f"⚠ Écrite nulle part : {court(x.get('lecon'), 200)} → fiche {court(x.get('cible'), 40)}" for x in mal] + [
+        f"🔨 À graver : {court(x.get('lecon'), 220)} → {court(x.get('cible'), 120) or 'docs/'}" for x in promos]
+    print(carte("regarder" if retrait or avis or brutes or promos else "pret", f"Mémoire du soir du {now().astimezone(TZ).strftime('%d/%m')}",
                 f"{compte} : " + (court(p.get("resume"), 400) or "ce que les retours du jour ont appris."),
-                "Les agents lisent ces fiches dès leur prochain run ?",
-                [("✅", "Approuver", "les fiches sont réécrites (les précédentes gardées dans versions/), lues dès le prochain run"),
+                "Les agents lisent ces fiches dès leur prochain run ?" if fiches else "Rien à écrire dans les fiches : on passe à la suite ?",
+                [("✅", "Approuver", "les fiches sont réécrites (les précédentes gardées dans versions/), lues dès le prochain run" if fiches
+                  else "aucune fiche n'est réécrite" + (" ; ce qui est à graver reste à faire toi-même, en PR" if promos else "")),
                  ("✏️", "Changements", "l'agent refait sa proposition avec ton message"),
                  ("⛔", "Rejeter", "rien ne change" + (" ; Kronn arrête le run, les leçons du rejeu reviennent au prochain soir" if rejeu else ""))],
                 lignes + graver, diffs + [("À graver dans le dépôt · à faire toi-même, en PR", "\n".join(
@@ -469,7 +491,8 @@ def propose(run=""):
                     for x in promos))], alertes,
                 libelle=f"{ajout} LEÇON{'S' if ajout > 1 else ''}" if ajout else f"{retrait} RETIRÉE{'S' if retrait > 1 else ''}" if retrait else "À GRAVER",
                 puces=[(None, f"{len(diffs)} fiche(s) +{ajout} −{retrait}" if diffs else ""), ("warn", f"{len(promos)} à graver" if promos else ""),
-                       ("warn", f"{len(avis)} avis" if avis else ""), (None, f"rejeu : {len(rejeu)} ensuite" if rejeu else "")]))
+                       ("warn", f"{len(mal)} mal rangée{'s' if len(mal) > 1 else ''}" if mal else ""),
+                       ("warn", f"{len(avis + brutes)} avis" if avis or brutes else ""), (None, f"rejeu : {len(rejeu)} ensuite" if rejeu else "")]))
 
 
 def applique():

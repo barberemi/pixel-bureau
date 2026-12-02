@@ -76,6 +76,10 @@
       "kronn_internal": []
      }
     },
+    "retry": {
+     "max_retries": 1,
+     "backoff": "exponential"
+    },
     "prompt_template": "@@text:tools/memoire_prompt.md@@\n{{steps.releve.data.stdout}}",
     "output_format": {
      "type": "TypedSchema",

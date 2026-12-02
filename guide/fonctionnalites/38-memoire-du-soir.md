@@ -36,6 +36,8 @@ Elle t'attend jusqu'à trois jours : celle de 22 h se valide le lendemain matin,
 
 **Approuver** écrit les fiches. **Changements** renvoie la proposition à l'agent avec ton message. **Rejeter** laisse tout tel quel.
 
+Si la validation dit « Aucune fiche ne change », approuver n'écrit rien. Et si elle signale des leçons « mal rangées » (proposées « à graver » alors qu'elles visent une fiche), demande des **Changements** : approuver ne les écrirait nulle part.
+
 ### Les leçons du rejeu, à part
 
 Quand le rejeu a appris quelque chose, la première validation l'annonce (« ⚡ Rejeu de Palpatine · 2 leçons à valider ensuite »), et une seconde s'ouvre juste après : « 🟢 2 LEÇONS DU REJEU · Mémoire du soir · rejeu de Palpatine ». Chaque leçon y est avec sa source (« ⚡ DM-2041 · choix_agent » : le ticket rejoué et la cause de l'écart), et le poste de la chaîne qu'elle vise quand il y en a un.
