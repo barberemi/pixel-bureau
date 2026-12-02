@@ -64,6 +64,7 @@ Sources : [src: file: guide/developpement.md:5] [src: file: .gitignore:2].
 | `page/src/00-prefs.js` | Préférences du navigateur (`pref`, `prefStr`, `setPref`, `dropPref`, clé `bureau:<k>`) : le seul accès à `localStorage` (#16) [src: file: page/src/00-prefs.js:1] |
 | `bureau.config.json` | Config propre à chaque installation (non versionnée, créée par `tools/install.py`) ; copie de test dans `tests/fixtures/bureau.config.json` [src: file: .gitignore:1] |
 | `workflows/templates/*.json` + `tools/templates.py` | Source des workflows Kronn et leur rendu (`@@…@@` remplacés), `check` et `export` [src: file: tools/templates.py:3] |
+| `tools/partage.py` | Un workflow prêt à partager hors de l'installation (`mep`, `ai_time`) : l'export de Kronn, la config de chaque script réduite aux réglages d'équipe qu'il lit (`GARDE`), refusé à la moindre fuite ; voir [operations/partage-workflow](operations/partage-workflow.md) [src: file: tools/partage.py:1] |
 | `tools/publish.py` | Publication `page`, `workflows` ou `all` (les workflows, puis la page ; réservé à l'humain) [src: file: tools/publish.py:103] |
 | `tools/ci_main.py` | Avant de publier (`publish.py`, `upgrade.py`) : le run « Tests » de `main` sur le commit publié ; rouge ou en cours = refusé sans `--sans-ci` (#39) [src: file: tools/ci_main.py:1] |
 | `tools/upgrade.py` | Mise à jour d'une installation sans question : sauvegarde de la config, migrations, ce qui manque créé, puis publication (réservé à l'humain) [src: file: tools/upgrade.py:140] |

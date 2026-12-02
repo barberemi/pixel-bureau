@@ -1,0 +1,125 @@
+"""Workflow prêt à partager (python3 -m unittest tests/test_partage.py) : la config de chaque script réduite, rien de
+personnel dans le fichier, et un fichier refusé dès qu'un contrôle trouve une fuite."""
+import copy, json, os, sys, unittest
+from pathlib import Path
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import partage  # noqa: E402
+
+# config d'une installation fictive, telle qu'un script rendu la porte (équipe de la démo)
+CFG = {
+    "owner": "p_michael", "team": "~/Bureaux/dunder-mifflin", "root": "/srv/depots/le-bureau", "protect": True,
+    "github": {"repo": "dunder-mifflin/site", "login": "mscott-dm", "config_id": "11111111-2222-3333-4444-555555555555",
+               "staging_workflow": "staging.yaml", "prod_workflow": "prod.yaml", "mep": {"ci_label": "ci-test", "logo": "logos/site.png"},
+               "urls": {"prd": "https://exemple.test/"},
+               "deploys": [{"repo": "dunder-mifflin/api", "label": "api", "prod_workflow": "prod.yaml", "mep": {"prod_inputs": {"tag": "{tag}"}},
+                            "checks": "make test"},
+                           {"repo": "mscott-dm/threat-level-midnight", "prod_workflow": "prod.yaml", "mep": {}}]},
+    "jira": {"config_id": "99999999-8888-7777-6666-555555555555", "site": "https://exemple.atlassian.test", "project": "DM",
+             "points_fields": ["customfield_1"], "ai_feedback": {"label": "feedback_ia"}, "create": {"labels": ["cadré"]}},
+    "mep": {"done_transition": "3", "teams": {"team": "t-1", "channel": "19:abc@thread.tacv2"}, "project_id": "p-1"},
+    "rhythm": {"timezone": "Europe/Paris", "daily": "09:40"},
+    "kronn": {"api": "http://127.0.0.1:3140/api", "ui": "http://localhost:5173/", "project_id": "p-1"},
+    "planning_names": {"p_michael": "Scott, Michael", "p_dwight": "Schrute, Dwight"},
+    "gitfut": {"p_michael": 3},
+    "mail": {"accounts": [{"id": "perso", "user": "michael.scott@exemple.test", "secret": "keychain:le-bureau-perso", "show": "list"}]},
+    "models": {"ai_time": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"},
+}
+
+
+def script(cfg=CFG, corps="print(CFG)"):
+    return 'import json\n_CFG = r"""' + json.dumps(cfg, ensure_ascii=False) + '"""\nCFG = json.loads(_CFG)\n' + corps
+
+
+def export(cfg=CFG, corps="print(CFG)"):
+    step = lambda n, **k: {"id": n, "name": n, "step_type": {"type": "Exec"}, "exec_command": "python3", **k}  # noqa: E731
+    return {"kind": "kronn.workflow", "version": 4,
+            "workflow": {"id": "w-1", "name": "Mise en prod", "project_id": "p-1", "steps": [
+                step("resolve", exec_args=["-c", script(cfg, corps), "resolve", "{{project}}"]),
+                {"id": "g", "name": "gate", "step_type": {"type": "Gate"}, "description": "On merge ?"}]},
+            "referenced_workflows": [{"id": "w-2", "name": "Temps gagné", "project_id": "p-2", "steps": [
+                step("discover", exec_args=["-c", script(cfg)])]}]}
+
+
+def configs(out):
+    w = [out["workflow"]] + out["referenced_workflows"]
+    return [json.loads(partage.BLOB.search(a).group(2)) for x in w for s in x["steps"] for a in s.get("exec_args") or [] if partage.BLOB.search(a)]
+
+
+class PartageTest(unittest.TestCase):
+    def test_config_reduite_a_ce_que_les_scripts_lisent(self):
+        out, origines = partage.partage(export())
+        self.assertEqual(len(origines), 2)
+        for c in configs(out):
+            self.assertEqual(sorted(c), ["github", "jira", "kronn", "mep", "rhythm"])
+            self.assertEqual(c["jira"], {"project": "DM", "points_fields": ["customfield_1"], "ai_feedback": {"label": "feedback_ia"}})
+            self.assertEqual(c["mep"], {"done_transition": "3", "teams": {"team": "t-1", "channel": "19:abc@thread.tacv2"}})
+            self.assertEqual(c["kronn"], {"api": "http://127.0.0.1:3140/api"})
+            self.assertEqual(c["rhythm"], {"timezone": "Europe/Paris"})
+            self.assertNotIn("login", c["github"])
+            self.assertNotIn("config_id", c["github"])
+            self.assertEqual(c["github"]["mep"], CFG["github"]["mep"])
+
+    def test_depots_d_une_autre_organisation_retires(self):
+        out, _ = partage.partage(export())
+        deploys = configs(out)[0]["github"]["deploys"]
+        self.assertEqual([d["repo"] for d in deploys], ["dunder-mifflin/api"])
+        self.assertEqual(sorted(deploys[0]), ["label", "mep", "prod_workflow", "repo"])  # « checks » : pas lu, pas partagé
+
+    def test_le_reste_de_l_export_ne_change_pas(self):
+        src = export()
+        out, _ = partage.partage(copy.deepcopy(src))
+        self.assertIsNone(out["workflow"]["project_id"])
+        self.assertIsNone(out["referenced_workflows"][0]["project_id"])
+        self.assertEqual(out["workflow"]["steps"][1], src["workflow"]["steps"][1])
+        args = out["workflow"]["steps"][0]["exec_args"]
+        self.assertEqual(args[2:], ["resolve", "{{project}}"])
+        self.assertTrue(args[1].endswith("print(CFG)"))
+        compile(args[1], "<script>", "exec")
+
+    def test_fichier_partageable(self):
+        out, origines = partage.partage(export())
+        self.assertEqual(partage.fuites(out, origines), [])  # l'id du canal Teams (« @thread.tacv2 ») n'est pas une adresse
+
+    def test_fuites_refusees(self):
+        cas = {"adresse e-mail": 'print("ecris a dwight@exemple.test")', "chemin d'un poste": 'open("/Users/michael/notes")',
+               "valeur personnelle": 'print("Schrute, Dwight")'}
+        for attendu, corps in cas.items():
+            out, origines = partage.partage(export(corps=corps))
+            bad = partage.fuites(out, origines)
+            self.assertTrue(any(attendu in b for b in bad), (attendu, bad))
+        out, origines = partage.partage(export(corps='print("p_dwight")'))  # un identifiant du roster, clé de planning_names
+        self.assertTrue(partage.fuites(out, origines))
+
+    def test_valeur_personnelle_jamais_ecrite_en_clair_dans_le_refus(self):
+        out, origines = partage.partage(export(corps='print("Schrute, Dwight")'))
+        self.assertFalse(any("Schrute" in b for b in partage.fuites(out, origines)))
+
+    def test_cle_hors_de_garde_refusee(self):
+        out, origines = partage.partage(export())
+        s = out["workflow"]["steps"][0]
+        s["exec_args"][1] = script({"github": {"repo": "dunder-mifflin/site", "login": "x"}, "owner": "p_y"})  # un script non réduit
+        bad = partage.fuites(out, origines)
+        self.assertIn("clé de config hors de GARDE : github.login", bad)
+        self.assertIn("clé de config hors de GARDE : owner", bad)
+
+    def test_export_sans_script_refuse(self):
+        out, origines = partage.partage({"kind": "kronn.workflow", "workflow": {"steps": []}, "referenced_workflows": []})
+        self.assertTrue(any("aucun script" in b for b in partage.fuites(out, origines)))
+
+    def test_reglages_d_un_compte_ne_sont_pas_des_valeurs_personnelles(self):
+        perso = partage.personnelles(CFG)
+        self.assertIn("michael.scott@exemple.test", perso)
+        self.assertIn("p_dwight", perso)
+        self.assertNotIn("list", perso)  # « show: list » : un mot du réglage, présent dans tout script
+
+    def test_garde_ne_nomme_que_des_cles_lues_par_les_scripts_partageables(self):
+        """Une clé de GARDE que plus aucun script partageable ne lit n'a plus de raison de partir."""
+        lus = "".join(Path(ROOT, "workflows", f).read_text(encoding="utf-8") for f in ("mep.py", "ai_time.py", "_lib.py"))
+        for k in partage.GARDE:
+            self.assertIn(f'"{k}"', lus, k)
+
+
+if __name__ == "__main__":
+    unittest.main()
