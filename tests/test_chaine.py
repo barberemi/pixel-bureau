@@ -72,7 +72,9 @@ class ChaineModelesTest(unittest.TestCase):
         # dans le navigateur : le Plan dit si ça se voit dans une page, l'agent rend ses scénarios, le Code les fait rejouer
         self.assertEqual((props["page"], st["reproduit"]["output_format"]["schema"]["properties"]["scenarios"]["type"]), ({"type": "boolean"}, "array"))
         self.assertGreaterEqual(st["repro"]["exec_timeout_secs"], 900, "le site démarre dans cette étape")
-        self.assertIn("**Dans le navigateur**", agent["prompt_template"])
+        pt = agent["prompt_template"]  # le navigateur en tête de mission (rejeu du 2026-12-02 : gardé pour la fin, puis abandonné sur un ls vide)
+        self.assertLess(pt.index("0. **Dans le navigateur d'abord**"), pt.index("1. **Un test par symptôme.**"))
+        self.assertIn("n'en doute pas sur un `ls` vide ou un `curl` en échec", pt)
         self.assertEqual(code["navigateur"]["exec_stdin"], '{{steps.verif.data.stdout ?? "null"}}')
         self.assertIn("def cmd_navigateur", code["navigateur"]["exec_args"][1])
         self.assertTrue(code["tri"]["exec_stdin"].startswith('{{steps.navigateur.data.stdout ?? "null"}}'))
@@ -850,11 +852,13 @@ class ChaineScriptTest(unittest.TestCase):
         self.assertTrue(18000 <= int(port) < 19500 and nom.startswith("bureau-nav-"), trace)
         self.assertEqual(trace[0], "arrete", "les restes d'un passage d'avant sont arrêtés d'abord")
         for part in ("Ce ticket est un CORRECTIF", "## Navigateur : le site tourne avec le code de départ", f"https://site.test:{port}",
-                     "navigateur.py", "scenario_<nom>.json", "Code 1 : il échoue sur ce code"):
+                     "navigateur.py", "scenario_<nom>.json", "Code 1 : il échoue sur ce code", "COMMENCE PAR LÀ, avant tout test", "ne les contrôle pas",
+                     "commence par eux"):
             self.assertIn(part, ctx)
         self.assertNotIn("{port}", ctx)
         self.assertEqual(json.loads(Path(d, "navigateur.json").read_text()), {"base": f"https://site.test:{port}"})
         self.assertIn("--remote-debugging-pipe", Path(d, "navigateur.py").read_text())
+        self.assertIn("--use-mock-keychain", Path(d, "navigateur.py").read_text(), "Chrome ne touche jamais au trousseau de la session")
         self.assertEqual((self.dossier("repro.json")["mode"], self.dossier("repro.json")["navigateur"]), ("correctif", {"etat": "pret"}))
         for n in ("focus", "liste"):
             Path(d, f"scenario_{n}.json").write_text(json.dumps({"chemin": "/meteo", "verifie": "({ok: true})"}))
@@ -873,6 +877,7 @@ class ChaineScriptTest(unittest.TestCase):
                      "❌ pas reproduit dans le navigateur (le scénario passe déjà) : pas de liste", "❔ scénario de navigateur non joué : hors du dossier"):
             self.assertIn(part, q)
         self.assertIn("✅ reproduit dans le navigateur", self.sh("dossier")[1])
+        self.assertNotIn("aucun scénario n'a été écrit", q)
         # après le Code : encore rouge, la sortie de verif passe à ok false et le dit ; le site a été resservi puis arrêté
         verif = {"ok": True, "phase": "code", "sorties": [{"cmd": "echo verif", "code": 0, "sortie": ""}]}
         code, outp = self.sh("navigateur", stdin=json.dumps(verif))
@@ -908,6 +913,17 @@ class ChaineScriptTest(unittest.TestCase):
         self.assertIn("après le correctif : ✅ passe", self.sh("compris")[1])
         self.assertNotIn("navigateur_rouge", json.loads(self.sh("bilan_controles")[1]))
         self.assertEqual(json.loads(self.sh("navigateur", stdin=json.dumps({**verif, "ok": False}))[1])["ok"], False)
+
+    def test_a_ready_browser_left_unused_is_said_at_the_gate(self):
+        """Le site tournait et l'agent n'a rendu aucun scénario (rejeu du 2026-12-02 : « lanceur absent » sur un ls vide,
+        alors qu'il était là) : la gate du plan le dit, au lieu de laisser croire que la page sera vérifiée."""
+        self.navigateur()
+        self.prepare()
+        plan = {"resume": "r", "comprehension": "c", "correctif": True, "page": True, "questions": []}
+        self.assertEqual(self.sh("repro", stdin=json.dumps(plan))[0], 0)
+        self.sh("rouge", stdin=json.dumps({"resume": "navigateur.py absent", "tests": [], "scenarios": []}))
+        self.sh("rapport", "cadrage", stdin=json.dumps(plan) + SEP + "null")
+        self.assertIn("⚠ le navigateur était prêt, mais aucun scénario n'a été écrit : rien ne sera rejoué dans la page", self.sh("compris")[1])
 
     def test_browser_never_blocks_when_it_cannot_run(self):
         """Sans réglage, sans scénario rouge ou avec un site qui ne démarre pas : la sortie de verif repart telle quelle et
@@ -979,8 +995,7 @@ class ChaineScriptTest(unittest.TestCase):
         """Le lanceur écrit dans le dossier (navigateur.py), sans dépendance, contre une vraie page servie en local : passe
         (0), défaut présent (1), page en 404 et scénario faux (2)."""
         import http.server, threading
-        self.navigateur()
-        self.env_extra.pop("BUREAU_NAVIGATEUR")
+        self.navigateur()  # la sonde de repro passe par le faux lanceur : le vrai Chrome n'est lancé qu'ici, avec le vrai dossier personnel
         self.prepare()
         site = os.path.join(self.tmp, "site")
         os.makedirs(site)
@@ -992,7 +1007,7 @@ class ChaineScriptTest(unittest.TestCase):
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), lambda *a, **k: Muet(*a, directory=site, **k))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
-            self.sh("repro", stdin=json.dumps({"resume": "r", "correctif": True, "questions": []}))  # écrit navigateur.py (la sonde échoue : site.test)
+            self.sh("repro", stdin=json.dumps({"resume": "r", "correctif": True, "questions": []}))  # écrit navigateur.py dans le dossier
             run = os.path.join(self.wt, ".kronn", "chaine", "navigateur.py")
             base = f"http://127.0.0.1:{srv.server_address[1]}"
 
