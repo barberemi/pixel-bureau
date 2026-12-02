@@ -16,7 +16,8 @@ const balName=p=>String(p||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/ Cli$
 // les blocages des fournisseurs suivis, datés : {from, to (null : dure encore), reset, provider}
 function balBlocks(){
   if(!BAL_CFG)return [];
-  if(SCENE_DEMO&&SCENE_DEMO.flag==='balrog')return [{from:SCENE_DEMO.s+1e3,to:SCENE_DEMO.s+1e3+BAL_IN+5e3,reset:null,provider:BAL_CFG.fournisseurs[0]}];
+  if(SCENE_DEMO&&SCENE_DEMO.flag==='balrog')return [{from:SCENE_DEMO.s+1e3,to:null,reset:null,provider:BAL_CFG.fournisseurs[0]}]; // la galerie : son arrivée
+  if(SCENE_DEMO&&SCENE_DEMO.flag==='balrog_out')return [{from:SCENE_DEMO.s-20*60e3,to:SCENE_DEMO.s+3e3,reset:null,provider:BAL_CFG.fournisseurs[0]}]; // son départ : déjà là, le canard arrive
   return ((LIVE&&LIVE.quotas)||[]).filter(q=>q&&q.from&&BAL_CFG.fournisseurs.includes(q.provider))
     .map(q=>({from:ms(q.from),to:q.to?ms(q.to):null,reset:q.reset_at?ms(q.reset_at):null,provider:q.provider})).sort((a,b)=>a.from-b.from);
 }
@@ -198,12 +199,60 @@ function balOverlay(now){
   if(sc.ok)balBanner(sc.ok,true);else if(sc.say)balBanner(sc.say);
 }
 // la loupe (44-loupe.js) : une fois sorti de la faille, et quand le canard arrive devant lui
-const BAL_LOUPE={key:'',name:'Le Balrog',pos:{x:0,y:0},_st:{st:'balrog',label:''}};
+const BAL_LOUPE={key:'',name:'Le Balrog',pos:{x:0,y:0},reach:[150,215,40],_st:{st:'balrog',label:''}}; // reach : ses ailes, ses flammes et sa bulle
+const BAL_LOUPE_DUCK={key:'',name:'',pos:{x:0,y:0}}; // au départ : le canard, là où il s'arrête, entre dans le cadre
 function balLoupeEvents(now){
   const fin=fxOf('bal_in'), fout=fxOf('bal_out'), e=fin||fout; if(!e||REDUCED_MOTION)return [];
   const u=(now-e.t0)/1e3, S=balSpot();
   if(fin?u<6:u<fout.plan.a)return [];
   Object.assign(BAL_LOUPE.pos,{x:S.x,y:S.y});
   BAL_LOUPE._st.label=fin?'Plus de jetons ('+balName(e.b.provider)+') : les agents sont à l\'arrêt':'Les jetons sont revenus : le canard le paye, il redescend';
-  return [{id:e.id,kind:'balrog',cs:[BAL_LOUPE]}];
+  const P=fout&&fout.plan.pts, d=P&&tileCenter(P[P.length-1][0],P[P.length-1][1]);
+  if(d)Object.assign(BAL_LOUPE_DUCK.pos,{x:d.x,y:d.y});
+  return [{id:e.id,kind:'balrog',cs:d?[BAL_LOUPE,BAL_LOUPE_DUCK]:[BAL_LOUPE]}];
 }
+// ---------- sa place dans le panneau et dans le fil : pas un personnage du plan, une ligne et une fiche, comme le canard ----------
+const BAL_FACE=[52,26,72]; // sa tête sur la première pose de la planche : coin et côté du carré
+function balPortrait(size){
+  const p=document.createElement('canvas');p.width=p.height=40;const x=p.getContext('2d');x.imageSmoothingEnabled=false;
+  const img=IMG['balrog_poses'];if(ready(img))x.drawImage(img,BAL_FACE[0],BAL_FACE[1],BAL_FACE[2],BAL_FACE[2],0,0,40,40);
+  p.style.width=p.style.height=size+'px';return p;
+}
+let BAL_PT='';
+function balPortraitUrl(){if(BAL_PT||!ready(IMG['balrog_poses']))return BAL_PT;try{BAL_PT=balPortrait(28).toDataURL();}catch(e){}return BAL_PT;}
+const balLink=txt=>`<a href="#" class="lk lk-who" data-who="balrog" title="Ouvrir la fiche du Balrog">${esc(txt)}</a>`;
+// où il en est : dehors tant qu'un fournisseur suivi est bloqué, sinon au fond de sa faille
+function balStatus(t){
+  const b=balAt(t);
+  return b?{out:true,b,col:'var(--err)',txt:'plus de jetons',long:'Plus de jetons · '+balName(b.provider)}:{out:false,col:'var(--idle)',txt:'dans sa faille',long:'Au fond de sa faille'};
+}
+// sa ligne dans « Et aussi » : seulement tant qu'il est sorti
+function balRow(){
+  const st=balStatus(T); if(!BAL_CFG||!st.out)return null;
+  const b=document.createElement('button');b.className='who';b.dataset.fid='who:balrog';b.onclick=()=>select('balrog');
+  b.appendChild(balPortrait(36));
+  const t=document.createElement('div');t.className='t';t.innerHTML='<div class="n">Le Balrog</div><div class="r">Gardien des jetons</div>';b.appendChild(t);
+  const s=document.createElement('div');s.className='s';s.innerHTML=`<span class="dot" style="background:${st.col}"></span>${esc(st.txt)}`;b.appendChild(s);
+  return b;
+}
+function renderBalrog(side){
+  const st=balStatus(T), day=balBlocks().filter(b=>b.from>=DAY0&&b.from<=T).reverse();
+  const f=document.createElement('div');f.className='face';f.appendChild(balPortrait(64));
+  f.insertAdjacentHTML('beforeend','<div><div class="n">Le Balrog</div><div class="r">Gardien des jetons</div></div>');side.appendChild(f);
+  const s=document.createElement('div');s.className='stbox';
+  s.innerHTML=`<div class="status"><span class="dot" style="background:${st.col}"></span><span class="stt">${esc(st.long)}</span></div>`+
+    (st.out?`<div class="st-facts"><span><b>${hm(st.b.from)}</b> sorti de la faille</span><span><b>${esc(fmtDur(T-st.b.from))}</b> sans jetons</span>${st.b.reset?`<span><b>${hm(st.b.reset)}</b> retour annoncé</span>`:''}</div>`:'');
+  side.appendChild(s);
+  const n=document.createElement('div');n.className='note';
+  n.textContent=st.out?'Le quota de jetons de '+balName(st.b.provider)+' est épuisé : les agents qui en dépendent sont à l\'arrêt. Au retour des jetons, le canard vient le payer et il redescend.'
+    :'Il dort sous l\'allée du rez-de-chaussée. Il sort quand le quota de jetons de '+BAL_CFG.fournisseurs.map(balName).join(', ')+' est épuisé, et redescend quand le canard le paye.';
+  side.appendChild(n);
+  const box=foldSection(side,'bal-jour','Aujourd\'hui',day.length,true);
+  if(!day.length){box.insertAdjacentHTML('beforeend','<div class="note">Aucun blocage aujourd\'hui.</div>');return;}
+  const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
+  for(const b of day){const end=b.to!==null&&b.to<=T;
+    ul.insertAdjacentHTML('beforeend',`<li><span class="dot" style="background:${end?'var(--ok)':'var(--err)'}"></span><span>${hm(b.from)} · ${esc(balName(b.provider))} sans jetons</span><span class="k">${end?'payé par le canard à '+hm(b.to)+' · '+esc(fmtDur(b.to-b.from)):'en cours'+(b.reset?' · retour annoncé à '+hm(b.reset):'')}</span></li>`);}
+  box.appendChild(ul);
+}
+// clic sur lui, une fois sorti : sa fiche
+function balHitAt(mx,my){if(!BAL_CFG||REDUCED_MOTION||!balAt(T))return false;const S=balSpot();return Math.abs(mx-S.x-18)<=70&&my<=S.y&&my>=S.y-170;}

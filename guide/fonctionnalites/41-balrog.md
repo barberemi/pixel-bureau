@@ -12,7 +12,13 @@ Quand il n'y a plus de jetons, les agents s'arrêtent sans rien dire. Le Balrog 
 
 ![Le canard pose son jeton devant le Balrog](../img/balrog-canard.png)
 
-L'arrivée et le départ ont chacun leur ligne dans le [fil](04-fil-et-recap.md) et leur passage dans la loupe ; la galerie des scènes joue le tout (« ▶ voir », voir [Rejouer la journée](05-rejouer.md)). Comme les autres scènes, il se rejoue à son heure.
+L'arrivée et le départ ont chacun leur ligne dans le [fil](04-fil-et-recap.md) et leur passage dans la loupe, qui le cadre en entier (au départ, avec le canard). La galerie des scènes a les deux (« ▶ voir », voir [Rejouer la journée](05-rejouer.md)) : « Le Balrog · plus de jetons » pour son arrivée, « Le canard paye le Balrog » pour son départ. Comme les autres scènes, il se rejoue à son heure.
+
+## Sa fiche
+
+![La fiche du Balrog pendant un blocage](../img/balrog-fiche.png)
+
+Tant qu'il est sorti, il a sa ligne dans « Et aussi », en bas du panneau de droite. Sa fiche s'ouvre de là, d'un clic sur lui dans le plan, ou depuis son nom dans le fil. Elle dit quel fournisseur est bloqué, depuis quelle heure, depuis combien de temps, et l'heure de retour annoncée. Dessous, les blocages du jour, avec l'heure où le canard l'a payé. Une fois reparti, la fiche reste ouvrable depuis le fil.
 
 Avec « réduire les animations » : seulement le bandeau et un cadre fixe, sans le Balrog ni le canard. Sans canard dans le bureau, il redescend seul.
 

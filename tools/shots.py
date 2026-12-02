@@ -344,6 +344,9 @@ SHOTS = {
     # de scène : le cadre fixe et le bandeau
     "balrog": (1400, 1000, AT(11) + BALROG + "LIVE.quotas[0].to=null;" + BALROG_AT % ("bal_in", "14600"), "#cv", 1.5),
     "balrog-canard": (1400, 1000, AT(11) + BALROG + BALROG_AT % ("bal_out", "e.plan.a*1e3+1500"), "#cv", 1.5),
+    # leurs fiches (panneau de droite) : le Balrog pendant un blocage, le Nazgûl et ses parchemins du jour
+    "balrog-fiche": (1400, 1000, AT(11) + BALROG.replace("setSpeed(1);setMode('play');", "") + "LIVE.quotas[0].to=null;select('balrog');", "#side"),
+    "nazgul-fiche": (1400, 1000, AT(11) + "select('nazgul');", "#side"),
     "retours": (1600, 1100, AT(11) + "setFloor(3);", None),
     "retours-kanban": (1600, 1100, AT(11) + "setFloor(3);rtKbOpen('demo-f1');", None),
     "retours-calme": (1600, 1100, AT(22.5) + "RETOURS={...RETOURS,rooms:RETOURS.rooms.filter(r=>r.poste==='fix'),events:RETOURS.events.filter(e=>e.run==='demo-f1')};setFloor(3);", None),

@@ -57,3 +57,44 @@ function nazDraw(e,now){
   nazFigure(x,y,dir,glide?null:now/600,scroll);
   if(p>.35&&p<.85)fxBubble(desk.x,desk.y-30,e.txt,'#7a1a1a');
 }
+// ---------- sa place dans le panneau et dans le fil : une ligne et une fiche, comme le canard ; ses parchemins du jour ----------
+const NAZ_FACE=[32,3,26], NAZ_FOND='#59607a'; // sa capuche et ses yeux sur la première case de la planche ; un fond de brume : noir sur sombre, il ne se lisait pas
+function nazPortrait(size){
+  const p=document.createElement('canvas');p.width=p.height=40;const x=p.getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle=NAZ_FOND;x.fillRect(0,0,40,40);
+  const img=IMG['nazgul_vol'];if(ready(img))x.drawImage(img,NAZ_FACE[0],NAZ_FACE[1],NAZ_FACE[2],NAZ_FACE[2],0,0,40,40);
+  p.style.width=p.style.height=size+'px';return p;
+}
+let NAZ_PT='';
+function nazPortraitUrl(){if(NAZ_PT||!ready(IMG['nazgul_vol']))return NAZ_PT;try{NAZ_PT=nazPortrait(28).toDataURL();}catch(e){}return NAZ_PT;}
+const nazLink=txt=>`<a href="#" class="lk lk-who" data-who="nazgul" title="Ouvrir la fiche du Nazgûl">${esc(txt)}</a>`;
+const nazToday=()=>nazDeliveries(T).filter(d=>d.at<=T);
+function nazStatus(){
+  const L=nazToday(), last=L[L.length-1], fly=last&&T-last.at<NAZ_MS;
+  return {n:L.length,fly,col:fly?'var(--accent)':'var(--idle)',txt:fly?'en vol':L.length?plural(L.length,'parchemin','parchemins'):'dans la tour',long:fly?'En vol : il livre un parchemin':'Dans la tour'+(L.length?' · '+plural(L.length,'parchemin livré','parchemins livrés'):'')};
+}
+// sa ligne dans « Et aussi » : toujours là quand la tour existe, comme le canard
+function nazRow(){
+  if(!OEIR)return null; const st=nazStatus();
+  const b=document.createElement('button');b.className='who';b.dataset.fid='who:nazgul';b.onclick=()=>select('nazgul');
+  b.appendChild(nazPortrait(36));
+  const t=document.createElement('div');t.className='t';t.innerHTML='<div class="n">Le Nazgûl</div><div class="r">Messager de l\'Œil</div>';b.appendChild(t);
+  const s=document.createElement('div');s.className='s';s.innerHTML=`<span class="dot" style="background:${st.col}"></span>${esc(st.txt)}`;b.appendChild(s);
+  return b;
+}
+function renderNazgul(side){
+  const st=nazStatus(), L=nazToday().reverse();
+  const f=document.createElement('div');f.className='face';f.appendChild(nazPortrait(64));
+  f.insertAdjacentHTML('beforeend','<div><div class="n">Le Nazgûl</div><div class="r">Messager de l\'Œil</div></div>');side.appendChild(f);
+  const s=document.createElement('div');s.className='stbox';
+  s.innerHTML=`<div class="status"><span class="dot" style="background:${st.col}"></span><span class="stt">${esc(st.long)}</span></div>`;side.appendChild(s);
+  const n=document.createElement('div');n.className='note';
+  n.textContent='Il ne fait le travail de personne : il porte ce que l\'Œil a vu. Le rapport du matin avant le daily, puis chaque nouveauté pour toi (une relecture demandée, un retour sur une de tes PR).';
+  side.appendChild(n);
+  const o=document.createElement('button');o.type='button';o.className='lk-btn';o.textContent='👁 Ouvrir l\'Œil';o.onclick=()=>select('oeil');side.appendChild(o);
+  const box=foldSection(side,'naz-jour','Ses parchemins du jour',L.length,true);
+  if(!L.length){box.insertAdjacentHTML('beforeend','<div class="note">Rien à porter aujourd\'hui.</div>');return;}
+  const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
+  for(const d of L)ul.insertAdjacentHTML('beforeend',`<li><span class="dot" style="background:var(--accent)"></span><span>${esc(d.txt.replace(/^📜 /,''))}</span><span class="k">${hm(d.at)}</span></li>`);
+  box.appendChild(ul);
+}

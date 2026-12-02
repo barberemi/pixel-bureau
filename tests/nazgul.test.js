@@ -44,6 +44,36 @@ test('galerie : « Le Nazgûl messager » parmi les petits moments, avec la tour
   assert.ok(!J(`galleryScenes().some(x => x.n === 'Le Nazgûl messager')`));
 });
 
+test('panneau et fil : sa ligne dans « Et aussi » tant que la tour existe, sa fiche avec ses parchemins du jour, son nom en lien dans le fil', () => {
+  setup();
+  const dom = code => J(`(() => { const el = () => ({children: [], style: {}, dataset: {}, innerHTML: '', textContent: '', appendChild(c) { this.children.push(c); return c; },
+      insertAdjacentHTML(_, h) { this.innerHTML += h; }, getContext: () => ({drawImage() {}, fillRect() {}})});
+    const txt = e => [e.innerHTML || '', e.textContent || '', ...(e.children || []).map(txt)].join(' ');
+    const ce = document.createElement, fs = foldSection; document.createElement = el;
+    foldSection = (side, id, title, count) => { const b = el(); b.innerHTML = title + ' ' + count; side.appendChild(b); return b; };
+    try { ${code} } finally { document.createElement = ce; foldSection = fs; } })()`);
+  run(`T = DAY0 + 7 * 36e5`); // avant le rapport : déjà là, rien de livré
+  assert.match(dom(`const r = nazRow(); return r.dataset.fid + ' ' + txt(r);`), /who:nazgul .*Le Nazgûl.*Messager de l'Œil.*dans la tour/s);
+  assert.match(dom(`const s = el(); renderNazgul(s); return txt(s);`), /Rien à porter aujourd'hui/);
+  run(`T = DAY0 + 15 * 36e5`);
+  assert.deepEqual(J(`[nazStatus().n, nazStatus().txt, nazStatus().long]`), [2, '2 parchemins', 'Dans la tour · 2 parchemins livrés']);
+  const fiche = dom(`const s = el(); renderNazgul(s); return txt(s);`);
+  assert.match(fiche, /Ses parchemins du jour 2/); assert.match(fiche, /site#2 : un fil · pam/); assert.match(fiche, /Le rapport de l(&#39;|')Œil : 2 nouveautés/);
+  assert.ok(fiche.indexOf('site#2') < fiche.indexOf('Le rapport de l'), 'le plus récent d\'abord');
+  // en vol pendant sa scène
+  run(`T = DAY0 + 14 * 36e5 + 2000`);
+  assert.equal(J(`nazStatus().txt`), 'en vol');
+  // le fil : son nom ouvre sa fiche, la ligne aussi
+  run(`T = DAY0 + 15 * 36e5`);
+  const feed = J(`feedLifeEvents(T).filter(e => /Nazgûl/.test(e.txt)).map(e => [e.sel, e.txt])`);
+  assert.equal(feed.length, 2);
+  assert.ok(feed.every(([sel, txt]) => sel === 'nazgul' && /data-who="nazgul"/.test(txt) && /pose un parchemin sur ton bureau/.test(txt)));
+  assert.doesNotThrow(() => run(`sel = 'nazgul'; renderSide(true); sel = null; FILTER = null; renderSide(true); true`));
+  // sans la tour : pas de ligne
+  run(`OEIR = null`);
+  assert.equal(dom(`return nazRow();`), null);
+});
+
 test('la figure : la planche générée (nazgul_vol), battement d\'ailes ou plané, le parchemin sous les griffes, en miroir vers la gauche', () => {
   assert.ok(J(`!!SPR.nazgul_vol && SPR.nazgul_vol.startsWith('data:image/png;base64,')`), 'la planche est embarquée');
   const draw = code => J(`(() => { const out = [], keep = ctx, keepImg = IMG.nazgul_vol;
