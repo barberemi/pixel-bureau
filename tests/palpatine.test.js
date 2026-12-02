@@ -122,6 +122,7 @@ test('sa fiche allégée : maintenant, la dernière note et son tag, le bouton (
     const b = d.querySelector('button[data-kronn-action="bureau-rejeu"]');
     assert.ok(b, 'le bouton de lancement');
     assert.equal(b.disabled, false);
+    assert.equal(d.querySelector('.palp-busy'), null, 'au repos : pas de mention');
     run(`AT_RUNS = [${row('Success', '10:50', ", res: {ticket: 'DM-2041', pr: 2041, note: 64, cible: 80, atteint: false, parts: {}}")}];`);
     d = side();
     run('palpBlock(__side, byKey.palpatine);');
@@ -131,6 +132,9 @@ test('sa fiche allégée : maintenant, la dernière note et son tag, le bouton (
     run('palpBlock(__side, byKey.palpatine);');
     assert.match(d.textContent, /Maintenant Rejoue DM-2041 depuis .* : ⌨ Code/);
     assert.equal(d.querySelector('button[data-kronn-action="bureau-rejeu"]').disabled, true);
+    assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8'),
+      /\.relaunch>button:disabled\{opacity:\.5;cursor:not-allowed\}/, 'un bouton de lancement désactivé se voit grisé');
+    assert.match(d.querySelector('.palp-busy').textContent, /Un rejeu tourne déjà \(DM-2041\)/, 'la raison est écrite, pas seulement en infobulle');
     d = side();
     run('palpBlock(__side, byKey.dwight);');
     assert.equal(d.textContent, '', 'les autres agents : rien');
