@@ -3,23 +3,30 @@
 
   python3 tools/partage.py mep <fichier.json>       # la mise en prod (et le workflow qu'elle lance, embarqué par Kronn)
   python3 tools/partage.py ai_time <fichier.json>   # estimer le temps gagné par l'IA, seul
+  python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une PR hors prod ; de même env, estimate
+  python3 tools/partage.py fastly_purge <fichier.json>
 
 Kronn sait exporter un workflow avec ceux qu'il lance (GET /workflows/<id>/export), mais chaque script rendu porte
 toute la config de l'installation (roster, comptes de courrier, chemins du poste, ids) : tel quel, le fichier ne se
 partage pas. Ici, la config de chaque script est réduite aux réglages d'équipe que ces workflows lisent (GARDE : dépôts
-et leurs déploiements, champs Jira, canal Teams des annonces, fuseau, adresse de Kronn). Rien n'est à remplir après
+et leurs déploiements, champs Jira, canal Teams des annonces, fuseau, adresse de Kronn), ou à la règle plus courte de
+son modèle (REGLES : un bouton de fiche ne lit presque rien, il n'emporte pas les réglages de la mise en prod). Rien n'est à remplir après
 l'import : ce qui dépend du poste n'est pas lu par ces scripts, ou vient de Kronn (connexions, projet, workflow lancé).
+
+Deux allègements, pour qui importe sans le Bureau : une étape qui ne fait que relancer un cron du Bureau est retirée
+(RELANCE), et chaque script ne garde du socle recopié (_lib.py) que ce qu'il appelle (allege).
 
 Le fichier n'est écrit que si aucun contrôle ne trouve une fuite (adresse e-mail, chemin d'un poste, valeur personnelle
 de la config d'origine, clé de config hors de GARDE). Lancé à la main, jamais par Kronn ; rien n'est publié.
 """
-import copy, json, os, re, sys, urllib.request
+import ast, copy, json, os, re, sys, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import templates  # noqa: E402
 
-PARTAGEABLES = ("mep", "ai_time")  # ceux dont les scripts ne lisent que GARDE (un autre modèle : relire ses scripts d'abord)
+# ceux dont les scripts ne lisent que leur règle (REGLES, sinon GARDE) ; un autre modèle : relire ses scripts d'abord
+PARTAGEABLES = ("mep", "ai_time", "deploy", "env", "estimate", "fastly_purge")
 BLOB = re.compile(r'(_CFG = r""")(.*?)(""")', re.S)
 # ce qu'un script de PARTAGEABLES lit dans la config : True = la valeur entière, un dict = ces sous-clés, une liste = pour
 # chaque élément. Tout le reste part : une clé ajoutée à la config n'est jamais partagée sans être écrite ici.
@@ -30,6 +37,17 @@ GARDE = {
     "mep": {"done_transition": True, "teams": True},
     "rhythm": {"timezone": True},
     "kronn": {"api": True},
+}
+# la règle d'un modèle qui lit moins que GARDE : seulement ce que ses scripts lisent. _SOCLE : ce que _lib.py lit à
+# l'import. deploy.py : les dépôts, leurs workflows de déploiement (le hors prod à lancer, la prod à refuser) et les
+# entrées de chaque env ; fastly_purge.py : les services ; env et estimate : rien de plus (label et champ écrits au rendu)
+_SOCLE = {"rhythm": {"timezone": True}, "kronn": {"api": True}}
+_HORS_PROD = {"repo": True, "staging_workflow": True, "prod_workflow": True}
+REGLES = {
+    "deploy": {**_SOCLE, "github": {**_HORS_PROD, "deploys": [_HORS_PROD]}, "deploy": {"repos": True}},
+    "env": _SOCLE,
+    "estimate": _SOCLE,
+    "fastly_purge": {**_SOCLE, "fastly": {"services": True}},
 }
 # valeurs personnelles de la config d'origine, cherchées dans tout le fichier produit (chemin de clés ; * = chaque élément)
 PERSONNEL = (("owner",), ("team",), ("root",), ("github", "login"), ("planning_names", "*"), ("wiki_posters", "*"),
@@ -52,10 +70,15 @@ def garde(v, regle):
     return {k: x for k, x in out.items() if x is not None} or None
 
 
-def reduite(cfg):
-    """La config d'un script, réduite à GARDE ; les dépôts d'une autre organisation que le dépôt principal sont retirés
+def regle_de(key):
+    """Ce que le fichier du modèle `key` garde de la config : sa règle de REGLES, sinon GARDE."""
+    return REGLES.get(key, GARDE)
+
+
+def reduite(cfg, regle=GARDE):
+    """La config d'un script, réduite à la règle ; les dépôts d'une autre organisation que le dépôt principal sont retirés
     (un projet personnel suivi par l'installation n'est pas un projet de l'équipe)."""
-    c = garde(cfg, GARDE) or {}
+    c = garde(cfg, regle) or {}
     g = c.get("github") or {}
     org = str(g.get("repo") or "").split("/")[0]
     if org:
@@ -64,6 +87,9 @@ def reduite(cfg):
             g["deploys"] = [d for d in g["deploys"] if meme(d.get("repo"))]
         if "pr_repos" in g:
             g["pr_repos"] = [r for r in g["pr_repos"] if meme(r)]
+        d = c.get("deploy") or {}
+        if isinstance(d.get("repos"), dict):
+            d["repos"] = {r: v for r, v in d["repos"].items() if meme(r)}
     return c
 
 
@@ -109,32 +135,106 @@ def _cles(v, regle, chemin=""):
     return [k for key, x in v.items() for k in ([f"{chemin}{key}"] if key not in regle else _cles(x, regle[key], f"{chemin}{key}."))]
 
 
-def partage(export):
-    """L'export de Kronn -> (le même, config de chaque script réduite ; les configs d'origine trouvées)."""
+RELANCE = "@@script:workflows/refresh.py@@"  # dans un modèle : l'étape qui ne fait que relancer un cron du Bureau
+
+
+def relances(key):
+    """Les étapes du modèle `key` qui ne font que relancer un cron du Bureau (leur script est refresh.py)."""
+    tpl = json.loads(Path(templates.TPL_DIR, f"{key}.json").read_text(encoding="utf-8"))
+    return {s["name"] for s in tpl["definition"]["steps"] if RELANCE in (s.get("exec_args") or [])}
+
+
+def _noms(node):
+    """Les noms lus dans un bout de code, et ses chaînes qui sont des identifiants (un nom cherché par son texte)."""
+    out = set()
+    for n in ast.walk(node):
+        if isinstance(n, ast.Name):
+            out.add(n.id)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.isidentifier():
+            out.add(n.value)
+    return out
+
+
+def _constante(v):
+    """Vrai pour une valeur sans effet à l'exécution : un littéral, ou un conteneur de littéraux."""
+    if isinstance(v, ast.Constant):
+        return True
+    if isinstance(v, (ast.Tuple, ast.List, ast.Set)):
+        return all(_constante(x) for x in v.elts)
+    if isinstance(v, ast.Dict):
+        return all(k is not None and _constante(k) and _constante(x) for k, x in zip(v.keys, v.values))
+    return False
+
+
+def allege(code):
+    """Le script sans les fonctions, classes et constantes de premier niveau que rien n'appelle (le socle recopié par le
+    rendu pèse 20 Ko, un bouton de fiche en appelle trois fonctions). Prudent : tout le reste est gardé (imports,
+    instructions, affectations calculées), et un nom qui apparaît en chaîne compte comme appelé. Illisible : inchangé."""
+    try:
+        mod = ast.parse(code)
+    except SyntaxError:
+        return code
+    retirables, vivants = [], set()
+    for st in mod.body:
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            retirables.append(({st.name}, st))
+        elif isinstance(st, ast.Assign) and all(isinstance(t, ast.Name) for t in st.targets) and _constante(st.value):
+            retirables.append(({t.id for t in st.targets}, st))
+        else:
+            vivants |= _noms(st)
+    garde_, change = [], True
+    while change:
+        change = False
+        for item in retirables:
+            if item not in garde_ and item[0] & vivants:
+                garde_.append(item)
+                vivants |= _noms(item[1])
+                change = True
+    lignes = code.splitlines(keepends=True)
+    for noms, st in retirables:
+        if (noms, st) not in garde_:
+            debut = min([st.lineno] + [d.lineno for d in getattr(st, "decorator_list", [])])
+            for i in range(debut - 1, st.end_lineno):
+                lignes[i] = None
+    out = re.sub(r"\n{4,}", "\n\n\n", "".join(x for x in lignes if x is not None))
+    compile(out, "<script allégé>", "exec")
+    return out
+
+
+def partage(export, regle=GARDE, sans=()):
+    """L'export de Kronn -> (le même, config de chaque script réduite et script allégé, étapes `sans` retirées du
+    workflow ; les configs d'origine trouvées)."""
     origines = []
 
     def blob(m):
         cfg = json.loads(m.group(2))
         origines.append(cfg)
-        nouveau = json.dumps(reduite(cfg), ensure_ascii=False)
+        nouveau = json.dumps(reduite(cfg, regle), ensure_ascii=False)
         assert '"""' not in nouveau
         return m.group(1) + nouveau + m.group(3)
 
     def marche(v):
         if isinstance(v, str):
-            return BLOB.sub(blob, v)
+            return allege(BLOB.sub(blob, v)) if BLOB.search(v) else v
         if isinstance(v, list):
             return [marche(x) for x in v]
         if isinstance(v, dict):
             return {k: marche(x) for k, x in v.items()}
         return v
     out = marche(export)
+    w = out.get("workflow") or {}
+    reste = [s for s in w.get("steps") or [] if s.get("name") not in sans]
+    cite = json.dumps(reste, ensure_ascii=False)
+    for nom in sans:  # une étape qu'une autre lit ou vise ne se retire pas sans casser le run
+        assert f"steps.{nom}." not in cite and f'"step_name": "{nom}"' not in cite, f"{nom} : étape lue ou visée par une autre"
+    if sans:
+        w["steps"] = reste
     for w in [out.get("workflow") or {}] + list(out.get("referenced_workflows") or []):
         w["project_id"] = None  # le projet de l'installation : l'import rattache le workflow au projet choisi
     return out, origines
 
 
-def fuites(out, origines):
+def fuites(out, origines, regle=GARDE):
     """Ce qui ne doit pas partir, trouvé dans le fichier produit : [] = partageable."""
     texte = json.dumps(out, ensure_ascii=False)
     bad = [f"adresse e-mail : {m}" for m in sorted(set(EMAIL.findall(texte)))]
@@ -151,7 +251,7 @@ def fuites(out, origines):
         elif isinstance(v, (list, dict)):
             for x in (v.values() if isinstance(v, dict) else v):
                 yield from scripts(x)
-    restes = sorted({k for cfg in scripts(out) for k in _cles(cfg, GARDE)})
+    restes = sorted({k for cfg in scripts(out) for k in _cles(cfg, regle)})
     bad += [f"clé de config hors de GARDE : {k}" for k in restes]
     if not origines:
         bad.append("aucun script avec sa config dans l'export : rien n'a été réduit (format de Kronn changé ?)")
@@ -189,8 +289,8 @@ def main():
     export = exporte(ident, cfg)
     if export.get("kind") != "kronn.workflow":
         sys.exit(f"Export inattendu de Kronn : {str(export)[:200]}")
-    out, origines = partage(export)
-    bad = fuites(out, origines)
+    out, origines = partage(export, regle_de(key), relances(key))
+    bad = fuites(out, origines, regle_de(key))
     if bad:
         sys.exit("Rien n'est écrit, le fichier ne serait pas partageable :\n- " + "\n- ".join(bad))
     dest.parent.mkdir(parents=True, exist_ok=True)

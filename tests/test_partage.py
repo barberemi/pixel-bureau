@@ -25,6 +25,10 @@ CFG = {
     "gitfut": {"p_michael": 3},
     "mail": {"accounts": [{"id": "perso", "user": "michael.scott@exemple.test", "secret": "keychain:le-bureau-perso", "show": "list"}]},
     "models": {"ai_time": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"},
+    "deploy": {"repos": {"dunder-mifflin/site": {"envs": {"stg": {"envchoice": "stg"}}},
+                         "mscott-dm/threat-level-midnight": {"workflow": "nonprod.yaml", "envs": {"dev": {}}}}},
+    "fastly": {"services": ["www.exemple.test"]},
+    "workflows": {"live": "ffffffff-0000-1111-2222-333333333333"},
 }
 
 
@@ -119,6 +123,81 @@ class PartageTest(unittest.TestCase):
         lus = "".join(Path(ROOT, "workflows", f).read_text(encoding="utf-8") for f in ("mep.py", "ai_time.py", "_lib.py"))
         for k in partage.GARDE:
             self.assertIn(f'"{k}"', lus, k)
+        for key, regle in partage.REGLES.items():
+            self.assertIn(key, partage.PARTAGEABLES)
+            fichier = Path(ROOT, "workflows", f"{key}.py")
+            lu = (fichier.read_text(encoding="utf-8") if fichier.exists() else "") + Path(ROOT, "workflows", "_lib.py").read_text(encoding="utf-8")
+            for k in regle:
+                self.assertIn(f'"{k}"', lu, (key, k))
+
+    def test_regle_d_un_modele_plus_courte_que_garde(self):
+        """Le déploiement hors prod part avec deploy.repos et les workflows des dépôts, sans les réglages de la mise en prod."""
+        self.assertNotIn("deploy", configs(partage.partage(export())[0])[0])
+        regle = partage.regle_de("deploy")
+        out, origines = partage.partage(export(), regle)
+        c = configs(out)[0]
+        self.assertEqual(sorted(c), ["deploy", "github", "kronn", "rhythm"])
+        self.assertEqual(c["deploy"], {"repos": {"dunder-mifflin/site": {"envs": {"stg": {"envchoice": "stg"}}}}})  # pas l'autre organisation
+        self.assertEqual(c["github"], {"repo": "dunder-mifflin/site", "staging_workflow": "staging.yaml", "prod_workflow": "prod.yaml",
+                                       "deploys": [{"repo": "dunder-mifflin/api", "prod_workflow": "prod.yaml"}]})
+        self.assertEqual(partage.fuites(out, origines, regle), [])
+        self.assertIn("clé de config hors de GARDE : deploy", partage.fuites(out, origines))  # relu avec une autre règle : refusé
+
+    def test_bouton_de_fiche_sans_les_reglages_de_la_mise_en_prod(self):
+        for key in ("env", "estimate"):
+            c = configs(partage.partage(export(), partage.regle_de(key))[0])[0]
+            self.assertEqual(c, {"rhythm": {"timezone": "Europe/Paris"}, "kronn": {"api": "http://127.0.0.1:3140/api"}})
+        c = configs(partage.partage(export(), partage.regle_de("fastly_purge"))[0])[0]
+        self.assertEqual(sorted(c), ["fastly", "kronn", "rhythm"])
+        self.assertEqual(c["fastly"], CFG["fastly"])
+        self.assertEqual(partage.regle_de("mep"), partage.GARDE)
+
+
+class AllegementTest(unittest.TestCase):
+    CODE = ('import json, sys\n_CFG = r"""{}"""\nCFG = json.loads(_CFG)\nACTIVE = ("Running", "Pending")\nINUTILE = {"a": 1}\n'
+            "TZ = CFG.get('tz') or 'UTC'\n\n\ndef get(path):\n    return path, ACTIVE\n\n\ndef refresh(which):\n    return get(which)\n\n\n"
+            "def open_duck(topic):\n    return topic\n\n\nclass Inutile:\n    pass\n\n\ndef par_nom():\n    return 1\n\n\n"
+            "def main(a):\n    print(refresh(a), globals()['par_nom']())\n\n\nif __name__ == '__main__':\n    main(sys.argv[1])\n")
+
+    def test_ne_garde_que_ce_que_le_script_appelle(self):
+        out = partage.allege(self.CODE)
+        for garde in ("def get(", "def refresh(", "def main(", "ACTIVE = ", "TZ = ", "_CFG = ", "import json, sys"):
+            self.assertIn(garde, out, garde)
+        for retire in ("def open_duck(", "class Inutile", "INUTILE"):
+            self.assertNotIn(retire, out, retire)
+        self.assertIn("def par_nom(", out)  # cherché par son nom en chaîne : gardé
+        self.assertLess(len(out), len(self.CODE))
+
+    def test_le_vrai_socle_reste_executable(self):
+        """Un script rendu comme par le rendu (socle recopié), qui n'appelle que CFG : il tourne, sans les relevés du Bureau."""
+        lib = Path(ROOT, "workflows", "_lib.py").read_text(encoding="utf-8").replace("__BUREAU_CONFIG__", json.dumps({"kronn": {"api": "http://x/api"}}))
+        code = lib + "\n\nprint(sorted(CFG))\n"
+        out = partage.allege(code)
+        self.assertLess(len(out), len(code) // 2)
+        self.assertNotIn("def open_duck(", out)
+        import subprocess
+        r = subprocess.run([sys.executable, "-c", out], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "['kronn']"), r.stderr)
+
+    def test_script_illisible_inchange(self):
+        self.assertEqual(partage.allege("def (:\n"), "def (:\n")
+
+    def test_etape_de_relance_retiree_du_workflow_seulement(self):
+        src = export()
+        src["workflow"]["steps"].append({"id": "r", "name": "refresh", "step_type": {"type": "Exec"}, "exec_args": ["-c", script(), "team"]})
+        out, origines = partage.partage(copy.deepcopy(src), sans={"refresh"})
+        self.assertEqual([s["name"] for s in out["workflow"]["steps"]], ["resolve", "gate"])
+        self.assertEqual(len(origines), 3)  # sa config d'origine compte encore pour le contrôle des valeurs personnelles
+        self.assertEqual(partage.fuites(out, origines), [])
+        src["workflow"]["steps"][1]["description"] = "{{steps.refresh.data.stdout}}"
+        with self.assertRaises(AssertionError):  # lue par une autre étape : jamais retirée en silence
+            partage.partage(copy.deepcopy(src), sans={"refresh"})
+
+    def test_relances_des_modeles_partageables(self):
+        self.assertEqual(partage.relances("estimate"), {"refresh"})
+        self.assertEqual(partage.relances("env"), {"refresh"})
+        self.assertEqual(partage.relances("deploy"), set())
+        self.assertEqual(partage.relances("mep"), set())
 
 
 if __name__ == "__main__":

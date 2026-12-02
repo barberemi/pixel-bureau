@@ -544,13 +544,19 @@ exit 0
         r = run("vance/frigo", "12", "dev")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("feat/DM-1-carrousel part sur DEV", r.stdout)
+        self.assertIn("Le Bureau suit le run", r.stdout)
+        Path(path).write_text(json.dumps({k: v for k, v in c.items() if k != "workflows"}))  # partagé hors du Bureau : pas de cron live
+        r = run("vance/frigo", "12", "dev")
+        self.assertIn("onglet Actions", r.stdout)
+        self.assertNotIn("Le Bureau", r.stdout)
+        Path(path).write_text(json.dumps(c))
         self.assertIn("workflow run CD-NONPROD.yml -R vance/frigo --ref feat/DM-1-carrousel -f envchoice=dev -f versiontags= -f validation=oui",
                       Path(log).read_text())
         for a, code in [(("vance/frigo", "12", "prod"), 2), (("vance/inconnu", "12", "dev"), 2), (("vance/frigo", "7", "dev"), 3),
                         (("vance/frigo", "8", "dev"), 3), (("vance/frigo", "9", "dev"), 3), (("vance/prod1", "12", "dev"), 4),
                         (("vance/prod2", "12", "dev"), 4), (("vance/refus", "12", "dev"), 5)]:
             self.assertEqual(run(*a).returncode, code, a)
-        self.assertEqual(Path(log).read_text().count("workflow run"), 2)  # frigo, puis refus (refusé par GitHub)
+        self.assertEqual(Path(log).read_text().count("workflow run"), 3)  # frigo deux fois, puis refus (refusé par GitHub)
         shutil.rmtree(tmp)
 
     def test_fastly_purge_model_offers_only_the_team_services(self):
