@@ -185,8 +185,12 @@ function palpBlock(side,c){
     const host=document.createElement('div');host.className='relaunch';host.style.display='block';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML='<div class="rl-n">Rejouer un ticket</div><div class="rl-s">Rotation (une PR récente d\'un genre peu joué), jeu témoin (pour mesurer), ou un n° de PR ou un ticket.</div>';
     const b=document.createElement('button');b.type='button';b.textContent='⚡ Rejouer un ticket';b.setAttribute('data-kronn-action','bureau-rejeu');
-    b.disabled=!!(m&&m.mode==='cast');if(b.disabled)b.title='Un rejeu tourne déjà';b.style.marginTop='8px';
-    host.appendChild(b);box.appendChild(host);kronnModal(host,b,'Rejouer un ticket livré',{c,ico:'⚡'});
+    // un seul rejeu à la fois (concurrency_limit 1) : bouton grisé (styles.css), et la raison écrite dessous, pas seulement au survol
+    b.disabled=!!(m&&m.mode==='cast');b.style.marginTop='8px';
+    host.appendChild(b);
+    if(b.disabled){b.title='Un rejeu tourne déjà';const n=document.createElement('div');n.className='note palp-busy';n.style.margin='6px 0 0';
+      n.textContent='Un rejeu tourne déjà'+(m.ticket?' ('+m.ticket+')':'')+'. Le bouton revient quand il est fini.';host.appendChild(n);}
+    box.appendChild(host);kronnModal(host,b,'Rejouer un ticket livré',{c,ico:'⚡'});
   }
   side.appendChild(box);
 }

@@ -492,6 +492,7 @@ body.tv #tvticker{display:block;position:fixed;left:0;right:0;bottom:0;height:48
 .relaunch .rl-n{font-weight:600;font-size:var(--fs-panel);grid-column:1}
 .relaunch .rl-s{font-size:var(--fs-meta);color:var(--muted);grid-column:1}
 .relaunch>button{grid-column:2;grid-row:1/3}
+.relaunch>button:disabled{opacity:.5;cursor:not-allowed}
 .relaunch>.note{grid-column:1/3}
 .relaunch.kmodal{display:block}
 .tk-last{border:1px solid var(--line);border-left:3px solid var(--accent);padding:8px 10px;margin:0 0 8px;font-size:var(--fs-panel)}
