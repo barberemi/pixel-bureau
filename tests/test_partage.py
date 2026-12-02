@@ -136,10 +136,11 @@ class PartageTest(unittest.TestCase):
         regle = partage.regle_de("deploy")
         out, origines = partage.partage(export(), regle)
         c = configs(out)[0]
-        self.assertEqual(sorted(c), ["deploy", "github", "kronn", "rhythm"])
+        self.assertEqual(sorted(c), ["deploy", "github"])
         self.assertEqual(c["deploy"], {"repos": {"dunder-mifflin/site": {"envs": {"stg": {"envchoice": "stg"}}}}})  # pas l'autre organisation
+        # github.deploys : seulement les dépôts déployables hors prod (dunder-mifflin/api n'est pas dans deploy.repos)
         self.assertEqual(c["github"], {"repo": "dunder-mifflin/site", "staging_workflow": "staging.yaml", "prod_workflow": "prod.yaml",
-                                       "deploys": [{"repo": "dunder-mifflin/api", "prod_workflow": "prod.yaml"}]})
+                                       "deploys": []})
         self.assertEqual(partage.fuites(out, origines, regle), [])
         self.assertIn("clé de config hors de GARDE : deploy", partage.fuites(out, origines))  # relu avec une autre règle : refusé
 
@@ -148,8 +149,7 @@ class PartageTest(unittest.TestCase):
             c = configs(partage.partage(export(), partage.regle_de(key))[0])[0]
             self.assertEqual(c, {"rhythm": {"timezone": "Europe/Paris"}, "kronn": {"api": "http://127.0.0.1:3140/api"}})
         c = configs(partage.partage(export(), partage.regle_de("fastly_purge"))[0])[0]
-        self.assertEqual(sorted(c), ["fastly", "kronn", "rhythm"])
-        self.assertEqual(c["fastly"], CFG["fastly"])
+        self.assertEqual(c, {"fastly": CFG["fastly"]})
         self.assertEqual(partage.regle_de("mep"), partage.GARDE)
 
 
@@ -179,6 +179,35 @@ class AllegementTest(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", out], capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "['kronn']"), r.stderr)
 
+    def test_script_sans_socle_se_relit_en_entier(self):
+        """deploy.py rendu puis partagé : la config, ses fonctions, rien du socle ni du repli sur un fichier du poste."""
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import templates
+        for path, attendus in (("workflows/deploy.py", {"fail", "targets", "is_prod", "gh", "main"}),
+                               ("workflows/fastly_purge.py", {"fail", "services", "target", "main"})):
+            code = templates.script_code(path, json.loads(Path(ROOT, "tests", "fixtures", "bureau.config.json").read_text(encoding="utf-8")))
+            export_ = {"kind": "kronn.workflow", "workflow": {"steps": [{"name": "x", "exec_command": "python3", "exec_args": ["-c", code]}]}}
+            out = partage.partage(export_, partage.regle_de(Path(path).stem))[0]["workflow"]["steps"][0]["exec_args"][1]
+            import ast
+            mod = ast.parse(out)
+            self.assertEqual({n.name for n in mod.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}, attendus, path)
+            self.assertIn("CFG = json.loads(_CFG)\n", out)
+            for absent in ("_fichier", "BUREAU_CONFIG", "import os", "def refresh", "ZoneInfo", "urllib.request", "GIT_CONFIG"):
+                self.assertNotIn(absent, out, (path, absent))
+
+    def test_import_inutile_retire_et_import_utile_garde(self):
+        out = partage.allege("from __future__ import annotations\nimport json\nimport os as _os\nfrom urllib.parse import urlsplit\nprint(json.dumps(1))\n")
+        self.assertEqual(out, "from __future__ import annotations\nimport json\nprint(json.dumps(1))\n")
+
+    def test_programme_d_une_etape_retiree_sort_de_la_liste_autorisee(self):
+        src = {"kind": "kronn.workflow", "workflow": {"exec_allowlist": ["bash", "gh", "python3"], "steps": [
+            {"name": "relabel", "exec_command": "bash", "exec_args": ["-c", "gh pr edit"]},
+            {"name": "refresh", "exec_command": "python3", "exec_args": ["-c", script(), "live"]}]}}
+        out, _ = partage.partage(copy.deepcopy(src), sans={"refresh"})
+        self.assertEqual(out["workflow"]["exec_allowlist"], ["bash", "gh"])  # gh : lancé par le script bash, gardé
+        src["workflow"]["steps"].append({"name": "autre", "exec_command": "python3", "exec_args": ["-c", "print(1)"]})
+        self.assertEqual(partage.partage(copy.deepcopy(src), sans={"refresh"})[0]["workflow"]["exec_allowlist"], ["bash", "gh", "python3"])
+
     def test_script_illisible_inchange(self):
         self.assertEqual(partage.allege("def (:\n"), "def (:\n")
 
@@ -196,7 +225,7 @@ class AllegementTest(unittest.TestCase):
     def test_relances_des_modeles_partageables(self):
         self.assertEqual(partage.relances("estimate"), {"refresh"})
         self.assertEqual(partage.relances("env"), {"refresh"})
-        self.assertEqual(partage.relances("deploy"), set())
+        self.assertEqual(partage.relances("deploy"), {"refresh"})
         self.assertEqual(partage.relances("mep"), set())
 
 

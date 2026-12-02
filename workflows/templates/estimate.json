@@ -14,7 +14,7 @@
     "placeholder": "ABC-123",
     "description": "Ticket Jira à réestimer.",
     "required": true,
-    "pattern": "^[A-Z][A-Z0-9]+-[0-9]+$",
+    "pattern": "@@jira.key_pattern@@",
     "source": "user_input",
     "allow_manual_override": false
    },
@@ -63,11 +63,11 @@
     "_requires": "jira"
    },
    {
-    "name": "sp_text",
+    "name": "old_label",
     "step_type": {
      "type": "Exec"
     },
-    "description": "Recopie la saisie sans retour à la ligne : une variable de lancement est toujours du texte, et Jira refuse \"5\" (400 « Spécifiez un nombre »). sp_num la convertit.",
+    "description": "Ancienne valeur lisible : Jira stocke 8.0, on affiche 8 ; vide = non estimé. Avant toute écriture : une valeur illisible arrête le run sans rien changer.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -79,7 +79,29 @@
     "exec_command": "python3",
     "exec_args": [
      "-c",
-     "import sys\nsys.stdout.write(sys.argv[1].strip())\n",
+     "import sys\nv=sys.argv[1].strip()\nif not v:\n    sys.stdout.write('non estimé')\nelse:\n    f=float(v)\n    sys.stdout.write(str(int(f)) if f.is_integer() else str(f))\n",
+     "{{steps.get_ticket.data.fields.@@jira.points_field@@ ?? \"\"}}"
+    ],
+    "exec_timeout_secs": 30
+   },
+   {
+    "name": "sp_text",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "La saisie en nombre lisible, sans retour à la ligne (« 05 » -> 5, « 5.50 » -> 5.5) : une variable de lancement est toujours du texte, et Jira refuse \"5\" (400 « Spécifiez un nombre »). sp_num la convertit, le commentaire l'affiche.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "import sys\nf=float(sys.argv[1].strip())\nsys.stdout.write(str(int(f)) if f.is_integer() else str(f))\n",
      "{{story_points}}"
     ],
     "exec_timeout_secs": 30
@@ -111,6 +133,28 @@
     }
    },
    {
+    "name": "raison_txt",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "La raison telle qu'elle ira dans l'encadré du commentaire : ses accolades sont échappées, pour qu'un {panel} ou un {code} saisi ne casse pas l'encadré (wiki Jira). Avant toute écriture.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "import sys\nsys.stdout.write(sys.argv[1].strip().replace('{', chr(92) + '{').replace('}', chr(92) + '}'))\n",
+     "{{raison}}"
+    ],
+    "exec_timeout_secs": 30
+   },
+   {
     "name": "set_sp",
     "step_type": {
      "type": "ApiCall"
@@ -140,28 +184,6 @@
     "_requires": "jira"
    },
    {
-    "name": "old_label",
-    "step_type": {
-     "type": "Exec"
-    },
-    "description": "Ancienne valeur lisible : Jira stocke 8.0, on affiche 8 ; vide = non estimé.",
-    "agent": "ClaudeCode",
-    "prompt_template": "",
-    "mode": {
-     "type": "Normal"
-    },
-    "output_format": {
-     "type": "FreeText"
-    },
-    "exec_command": "python3",
-    "exec_args": [
-     "-c",
-     "import sys\nv=sys.argv[1].strip()\nif not v:\n    sys.stdout.write('non estimé')\nelse:\n    f=float(v)\n    sys.stdout.write(str(int(f)) if f.is_integer() else str(f))\n",
-     "{{steps.get_ticket.data.fields.@@jira.points_field@@ ?? \"\"}}"
-    ],
-    "exec_timeout_secs": 30
-   },
-   {
     "name": "comment",
     "step_type": {
      "type": "ApiCall"
@@ -180,7 +202,7 @@
     "api_endpoint_path": "/rest/api/2/issue/{{jira_ticket_key}}/comment",
     "api_method": "POST",
     "api_body": {
-     "body": "{panel:title=Réestimation Story Points|bgColor=#DEEBFF}\n*{{steps.old_label.data.stdout}} → {{story_points}}*\n\n{{raison}}\n{panel}"
+     "body": "{panel:title=Réestimation Story Points|bgColor=#DEEBFF}\n*{{steps.old_label.data.stdout}} → {{steps.sp_text.data.stdout}}*\n\n{{steps.raison_txt.data.stdout}}\n{panel}"
     },
     "_requires": "jira"
    },

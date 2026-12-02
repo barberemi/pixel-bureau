@@ -11,7 +11,7 @@
    {
     "name": "service",
     "label": "Service (domaine)",
-    "placeholder": "hu.frigo.com",
+    "placeholder": "www.exemple.test",
     "description": "Un service du réglage fastly.",
     "required": true,
     "source": "user_input",
@@ -46,8 +46,8 @@
    {
     "name": "value",
     "label": "Clé ou URL",
-    "placeholder": "g-all, ou /my-europe/2026/11/17/mon-article",
-    "description": "La surrogate key, ou le chemin de la page.",
+    "placeholder": "la-cle-de-l-article, ou /rubrique/2026/11/17/mon-article",
+    "description": "La surrogate key d'une page ou d'un groupe de pages, ou le chemin de la page. Une clé globale marque tout le site périmé.",
     "required": true,
     "pattern": "^\\S+$",
     "source": "user_input",

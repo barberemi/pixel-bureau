@@ -38,17 +38,22 @@ GARDE = {
     "rhythm": {"timezone": True},
     "kronn": {"api": True},
 }
-# la règle d'un modèle qui lit moins que GARDE : seulement ce que ses scripts lisent. _SOCLE : ce que _lib.py lit à
-# l'import. deploy.py : les dépôts, leurs workflows de déploiement (le hors prod à lancer, la prod à refuser) et les
-# entrées de chaque env ; fastly_purge.py : les services ; env et estimate : rien de plus (label et champ écrits au rendu)
+# la règle d'un modèle qui lit moins que GARDE : seulement ce que ses scripts lisent. deploy.py et fastly_purge.py ne
+# lisent que leurs réglages (_cfg.py, sans le socle) : les dépôts déployables, leurs workflows de déploiement (le hors
+# prod à lancer, la prod à refuser) et les entrées de chaque env ; les services. env et estimate n'ont qu'une étape de
+# relance, retirée : _SOCLE (ce que _lib.py lit à l'import) le temps de la réduire
 _SOCLE = {"rhythm": {"timezone": True}, "kronn": {"api": True}}
 _HORS_PROD = {"repo": True, "staging_workflow": True, "prod_workflow": True}
 REGLES = {
-    "deploy": {**_SOCLE, "github": {**_HORS_PROD, "deploys": [_HORS_PROD]}, "deploy": {"repos": True}},
+    "deploy": {"github": {**_HORS_PROD, "deploys": [_HORS_PROD]}, "deploy": {"repos": True}},
     "env": _SOCLE,
     "estimate": _SOCLE,
-    "fastly_purge": {**_SOCLE, "fastly": {"services": True}},
+    "fastly_purge": {"fastly": {"services": True}},
 }
+# la ligne de _cfg.py qui choisit entre la config injectée et un fichier du poste : dans un fichier partagé, la config
+# est toujours injectée, le repli sur un fichier n'est jamais atteint
+_REPLI = 'CFG = json.loads(_CFG) if not _CFG.startswith("__") else _fichier()'
+
 # valeurs personnelles de la config d'origine, cherchées dans tout le fichier produit (chemin de clés ; * = chaque élément)
 PERSONNEL = (("owner",), ("team",), ("root",), ("github", "login"), ("planning_names", "*"), ("wiki_posters", "*"),
              ("mail", "accounts", "*", "user"), ("mail", "accounts", "*", "secret"))  # pas les réglages (« list », « imap »…)
@@ -90,6 +95,8 @@ def reduite(cfg, regle=GARDE):
         d = c.get("deploy") or {}
         if isinstance(d.get("repos"), dict):
             d["repos"] = {r: v for r, v in d["repos"].items() if meme(r)}
+            if "deploys" in g:  # le déploiement hors prod : seulement les dépôts qu'il peut déployer
+                g["deploys"] = [x for x in g["deploys"] if x.get("repo") in d["repos"]]
     return c
 
 
@@ -167,9 +174,9 @@ def _constante(v):
 
 
 def allege(code):
-    """Le script sans les fonctions, classes et constantes de premier niveau que rien n'appelle (le socle recopié par le
-    rendu pèse 20 Ko, un bouton de fiche en appelle trois fonctions). Prudent : tout le reste est gardé (imports,
-    instructions, affectations calculées), et un nom qui apparaît en chaîne compte comme appelé. Illisible : inchangé."""
+    """Le script sans les fonctions, classes, constantes et imports de premier niveau que rien n'appelle (le socle
+    recopié par le rendu pèse 20 Ko, un bouton de fiche en appelle trois fonctions). Prudent : tout le reste est gardé
+    (instructions, affectations calculées), et un nom qui apparaît en chaîne compte comme appelé. Illisible : inchangé."""
     try:
         mod = ast.parse(code)
     except SyntaxError:
@@ -180,6 +187,8 @@ def allege(code):
             retirables.append(({st.name}, st))
         elif isinstance(st, ast.Assign) and all(isinstance(t, ast.Name) for t in st.targets) and _constante(st.value):
             retirables.append(({t.id for t in st.targets}, st))
+        elif isinstance(st, (ast.Import, ast.ImportFrom)) and getattr(st, "module", "") != "__future__":
+            retirables.append(({(a.asname or a.name).split(".")[0] for a in st.names}, st))
         else:
             vivants |= _noms(st)
     garde_, change = [], True
@@ -215,7 +224,7 @@ def partage(export, regle=GARDE, sans=()):
 
     def marche(v):
         if isinstance(v, str):
-            return allege(BLOB.sub(blob, v)) if BLOB.search(v) else v
+            return allege(BLOB.sub(blob, v).replace(_REPLI, "CFG = json.loads(_CFG)")) if BLOB.search(v) else v
         if isinstance(v, list):
             return [marche(x) for x in v]
         if isinstance(v, dict):
@@ -228,6 +237,10 @@ def partage(export, regle=GARDE, sans=()):
     for nom in sans:  # une étape qu'une autre lit ou vise ne se retire pas sans casser le run
         assert f"steps.{nom}." not in cite and f'"step_name": "{nom}"' not in cite, f"{nom} : étape lue ou visée par une autre"
     if sans:
+        lance = lambda steps: {s.get("exec_command") for s in steps if s.get("exec_command")}  # noqa: E731
+        plus = lance(w.get("steps") or []) - lance(reste)  # un programme que seule une étape retirée lançait
+        if isinstance(w.get("exec_allowlist"), list):
+            w["exec_allowlist"] = [x for x in w["exec_allowlist"] if x not in plus]
         w["steps"] = reste
     for w in [out.get("workflow") or {}] + list(out.get("referenced_workflows") or []):
         w["project_id"] = None  # le projet de l'installation : l'import rattache le workflow au projet choisi

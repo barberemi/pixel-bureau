@@ -300,13 +300,16 @@ def review_version():
 _RV_VERSION = {}
 
 
-LIB_IMPORT = re.compile(r"^from (_lib|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro) import [\w, *]+(?:  #.*)?$", re.M)
+LIB_IMPORT = re.compile(r"^from (_lib|_cfg|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro) import [\w, *]+(?:  #.*)?$", re.M)
 # la chaîne d'implémentation : trois scripts et leur commun (_chaine.py, recopié dans chacun). Kronn passe un script en un
 # seul argument « python3 -c » : sous Linux, 128 Kio au plus (MAX_ARG_STRLEN) ; ils ne reçoivent que leur part de la config
 CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py", "workflows/chaine_repro.py")
 CHAINE_CFG = ("impl", "models", "github", "kronn", "rhythm", "workflows", "actions", "memoire")  # memoire : _memoire.py
 REVIEW_CFG = ("review", "jira", "kronn", "models", "rhythm", "workflows", "actions", "github", "memoire")
 PART_CHAINE = CHAINE_SCRIPTS + ("workflows/rejeu.py",)  # la part de la config de la chaîne (le rejeu y ajoute la sienne)
+# scripts qui ne lisent que leurs réglages : _cfg.py à la place du socle, pour se relire en entier (ils lancent un
+# déploiement ou une purge)
+SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py")
 MAX_SCRIPT = 110 * 1024  # marge sous les 128 Kio d'un argument (tests/test_templates.py)
 
 
@@ -478,6 +481,11 @@ def values(cfg):
         "issue.search_dirs": ", ".join((cfg.get("issue") or {}).get("search_dirs") or ["~/Sites", "~/Projects", "~/code"]),
         "issue.discussion": (cfg.get("issue") or {}).get("discussion") or "",  # discussion Kronn du récap, facultative
         "env.label": (cfg.get("env") or {}).get("label") or "env-branch",  # label qui construit l'env de branche (réglage d'équipe)
+        # dépôts où le label construit un env (env.repos, sinon le dépôt principal) : le script refuse les autres
+        "env.repos": " ".join(assemble.env_repos({**cfg, "models": {**(cfg.get("models") or {}), "env": "?"}})),
+        # clé d'un ticket à réestimer : celle du projet du board (son champ Story Points), sinon toute clé Jira
+        "jira.key_pattern": (f"^{j['project']}-[0-9]+$" if re.fullmatch(r"[A-Z][A-Z0-9]+", str(j.get("project") or ""))
+                             else "^[A-Z][A-Z0-9]+-[0-9]+$"),
         # chaîne d'implémentation (#76) : ids des postes (enfants créés d'abord), consignes de l'équipe pour le code et les contrôles
         **{f"models.{k}": (cfg.get("models") or {}).get(k) or "" for k in ("assign", "impl_controles", "impl_chain",
                                                                           *(f"impl_{p}" for p in IMPL_POSTES),
@@ -657,8 +665,10 @@ def render(tpl, cfg):
             opt = v.pop("_options", None)
             if opt in ("jira.create.types", "jira.create.components"):
                 create_options(opt, v, cfg)
-            if opt == "fastly.services":  # purge Fastly : un service du réglage, le premier par défaut
+            if opt == "fastly.services":  # purge Fastly : un service du réglage, le premier par défaut (et en exemple)
                 opts = fastly_services(cfg)
+                if opts:
+                    v["placeholder"] = opts[0]
                 v["control"] = {"type": "select", "options": [{"value": x, "label": x, "enabled": True} for x in opts],
                                 **({"default_value": opts[0]} if opts else {})}
             if opt == "mep.projects":

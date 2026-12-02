@@ -258,12 +258,14 @@ class TemplatesTest(unittest.TestCase):
         cfg = colleague()
         for key, (kind, _, scripts) in templates.TEMPLATES.items():
             for path in scripts.values():
-                self.assertIn("from _lib import", Path(os.path.join(ROOT, path)).read_text(), path)
+                socle = path not in templates.SANS_SOCLE  # deploy.py, fastly_purge.py : _cfg.py, la config seule
+                self.assertIn("from _lib import" if socle else "from _cfg import", Path(os.path.join(ROOT, path)).read_text(), path)
                 self.assertIn(f"@@script:{path}@@", json.dumps(TPL[key]), path)
                 code = templates.script_code(path, cfg)
                 self.assertNotIn("from _lib import", code, path)
+                self.assertNotIn("from _cfg import", code, path)
                 self.assertNotIn("__BUREAU_CONFIG__", code, path)
-                self.assertIn("def is_bureau(", code, path)
+                (self.assertIn if socle else self.assertNotIn)("def is_bureau(", code, path)
                 self.assertIn(cfg["kronn"]["project_id"], code, path)  # la chaîne : sa part de la config seulement
                 if path not in templates.PART_CHAINE and path != "workflows/review.py":  # la revue (et le rejeu) : sa part aussi
                     self.assertIn(cfg["page_id"], code, path)
