@@ -45,7 +45,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Vérifie le dépôt, l'env et la PR (ouverte, pas d'une fork), refuse tout workflow de prod, puis lance le workflow hors prod sur la branche de la PR. gh, 0 token ; le cron live suit le run. Relance ensuite le cron live (sauf s'il tourne déjà) : la page le montre tout de suite.",
+    "description": "Vérifie le dépôt, l'env et la PR (ouverte, pas d'une fork), refuse tout workflow de prod, puis lance le workflow hors prod sur la branche de la PR. gh, 0 token ; le run se suit dans l'onglet Actions du dépôt.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -63,6 +63,28 @@
      "{{env}}"
     ],
     "exec_timeout_secs": 120
+   },
+   {
+    "name": "refresh",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Relance le cron live (sauf s'il tourne déjà) : la fiche de la PR montre le déploiement sans attendre son passage suivant. Atteinte seulement si le déploiement est lancé. 0 token, ne fait jamais échouer le run.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/refresh.py@@",
+     "live"
+    ],
+    "exec_timeout_secs": 60
    }
   ],
   "actions": [],

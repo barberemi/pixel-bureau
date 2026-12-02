@@ -1,4 +1,4 @@
-"""Déployer la branche d'une PR sur un environnement hors prod (DEV, STG…), jamais la prod : bouton « 🚀 » des fiches.
+"""Déployer la branche d'une PR sur un environnement hors prod (DEV, STG…), jamais la prod.
 
   python3 -c <ce script> <dépôt owner/nom> <n° de PR> <env>
 
@@ -8,12 +8,13 @@ Réglage d'équipe deploy (settings.json du pack, ou la config) :
 workflow : facultatif, sinon le staging_workflow du dépôt (github ou github.deploys). envs : les inputs envoyés tels quels
 au workflow_dispatch ; la version laissée vide fait construire la branche (gh workflow run --ref <branche de la PR>).
 Garde-fous : dépôt et env du réglage seulement ; jamais un workflow de prod (prod_workflow de la config, ou « prod » dans
-son nom hors « nonprod ») ; PR ouverte et pas d'une fork. Le suivi du run est celui du cron live (deploy.envs).
+son nom hors « nonprod ») ; PR ouverte et pas d'une fork. Le script n'attend pas le déploiement : le run se suit dans
+l'onglet Actions du dépôt.
 Codes de sortie (signaux exit_N de Kronn) : 2 dépôt ou env hors réglage, 3 PR introuvable, fermée ou d'une fork,
 4 workflow de prod refusé, 5 déploiement refusé par GitHub.
 """
 import json, re, subprocess, sys
-from _lib import CFG, refresh
+from _cfg import CFG
 
 
 def fail(code, msg):
@@ -67,11 +68,7 @@ def main(repo, n, env):
     r = gh("workflow", "run", wf, "-R", repo, "--ref", branch, *args)
     if r.returncode:
         fail(5, f"GitHub refuse le déploiement de {branch} sur {env} : {(r.stderr or r.stdout).strip()[:300]}")
-    if (CFG.get("workflows") or {}).get("live"):
-        print(f"{branch} part sur {env.upper()} ({repo}, {wf}). Le Bureau suit le run sur la fiche de la PR.")
-        refresh("live")  # le cron live le montre tout de suite (sauf s'il tourne déjà), sans faire échouer l'action
-    else:  # sans le cron live (le workflow partagé hors du Bureau, tools/partage.py) : personne ne suit le run ici
-        print(f"{branch} part sur {env.upper()} ({repo}, {wf}). Le run se suit dans l'onglet Actions du dépôt.")
+    print(f"{branch} part sur {env.upper()} ({repo}, {wf}). Le run se suit dans l'onglet Actions du dépôt.")
 
 
 if __name__ == "__main__":

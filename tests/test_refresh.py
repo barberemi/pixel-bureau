@@ -162,8 +162,7 @@ class RefreshTest(unittest.TestCase):
 
     # ---------- cron live ----------
     def test_live_models_refresh_at_the_end_of_their_script(self):
-        for key, script in (("gate", "gate_decide"), ("relaunch", "relaunch"), ("answer", "question_answer"), ("duck", "duck_start"),
-                            ("deploy", "deploy")):
+        for key, script in (("gate", "gate_decide"), ("relaunch", "relaunch"), ("answer", "question_answer"), ("duck", "duck_start")):
             tpl = TPL[key]["definition"]["steps"]
             self.assertEqual(len(tpl), 1, key + " : pas d'étape de plus")
             self.assertGreaterEqual(tpl[0]["exec_timeout_secs"], 60, key)
@@ -176,6 +175,13 @@ class RefreshTest(unittest.TestCase):
         self.assertEqual(env["steps"][-1]["exec_args"][2:], ["live"])
         self.assertIn("python3", env["exec_allowlist"])
         self.assertFalse(env["steps"][0].get("on_result"), "label non reposé : le run s'arrête avant le refresh")
+        # le déploiement hors prod : son script ne lit que ses réglages (_cfg.py, relu en entier), la relance est une étape
+        deploy = TPL["deploy"]["definition"]
+        self.assertEqual([s["name"] for s in deploy["steps"]], ["dispatch", "refresh"])
+        self.assertEqual(deploy["steps"][-1]["exec_args"][2:], ["live"])
+        self.assertFalse(deploy["steps"][0].get("on_result"), "déploiement refusé : le run s'arrête avant le refresh")
+        with open(os.path.join(ts.ROOT, "workflows", "deploy.py"), encoding="utf-8") as fh:
+            self.assertNotIn("refresh", fh.read())
 
     def test_duck_start_launches_the_live_cron_and_keeps_its_json_output(self):
         fake = ts.FakeKronn()

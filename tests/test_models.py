@@ -131,6 +131,24 @@ class ModelsTest(unittest.TestCase):
     def test_estimate_writes_the_board_points_field(self):
         s = steps("estimate", cfg())
         self.assertEqual(s["set_sp"]["api_body"], {"fields": {"customfield_200": "{{steps.sp_num.data.sp}}"}})
+        names = list(s)
+        # tout ce qui peut échouer passe avant l'écriture : une réestimation n'est jamais posée sans son commentaire
+        for avant in ("get_ticket", "old_label", "sp_text", "sp_num", "raison_txt"):
+            self.assertLess(names.index(avant), names.index("set_sp"), avant)
+        self.assertLess(names.index("set_sp"), names.index("comment"))
+        body = s["comment"]["api_body"]["body"]
+        self.assertIn("{{steps.sp_text.data.stdout}}", body)  # la nouvelle valeur normalisée, comme l'ancienne
+        self.assertIn("{{steps.raison_txt.data.stdout}}", body)
+        self.assertNotIn("{{raison}}", body)
+        run = lambda step, v: subprocess.run([sys.executable, *s[step]["exec_args"][:2], v], capture_output=True, text=True)  # noqa: E731
+        self.assertEqual([run("sp_text", v).stdout for v in ("05", "5.50", " 8 ", "0.5")], ["5", "5.5", "8", "0.5"])
+        self.assertEqual(run("raison_txt", "voir {panel} et {code}\n").stdout, "voir \\{panel\\} et \\{code\\}")
+        self.assertEqual(run("old_label", "8.0").stdout, "8")
+        self.assertNotEqual(run("old_label", "None").returncode, 0)  # illisible : le run s'arrête, avant toute écriture
+        v = {x["name"]: x for x in templates.render(TPL["estimate"], cfg())["variables"]}
+        self.assertEqual(v["jira_ticket_key"]["pattern"], "^" + cfg()["jira"]["project"] + "-[0-9]+$")  # le projet du board seulement
+        self.assertEqual({x["name"]: x for x in templates.render(TPL["estimate"], cfg(jira={**cfg()["jira"], "project": ""}))["variables"]}
+                         ["jira_ticket_key"]["pattern"], "^[A-Z][A-Z0-9]+-[0-9]+$")
         self.assertEqual([v["name"] for v in templates.render(TPL["estimate"], cfg())["variables"]],
                          list(assemble.LAUNCH_VARS["estimate"].values()))  # le bouton Réestimer le lance sans renommage
 
@@ -271,11 +289,13 @@ class ModelsTest(unittest.TestCase):
         pack = os.path.join(tmp, "pack")
         import shutil
         shutil.copytree(os.path.join(ROOT, "tests", "fixtures", "pack-exemple"), pack)
-        self.assertEqual(steps("env", cfg())["relabel"]["exec_args"][-3:], ["{{pr_number}}", "{{repo}}", "env-branch"])
+        self.assertEqual(steps("env", cfg())["relabel"]["exec_args"][-4:], ["{{pr_number}}", "{{repo}}", "env-branch", "vance/frigo"])
         Path(os.path.join(pack, "settings.json")).write_text(json.dumps({"env": {"label": "preview", "repos": ["vance/frigo", "vance/api"]}}))
         c = {**cfg(models={"env": "eeee1111-0000-4000-8000-000000000000"}), "team": pack}
         c.pop("launch", None)
-        self.assertEqual(steps("env", c)["relabel"]["exec_args"][-1], "preview")
+        self.assertEqual(steps("env", c)["relabel"]["exec_args"][-2:], ["preview", "vance/frigo vance/api"])  # dépôts du pack : les seuls acceptés
+        d = templates.render(TPL["env"], c)
+        self.assertEqual((d["concurrency_limit"], d["concurrency_key"]), (1, "{{repo}}|{{pr_number}}"))  # deux lancements sur la même PR ne s'entrelacent pas
         self.assertEqual([v["name"] for v in templates.render(TPL["env"], c)["variables"]], ["pr_number", "repo"])
         self.assertEqual(assemble.action_ids(c)["env"], c["models"]["env"])
         html = assemble.build(demo=False, cfg=c)
@@ -292,7 +312,7 @@ class ModelsTest(unittest.TestCase):
         log = os.path.join(tmp, "gh.log")
         Path(os.path.join(tmp, "gh")).write_text(f"""#!/bin/sh
 echo "$*" >> {log}
-case "$*" in *"--json number"*) [ "$3" = "404" ] && exit 1; exit 0 ;; *--remove-label*) exit 1 ;; *isDraft*) echo true ;; esac
+case "$*" in *"--json state"*) [ "$3" = "404" ] && exit 1; [ "$3" = "7" ] && echo MERGED || echo OPEN; exit 0 ;; *--remove-label*) exit 1 ;; *isDraft*) echo true ;; esac
 exit 0
 """)
         os.chmod(os.path.join(tmp, "gh"), 0o755)
@@ -300,14 +320,19 @@ exit 0
         os.chmod(os.path.join(tmp, "sleep"), 0o755)
         args = steps("env", cfg())["relabel"]["exec_args"]
         env = {"PATH": tmp + ":/usr/bin:/bin"}
-        r = subprocess.run(["bash", *args[:3], "12", "vance/frigo", "env-branch"], capture_output=True, text=True, env=env)
+        r = subprocess.run(["bash", *args[:3], "12", "vance/frigo", "env-branch", "vance/frigo vance/api"], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("env-branch reposé sur vance/frigo#12", r.stdout)
         self.assertIn("draft", r.stdout)
         calls = Path(log).read_text().splitlines()
         self.assertTrue(any("--remove-label env-branch" in c for c in calls) and any("--add-label env-branch" in c for c in calls))
-        r = subprocess.run(["bash", *args[:3], "404", "vance/frigo", "env-branch"], capture_output=True, text=True, env=env)
-        self.assertEqual(r.returncode, 2)
+        avant = len(Path(log).read_text().splitlines())
+        # PR introuvable, PR mergée (son env ne serait jamais supprimé), dépôt hors du réglage (même préfixe compris) : code 2
+        for n, repo in (("404", "vance/frigo"), ("7", "vance/frigo"), ("12", "vance/autre"), ("12", "vance/fri"), ("12", "")):
+            r = subprocess.run(["bash", *args[:3], n, repo, "env-branch", "vance/frigo vance/api"], capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 2, (n, repo, r.stdout))
+        self.assertIn("MERGED", subprocess.run(["bash", *args[:3], "7", "vance/frigo", "env-branch", "vance/frigo"], capture_output=True, text=True, env=env).stdout)
+        self.assertFalse(any("label" in c for c in Path(log).read_text().splitlines()[avant:]))  # aucun label touché après un refus
         import shutil
         shutil.rmtree(tmp)
 
@@ -544,19 +569,24 @@ exit 0
         r = run("vance/frigo", "12", "dev")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("feat/DM-1-carrousel part sur DEV", r.stdout)
-        self.assertIn("Le Bureau suit le run", r.stdout)
-        Path(path).write_text(json.dumps({k: v for k, v in c.items() if k != "workflows"}))  # partagé hors du Bureau : pas de cron live
-        r = run("vance/frigo", "12", "dev")
-        self.assertIn("onglet Actions", r.stdout)
+        self.assertIn("onglet Actions", r.stdout)  # le même script au Bureau et partagé : la relance de la page est une étape à part
         self.assertNotIn("Le Bureau", r.stdout)
-        Path(path).write_text(json.dumps(c))
+        self.assertEqual([s_["name"] for s_ in templates.render(TPL["deploy"], c)["steps"]], ["dispatch", "refresh"])
+        self.assertEqual(steps("deploy", c)["refresh"]["exec_args"][-1], "live")
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"BUREAU_CONFIG": path}), mock.patch.object(sys, "path", [os.path.join(ROOT, "workflows")] + sys.path):
+            sys.modules.pop("_cfg", None)
+            deploy = importlib.import_module("deploy")
+        self.assertFalse(deploy.is_prod(c, "CD_Deploy-NONPROD.yaml"))
+        self.assertTrue(deploy.is_prod(c, "CD_Deploy-PRODUCTION.yaml"))
+        self.assertTrue(deploy.is_prod(c, "Deploy-NonProd.yml"))  # le prod_workflow de la config, quel que soit son nom
         self.assertIn("workflow run CD-NONPROD.yml -R vance/frigo --ref feat/DM-1-carrousel -f envchoice=dev -f versiontags= -f validation=oui",
                       Path(log).read_text())
         for a, code in [(("vance/frigo", "12", "prod"), 2), (("vance/inconnu", "12", "dev"), 2), (("vance/frigo", "7", "dev"), 3),
                         (("vance/frigo", "8", "dev"), 3), (("vance/frigo", "9", "dev"), 3), (("vance/prod1", "12", "dev"), 4),
                         (("vance/prod2", "12", "dev"), 4), (("vance/refus", "12", "dev"), 5)]:
             self.assertEqual(run(*a).returncode, code, a)
-        self.assertEqual(Path(log).read_text().count("workflow run"), 3)  # frigo deux fois, puis refus (refusé par GitHub)
+        self.assertEqual(Path(log).read_text().count("workflow run"), 2)  # frigo, puis refus (refusé par GitHub)
         shutil.rmtree(tmp)
 
     def test_fastly_purge_model_offers_only_the_team_services(self):
@@ -611,10 +641,23 @@ echo "SUCCESS: Purged (id: 123-abc)"
         for a, code in [(("fr.frigo.com", "key", "g-all"), 2), (("", "key", "g-all"), 2), (("hu.frigo.com", "all", "x"), 3),
                         (("hu.frigo.com", "key", "--all"), 3), (("hu.frigo.com", "key", "a b"), 3),
                         (("hu.frigo.com", "url", "https://evil.com/x"), 3), (("hu.frigo.com", "url", "https://hu.frigo.com@evil.com/x"), 3),
-                        (("hu.frigo.com", "url", ""), 3), (("hu.frigo.com", "key", "refus"), 4)]:
+                        (("hu.frigo.com", "url", ""), 3), (("hu.frigo.com", "key", "refus"), 4),
+                        # une adresse sans « https:// » d'un autre domaine n'est jamais recollée au service (purge « faite » qui ne purge rien)
+                        (("hu.frigo.com", "url", "fr.frigo.com/x"), 3), (("hu.frigo.com", "url", "//evil.com/x"), 3),
+                        (("hu.frigo.com", "url", "my-europe/x"), 3), (("hu.frigo.com", "url", "user@hu.frigo.com/x"), 3),
+                        (("hu.frigo.com", "key", "-x"), 3)]:
             self.assertEqual(run(*a).returncode, code, a)
         self.assertNotIn("--all", Path(log).read_text())
         self.assertEqual(len(Path(log).read_text().splitlines()), 4)  # les trois purges, puis le refus de Fastly
+        self.assertEqual(run("hu.frigo.com", "url", "hu.frigo.com/x?y=1").returncode, 0)  # le bon domaine sans « https:// »
+        self.assertEqual(Path(log).read_text().splitlines()[-1], "purge --service-name hu.frigo.com --url https://hu.frigo.com/x?y=1 --soft --non-interactive")
+        self.assertTrue(all(c.endswith("--soft --non-interactive") for c in Path(log).read_text().splitlines()))
+        Path(os.path.join(tmp, "fastly")).write_text("#!/bin/sh\nexec sleep 5\n")  # un CLI qui ne répond pas : code 4, pas une trace Python
+        code = Path(ROOT, "workflows", "fastly_purge.py").read_text(encoding="utf-8").replace("timeout=60", "timeout=1")
+        lent = subprocess.run([sys.executable, "-c", code.replace("from _cfg import CFG", "import json; CFG = json.load(open(%r))" % path),
+                               "hu.frigo.com", "key", "x"], capture_output=True, text=True, env=env)
+        self.assertEqual(lent.returncode, 4, lent.stdout + lent.stderr)
+        self.assertIn("ne répond pas", lent.stdout)
         shutil.rmtree(tmp)
 
     def test_publish_never_creates_a_model(self):
