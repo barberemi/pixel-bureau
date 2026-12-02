@@ -22,7 +22,7 @@ Codes de sortie (signaux exit_N de Kronn) : 2 projet inconnu, 3 PR introuvable o
 4 CI ou déploiement en échec, 5 délai dépassé.
 """
 import base64, contextlib, io, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, write_json
 from _gate import carte
 from _ia import coauteur_ia, marque_ia, sans_coauteur_ia
@@ -86,7 +86,7 @@ def ticket_of(pr, forced):
     if forced.strip():
         return forced.strip().upper()
     key = (CFG.get("jira") or {}).get("project") or "[A-Z][A-Z0-9]+"
-    rx = re.compile(r"\b(" + key + r"-\d+)\b", re.I)
+    rx = re.compile(r"(?<![A-Za-z0-9])(" + key + r"-\d+)(?!\d)", re.I)  # pas de \b : « _ » est un caractère de mot (DM-12_fix)
     for text in (pr.get("headRefName"), pr.get("title"), pr.get("body")):
         m = rx.search(text or "")
         if m:
@@ -107,14 +107,17 @@ def inputs(p, env, tag):
     return {k: str(v).replace("{tag}", tag) for k, v in (p["mep"].get(env + "_inputs") or {}).items()}
 
 
-def latest_run(repo, workflow, since, head_sha=None):
-    """'pending', 'success' ou 'failed' : le dernier run du workflow créé après since (ou sur ce commit)."""
+def latest_run(repo, workflow, since, head_sha=None, tag=""):
+    """'pending', 'success' ou 'failed' : le dernier run du workflow créé après since (ou sur ce commit). Avec tag, seuls
+    les runs qui le portent dans leur titre comptent : le même workflow déploie aussi une branche en dev, et le run de
+    quelqu'un d'autre lancé pendant l'attente passait pour le nôtre."""
     q = f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=10" + (f"&head_sha={head_sha}" if head_sha else "&event=workflow_dispatch")
     try:
         runs = json.loads(run("gh", "api", q)).get("workflow_runs") or []
     except (RuntimeError, ValueError):
         return "pending"
-    runs = sorted((r for r in runs if head_sha or (r.get("created_at") or "") > since), key=lambda r: r.get("created_at") or "")
+    runs = sorted((r for r in runs if (head_sha or (r.get("created_at") or "") > since)
+                   and tag.lower() in (r.get("display_title") or "").lower()), key=lambda r: r.get("created_at") or "")
     if not runs or runs[-1].get("status") != "completed":
         return "pending"
     return "success" if runs[-1].get("conclusion") == "success" else "failed"
@@ -140,8 +143,8 @@ def wait(what, check):
     fail(5, f"{what} : délai dépassé (~{TRIES * POLL // 60} min).")
 
 
-def now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def now(back=0):
+    return (datetime.now(timezone.utc) - timedelta(seconds=back)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # ---------- annonce Teams (#59) ----------
@@ -307,6 +310,16 @@ def trailers(log):
     return sorted(seen.values(), key=lambda t: not t.startswith("Co-"))
 
 
+def auteurs(log):
+    """Les auteurs des commits squashés (« Nom <mail> », un par ligne, du plus ancien au plus récent) : celui qui en a
+    le plus d'abord, le plus ancien à égalité."""
+    vus = {}
+    for a in (log or "").splitlines():
+        if a.strip():
+            vus[a.strip()] = vus.get(a.strip(), 0) + 1
+    return sorted(vus, key=lambda a: -vus[a])
+
+
 def rebase(p, n, forced, run_id, dry):
     """Branche remise sur sa base et squashée en un commit au titre de la PR (Co-Authored-By et Signed-off-by des commits
     gardés), push protégé (force-with-lease).
@@ -318,16 +331,20 @@ def rebase(p, n, forced, run_id, dry):
     expected = run("git", "rev-parse", f"origin/{b}", cwd=path)
     run("git", "checkout", "-f", "--detach", f"origin/{b}", cwd=path)
     count = run("git", "rev-list", "--count", f"origin/{base}..HEAD", cwd=path)
+    # le commit unique garde l'auteur des commits (qui lance la mise en prod n'est que committer) : sans ça, la PR d'un
+    # collègue arrivait sur la base au nom de qui la met en prod ; les autres auteurs passent en co-auteurs
+    qui = auteurs(run("git", "log", "--no-merges", "--reverse", "--format=%an <%ae>", f"origin/{base}..HEAD", cwd=path))
     if subprocess.run(["git", "merge", "--no-edit", f"origin/{base}"], cwd=path, capture_output=True).returncode:
         subprocess.run(["git", "merge", "--abort"], cwd=path, capture_output=True)
         fail(7, f"CONFLIT entre {b} et origin/{base} : abandon, rien poussé.")
-    kept = trailers(run("git", "log", "--format=%B", f"origin/{base}..HEAD", cwd=path))
+    kept = trailers(run("git", "log", "--format=%B", f"origin/{base}..HEAD", cwd=path) + "".join(f"\nCo-Authored-By: {a}" for a in qui[1:]))
+    kept = [k for k in kept if not (qui and k.lower() == f"co-authored-by: {qui[0]}".lower())]
     vus = []
     if not coauteur_ia():  # github.ai_coauthor à false : le commit unique ne garde que toi, l'outil et le modèle vont dans la PR
         texte, vus = sans_coauteur_ia("\n".join(kept))
         kept = texte.strip().splitlines()
     run("git", "reset", "--soft", f"origin/{base}", cwd=path)
-    run("git", "commit", "--no-verify", "-m", st["title"] + ("\n\n" + "\n".join(kept) if kept else ""), cwd=path)
+    run("git", "commit", "--no-verify", *(["--author", qui[0]] if qui else []), "-m", st["title"] + ("\n\n" + "\n".join(kept) if kept else ""), cwd=path)
     sha = run("git", "rev-parse", "HEAD", cwd=path)
     if dry == "oui":
         print(f"Simulation : rebase et squash faits en local ({count} commit(s) → 1, {sha[:8]}), rien poussé.")
@@ -408,13 +425,13 @@ def deploy(env):
         if dry == "oui":
             print(f"Simulation : {wf} non lancé (gh workflow run {wf} --ref {st['base']} {' '.join(args)}).")
         else:
-            t0 = now()
+            t0 = now(60)  # une minute de marge : l'horloge du poste contre celle de GitHub (le tag écarte les runs d'avant)
             try:
                 run("gh", "workflow", "run", wf, "-R", p["repo"], "--ref", st["base"], *args)
             except RuntimeError as e:
                 fail(12, f"Déploiement {env} non lancé : {e}")
             print(f"{wf} lancé (tag {st['tag']}).")
-            wait(f"Déploiement {env} ({wf})", lambda: latest_run(p["repo"], wf, t0))
+            wait(f"Déploiement {env} ({wf})", lambda: latest_run(p["repo"], wf, t0, tag=st["tag"]))
         if env == "staging" and p["mep"].get("staging_url"):
             print(f"À vérifier : {p['mep']['staging_url']}")
         if env == "prod":
