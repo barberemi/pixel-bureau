@@ -139,15 +139,24 @@ test('galerie, fil et loupe', () => {
   const g = J(`galleryScenes().find(x => /Balrog/.test(x.n))`);
   assert.equal(g.fam, 'Petits moments');
   assert.match(g.w, /Claude Code/);
-  // la démonstration : un blocage court, daté par la scène
+  // deux scènes : son arrivée (le blocage commence, sans fin), puis son départ (déjà là, les jetons reviennent 3 s après)
+  assert.deepEqual(J(`galleryScenes().filter(x => /Balrog/.test(x.n)).map(x => x.n)`), ['Le Balrog · plus de jetons', 'Le canard paye le Balrog']);
   run(`SCENE_DEMO = {flag: 'balrog', s: DAY0 + 11 * 36e5}`);
-  assert.deepEqual(J(`balBlocks().map(b => [b.from - SCENE_DEMO.s, b.to - b.from])`), [[1000, J('BAL_IN') + 5000]]);
+  assert.deepEqual(J(`balBlocks().map(b => [b.from - SCENE_DEMO.s, b.to])`), [[1000, null]]);
+  run(`SCENE_DEMO = {flag: 'balrog_out', s: DAY0 + 11 * 36e5}`);
+  assert.deepEqual(J(`balBlocks().map(b => [b.from < SCENE_DEMO.s, b.to - SCENE_DEMO.s])`), [[true, 3000]]);
+  assert.equal(J(`balAt(SCENE_DEMO.s).provider`), 'ClaudeCode'); // dès la première image, il est sorti
+  assert.deepEqual(J(`balFxEvents(at => at >= SCENE_DEMO.s).map(e => e.kind)`), ['bal_out']); // seul le départ se joue
   run(`SCENE_DEMO = null`);
   quotas(run, [{provider: 'ClaudeCode', from: iso(J, 10), to: iso(J, 11), reset_at: iso(J, 13)}]);
   const feed = J(`(() => { T = DAY0 + 15 * 36e5; return feedLifeEvents(T).filter(e => /jetons/.test(e.txt)).map(e => [e.imp, e.txt]); })()`);
   assert.equal(feed.length, 2);
-  assert.ok(feed.some(([imp, txt]) => imp && /Plus de jetons \(Claude Code\) : le Balrog sort de sa faille/.test(txt) && /retour annoncé à/.test(txt)));
-  assert.ok(feed.some(([imp, txt]) => !imp && /le canard paye le Balrog/.test(txt)));
+  const plain = s => s.replace(/<a [^>]*>|<\/a>/g, '');
+  assert.ok(feed.some(([imp, txt]) => imp && /Plus de jetons \(Claude Code\) : le Balrog sort de sa faille/.test(plain(txt)) && /retour annoncé à/.test(txt)));
+  assert.ok(feed.some(([imp, txt]) => !imp && /le canard paye le Balrog/.test(plain(txt))));
+  // son nom et celui du canard ouvrent leur fiche, la ligne aussi
+  assert.ok(feed.every(([, txt]) => /data-who="balrog"/.test(txt)) && feed.some(([, txt]) => /data-who="duck"/.test(txt)));
+  assert.deepEqual(J(`feedLifeEvents(T).filter(e => /jetons/.test(e.txt)).map(e => e.sel)`), ['balrog', 'balrog']);
   // la loupe : une fois sorti de la faille, pas avant
   run(`T = DAY0 + 10 * 36e5; FX.cur.clear(); const __i = balFxEvents(() => true).find(x => x.kind === 'bal_in'); FX.cur.set(__i.id, {...__i, t0: 0});`);
   assert.deepEqual(J(`balLoupeEvents(2000)`), []);
@@ -155,4 +164,48 @@ test('galerie, fil et loupe', () => {
   assert.deepEqual([ev[0].kind, ev[0].cs[0].name], ['balrog', 'Le Balrog']);
   assert.match(ev[0].cs[0]._st.label, /Plus de jetons \(Claude Code\)/);
   assert.ok(J(`!!LOUPE_KINDS.balrog && LOUPE_ORDER.includes('balrog')`));
+  // le cadre de la loupe le prend en entier : sa tête, ses flammes et sa bulle au-dessus de ses pieds, pas la hauteur d'un personnage
+  const box = J(`(() => { const S = balSpot(); return {S, b: loupeBox(balLoupeEvents(9000)[0].cs), h: BAL_CELL[1]}; })()`);
+  assert.ok(box.b.y <= box.S.y - box.h - 20, 'le haut du cadre passe au-dessus de sa tête : ' + JSON.stringify(box));
+  assert.ok(box.b.y + box.b.h >= box.S.y + 10 && box.b.x < box.S.x - 100 && box.b.x + box.b.w > box.S.x + 100);
+  // au départ, le canard entre dans le cadre, là où il s'arrête
+  run(`T = DAY0 + 11 * 36e5; FX.cur.clear(); const __o = balFxEvents(() => true).find(x => x.kind === 'bal_out'); FX.cur.set(__o.id, {...__o, t0: 0});`);
+  const out = J(`(() => { const e = balLoupeEvents((__o.plan.a + 1) * 1e3)[0], b = loupeBox(e.cs), d = e.cs[1].pos; return {n: e.cs.length, in: d.x > b.x && d.x < b.x + b.w && d.y > b.y && d.y < b.y + b.h}; })()`);
+  assert.deepEqual(out, {n: 2, in: true});
+});
+
+// un faux élément qui garde ce qu'on y écrit : le texte d'une ligne ou d'une fiche
+const EL = `(() => { const el = () => ({children: [], style: {}, dataset: {}, innerHTML: '', textContent: '', appendChild(c) { this.children.push(c); return c; },
+  insertAdjacentHTML(_, h) { this.innerHTML += h; }, getContext: () => ({drawImage() {}, fillRect() {}}), toDataURL: () => 'data:,'});
+  const txt = e => [e.innerHTML || '', e.textContent || '', ...(e.children || []).map(txt)].join(' '); return {el, txt}; })()`;
+const withDom = code => `(() => { const {el, txt} = ${EL}, ce = document.createElement, fs = foldSection; document.createElement = el;
+  foldSection = (side, id, title, count) => { const b = el(); b.innerHTML = title + ' ' + count; side.appendChild(b); return b; };
+  try { ${code} } finally { document.createElement = ce; foldSection = fs; } })()`;
+
+test('panneau : une ligne dans « Et aussi » tant qu\'il est sorti, une fiche (état, retour annoncé, blocages du jour), un clic sur lui', () => {
+  const {run, J} = page();
+  quotas(run, [{provider: 'ClaudeCode', from: iso(J, 10), to: iso(J, 11), reset_at: iso(J, 13)}]);
+  run(`T = DAY0 + 9 * 36e5`);
+  assert.equal(J(withDom(`return balRow();`)), null); // pas encore sorti
+  assert.deepEqual(J(`[balStatus(T).out, balStatus(T).long]`), [false, 'Au fond de sa faille']);
+  run(`T = DAY0 + 10.5 * 36e5`);
+  const row = J(withDom(`const r = balRow(); return [r.dataset.fid, txt(r)];`));
+  assert.equal(row[0], 'who:balrog');
+  assert.match(row[1], /Le Balrog/); assert.match(row[1], /Gardien des jetons/); assert.match(row[1], /plus de jetons/);
+  const fiche = J(withDom(`const s = el(); renderBalrog(s); return txt(s);`));
+  assert.match(fiche, /Plus de jetons · Claude Code/);
+  assert.match(fiche, /<b>10:00<\/b> sorti de la faille/); assert.match(fiche, /<b>30 min<\/b> sans jetons/); assert.match(fiche, /<b>13:00<\/b> retour annoncé/);
+  assert.match(fiche, /Aujourd'hui 1/); assert.match(fiche, /en cours · retour annoncé à 13:00/);
+  // reparti : la fiche s'ouvre encore depuis le fil, avec le blocage du jour et l'heure où le canard l'a payé
+  run(`T = DAY0 + 12 * 36e5`);
+  const after = J(withDom(`const s = el(); renderBalrog(s); return txt(s);`));
+  assert.match(after, /Au fond de sa faille/); assert.match(after, /payé par le canard à 11:00 · 1 h/);
+  assert.equal(J(withDom(`return balRow();`)), null);
+  // clic sur lui dans le plan : seulement sorti, et sur sa silhouette
+  const hit = J(`(() => { const S = balSpot(), at = t => { T = t; return [balHitAt(S.x, S.y - 90), balHitAt(S.x + 300, S.y - 90), balHitAt(S.x, S.y + 30)]; };
+    return [at(DAY0 + 10.5 * 36e5), at(DAY0 + 12 * 36e5)]; })()`);
+  assert.deepEqual(hit, [[true, false, false], [false, false, false]]);
+  // le panneau sait ouvrir sa fiche, et la liste se dessine avec lui
+  run(`T = DAY0 + 10.5 * 36e5`);
+  assert.doesNotThrow(() => run(`sel = 'balrog'; renderSide(true); sel = null; FILTER = null; renderSide(true); true`));
 });

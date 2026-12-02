@@ -55,7 +55,7 @@ function hitZone(ev){
   const inR=o=>mx>=o.x&&mx<=o.x+o.w&&my>=o.y&&my<=o.y+o.h;
   const bs=bossPagesOn()&&wallRect(), na=newAgentOn()&&newAgentRack();
   const mb=mailAt(mx,my);
-  return mb?'mail:'+mb:oeHit(mx,my)?'oeil':duckHit(mx,my)?'duck':supportOpenable()&&inR(supportRect())?'support':bs&&inR(bs)?'bosspages':na&&inR(na)?'newagent':inR(PAYR)?'paie':inR(TVR)?'tv':(()=>{const r=svRect(T);return r&&inR(r);})()?'services':inR(KANR)?'kanban':(()=>{const r=cronNoteRect();return r&&inR(r);})()?'planning':todosOn()&&inR(todoRect())?'todo':CALR&&ABSENCES&&inR(CALR)?'calendar':DEPR&&inR(DEPR)?'departs':inR(EMPR)&&bestEmployee().length?'emp':null;}
+  return mb?'mail:'+mb:oeHit(mx,my)?'oeil':duckHit(mx,my)?'duck':balHitAt(mx,my)?'balrog':supportOpenable()&&inR(supportRect())?'support':bs&&inR(bs)?'bosspages':na&&inR(na)?'newagent':inR(PAYR)?'paie':inR(TVR)?'tv':(()=>{const r=svRect(T);return r&&inR(r);})()?'services':inR(KANR)?'kanban':(()=>{const r=cronNoteRect();return r&&inR(r);})()?'planning':todosOn()&&inR(todoRect())?'todo':CALR&&ABSENCES&&inR(CALR)?'calendar':DEPR&&inR(DEPR)?'departs':inR(EMPR)&&bestEmployee().length?'emp':null;}
 // zones du plan qui ouvrent une fenêtre (le reste ouvre le panneau) : l'infobulle le dit
 const WIN_ZONES=new Set(['bosspages','todo','newagent','kanban','calendar','departs']);
 // un clic sur ce qui se clique dans un étage (le curseur en main, posé par le survol de l'étage) rouvre le panneau replié : la

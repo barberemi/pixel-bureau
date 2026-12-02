@@ -53,6 +53,10 @@ Il ne fait le travail de personne : il porte ce que l'Œil a vu. Il part de la t
 - **Dans la journée**, chaque nouveauté pour toi : un nouveau retour sur une de tes PR (« 🛠 site-web#2051 : changements demandés · jimh »), une PR dont on te demande la relecture, quand elle a été ouverte dans la journée (GitHub ne date pas la demande elle-même).
 - Jamais pour un brouillon. Chaque livraison a sa ligne dans le fil ; la galerie des scènes le joue (« ▶ voir »).
 
+![La fiche du Nazgûl et ses parchemins du jour](../img/nazgul-fiche.png)
+
+Il a sa ligne dans « Et aussi », en bas du panneau de droite, tant que la tour existe. Sa fiche liste les parchemins qu'il a portés aujourd'hui, le plus récent en haut, et renvoie à l'Œil. Elle s'ouvre aussi depuis son nom dans le fil.
+
 ## Rejouer la journée
 
 L'Œil voit tes PR telles qu'au dernier relevé : en relecture, il ne regarde qu'autour de l'heure du relevé et dort le reste du temps.

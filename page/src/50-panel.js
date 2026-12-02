@@ -171,12 +171,12 @@ addEventListener('keydown',e=>{
   goBack();
 },true);
 function drawSide(side){
-  if(sel==='tv'||sel==='services'||sel==='emp'||sel==='planning'||sel==='paie'||sel==='duck'||sel==='oeil'||sel==='support'||String(sel).startsWith('gate:')||String(sel).startsWith('mail:')){
+  if(sel==='tv'||sel==='services'||sel==='emp'||sel==='planning'||sel==='paie'||sel==='duck'||sel==='balrog'||sel==='nazgul'||sel==='oeil'||sel==='support'||String(sel).startsWith('gate:')||String(sel).startsWith('mail:')){
     backButton(side);
     if(String(sel).startsWith('gate:')){renderLoneGate(side,sel.slice(5));return;}
     if(String(sel).startsWith('mail:')){renderMail(side,sel.slice(5));return;} // 48-mail.js
     if(sel==='support'){renderSupport(side);return;} // 48-support.js
-    ({tv:renderTv,services:renderServices,emp:renderEmp,planning:renderPlanning,paie:renderPaie,duck:renderDuck,oeil:renderOeil})[sel](side); // oeil : 69-oeil.js
+    ({tv:renderTv,services:renderServices,emp:renderEmp,planning:renderPlanning,paie:renderPaie,duck:renderDuck,balrog:renderBalrog,nazgul:renderNazgul,oeil:renderOeil})[sel](side); // oeil : 69-oeil.js
     return;
   }
   if(!sel||!byKey[sel]){
@@ -213,7 +213,8 @@ function drawSide(side){
       ['Et aussi',chars.filter(c=>c.guest&&c.present),'misc']].filter(g=>!FILTER||g[2]===FILTER.split(':')[0]).map(([t,l,k])=>[t,l.filter(inFilter),k]); // misc : invités du moment + le canard, vue « Tous » seulement
     for(const [title,list,fk] of groups){
     if(!list.length&&fk!=='misc')continue;
-    const n=list.length+(fk==='misc'?1:0); // le canard est toujours là
+    const extra=fk==='misc'?[balRow(),nazRow()].filter(Boolean):[]; // 69-balrog.js, 69-nazgul.js : sortis de leur trou, sans être des personnages
+    const n=list.length+(fk==='misc'?1+extra.length:0); // le canard est toujours là
     const closed=!!COLLAPSED[title];
     const h=grpHead('grp',closed,`<span class="famdot fam-${fk}"></span>${esc(title)} <span class="cnt">${n}</span>`,()=>{COLLAPSED[title]=!closed;saveCollapsed();renderSide();},'grp:'+title);
     h.classList.toggle('first',title==="L'équipe");if(closed){side.appendChild(h);continue;}
@@ -251,7 +252,7 @@ function drawSide(side){
       s.innerHTML=`<span class="dot" style="background:${ST_CSS[st.st]||'var(--idle)'}"></span>${esc(shortSt(st))}${nx?`<small class="nx">${esc(nx)}</small>`:''}`;
       b.appendChild(s);box.appendChild(b);
     }
-    if(fk==='misc')box.appendChild(duckRow());
+    if(fk==='misc'){for(const r of extra)box.appendChild(r);box.appendChild(duckRow());}
     side.appendChild(box);}
     return;
   }

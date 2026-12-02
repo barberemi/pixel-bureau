@@ -59,10 +59,13 @@ function galleryScenes(){
     add({fam:'Petits moments',ok:true,ico:'🐣',n:'Le canard : éclosion',d:'L\'œuf se fend',w:'Les points du sprint',play:{len:8e3,speed:1,setup:galFx('hatch',{from:'oeuf',to:'caneton'})}});}
   if(dev)add({fam:'Petits moments',ok:true,c:dev,ico:'📡',n:'Le verdict de la revue',d:'La revue du Bureau apparaît sur le poste de l\'auteur, avec son verdict',w:'Une revue du cron postée',
     play:{len:12e3,speed:1,setup:galFx('holo',{c:dev,v:'request_changes',n:9999,ms:12e3})}});
-  if(OEIR&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'📜',n:'Le Nazgûl messager',d:'Il part de la tour de l\'Œil et pose un parchemin sur ton bureau',w:'Le rapport du matin avant le daily, puis chaque nouveauté pour toi',
+  if(OEIR&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,pt:nazPortraitUrl(),ico:'📜',n:'Le Nazgûl messager',d:'Il part de la tour de l\'Œil et pose un parchemin sur ton bureau',w:'Le rapport du matin avant le daily, puis chaque nouveauté pour toi',
     play:{len:NAZ_MS,speed:1,setup:galFx('nazgul',{txt:'📜 Le rapport de l\'Œil : 3 nouveautés depuis hier soir',ms:NAZ_MS})}}); // 69-nazgul.js
-  if(BAL_CFG&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'🔥',n:'Le Balrog · plus de jetons',d:'Son fouet fait le tour du cadre, il sort d\'une faille ; au retour des jetons, le canard vient le payer',
-    w:'Le quota de '+BAL_CFG.fournisseurs.map(balName).join(', ')+' est épuisé, jusqu\'à son retour',play:{len:BAL_IN+6e3+52e3,speed:1,setup:s=>{SCENE_DEMO.flag='balrog';}}}); // 69-balrog.js
+  if(BAL_CFG&&!REDUCED_MOTION){const who=BAL_CFG.fournisseurs.map(balName).join(', '); // 69-balrog.js : son arrivée, puis son départ
+    add({fam:'Petits moments',ok:true,pt:balPortraitUrl(),ico:'🔥',n:'Le Balrog · plus de jetons',d:'Son fouet fait le tour du cadre, le sol se fend, il sort de sa faille',
+      w:'Le quota de '+who+' est épuisé',play:{len:BAL_IN+12e3,speed:1,setup:s=>{SCENE_DEMO.flag='balrog';}}});
+    add({fam:'Petits moments',ok:true,pt:balPortraitUrl(),ico:'🦆',n:'Le canard paye le Balrog',d:'Le canard lui apporte un jeton dans son bec : « Le compte est bon. », il redescend et le fouet se retire',
+      w:'Les jetons de '+who+' sont revenus',play:{len:4e3+52e3,speed:1,setup:s=>{SCENE_DEMO.flag='balrog_out';}}});}
   {const acc=typeof mailAccounts==='function'?mailAccounts().filter(a=>a.ok):[];
     if(acc.length&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'✉',n:'Les lettres de Poudlard',d:'Les lettres s\'envolent de la boîte aux lettres',w:'Les mails utiles d\'un compte passent '+POP_CFG.lettres.mails,
       play:{len:9e3,speed:1,setup:galFx('letters',{a:acc[0],n:POP_CFG.lettres.mails,ms:9e3})}});}
@@ -80,7 +83,7 @@ function renderGallery(){
   const box=document.getElementById('gallery'); if(!box||!DATA)return;
   const L=galleryScenes(); GAL_LIST=L; const fams=[...new Set(L.map(x=>x.fam))];
   box.innerHTML=`<h3>🎬 Les scènes ${FLOOR===1?'du 1er étage':FLOOR===-1?'de la caserne':FLOOR===3?'du 3e étage':FLOOR===2?'du 2e étage':'du bureau'}</h3><p class="gal-s">${FLOOR===1?'Ce que l\'atelier d\'implémentation sait jouer.':FLOOR===3?'Ce que l\'étage des retours de PR sait jouer.':FLOOR===2?'Ce que la rédaction et la revue savent jouer.':FLOOR===-1?'Ce que la caserne Support sait jouer.':'Ce que ton bureau sait jouer, tiré de ton équipe, de tes invités et de ce qui est branché.'} « ▶ voir » la joue tout de suite sur le plan${FLOOR===-1?'':', avec la loupe'} ; ta journée reprend ensuite.${FLOOR?' Les scènes du rez-de-chaussée sont sur le RDC.':[atelierOn()&&'du 1er étage sont sur le 1er',caserneOn()&&'de la caserne sont au -1',redactionOn()&&'de la rédaction sont au 2e',retoursOn()&&'des retours de PR sont au 3e'].filter(Boolean).map(x=>' Celles '+x+'.').join('')}</p>`+
-    fams.map(f=>`<h4>${esc(f)}</h4><div class="gal-grid">${L.map((x,i)=>x.fam!==f?'':`<div class="gal-c">${x.c&&portraitUrl(x.c)?`<img class="gal-pt" src="${portraitUrl(x.c)}" alt="">`:`<span class="gal-i" aria-hidden="true">${x.ico}</span>`}`+
+    fams.map(f=>`<h4>${esc(f)}</h4><div class="gal-grid">${L.map((x,i)=>x.fam!==f?'':`<div class="gal-c">${(x.pt||x.c&&portraitUrl(x.c))?`<img class="gal-pt" src="${x.pt||portraitUrl(x.c)}" alt="">`:`<span class="gal-i" aria-hidden="true">${x.ico}</span>`}`+
       `<span><b>${esc(x.n)}</b><small>${esc(x.d)}<br><i>${esc(x.w)}</i></small></span><button data-gal="${i}"${x.ok?'':` disabled title="${esc(x.why)}"`}>▶ voir</button></div>`).join('')}</div>`).join('');
 }
 let GAL_LIST=[];

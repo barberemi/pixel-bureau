@@ -54,9 +54,10 @@ function loupeScan(){
   return fresh.sort((a,b)=>LOUPE_ORDER.indexOf(a.kind)-LOUPE_ORDER.indexOf(b.kind));
 }
 // cadre de la scène sur la toile (px) : les personnages, la place de leurs bulles au-dessus, au format 16:10, dans la toile
+// reach : [côtés, haut, bas] en px autour des pieds, pour qui dépasse la taille d'un personnage (le Balrog, 69-balrog.js)
 function loupeBox(cs){
-  const xs=cs.map(c=>c.pos.x), ys=cs.map(c=>c.pos.y), W=cv.width, H=cv.height;
-  let x0=Math.min(...xs)-3*TS, x1=Math.max(...xs)+3*TS, y0=Math.min(...ys)-3.5*TS, y1=Math.max(...ys)+1.2*TS;
+  const W=cv.width, H=cv.height, r=c=>c.reach||[3*TS,3.5*TS,1.2*TS];
+  let x0=Math.min(...cs.map(c=>c.pos.x-r(c)[0])), x1=Math.max(...cs.map(c=>c.pos.x+r(c)[0])), y0=Math.min(...cs.map(c=>c.pos.y-r(c)[1])), y1=Math.max(...cs.map(c=>c.pos.y+r(c)[2]));
   const w=Math.max(x1-x0,(y1-y0)*1.6,8*TS), h=w/1.6, cx=(x0+x1)/2, cy=(y0+y1)/2;
   const bw=Math.min(w,W), bh=Math.min(h,H);
   return {x:Math.round(Math.min(Math.max(cx-bw/2,0),W-bw)),y:Math.round(Math.min(Math.max(cy-bh/2,0),H-bh)),w:Math.round(bw),h:Math.round(bh)};

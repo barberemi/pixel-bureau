@@ -217,10 +217,10 @@ function feedLifeEvents(t){
   // 43-pop.js : le verdict d'une revue du Bureau en hologramme, la boîte aux lettres qui déborde (Tout)
   for(const r of holoReviews())if(today(r.at))ev.push({t:r.at,c:r.c,imp:false,txt:`📡 Le verdict de la revue apparaît chez ${refWho(r.c)} : ${esc(POP_VERDICT[r.v][1])}${r.n?' · '+refPr(r.n,null,r.repo):''}`});
   for(const l of letterFloods(DAY0+12*36e5))if(today(l.at))ev.push({t:l.at,imp:false,txt:`✉ La boîte ${esc(l.a.label||l.a.id)} déborde : ${esc(plural(l.n,'mail utile','mails utiles'))}, les lettres s'envolent`});
-  for(const d of nazDeliveries(DAY0+12*36e5))if(today(d.at))ev.push({t:d.at,imp:false,txt:`🐉 Le Nazgûl pose un parchemin sur ton bureau : ${esc(d.txt.replace(/^📜 /,''))}`}); // 69-nazgul.js
+  for(const d of nazDeliveries(DAY0+12*36e5))if(today(d.at))ev.push({t:d.at,sel:'nazgul',imp:false,txt:`🐉 ${nazLink('Le Nazgûl')} pose un parchemin sur ton bureau : ${esc(d.txt.replace(/^📜 /,''))}`}); // 69-nazgul.js
   for(const b of balBlocks()){ // 69-balrog.js : le quota de jetons épuisé (Important), son retour (Tout)
-    if(today(b.from))ev.push({t:b.from,imp:true,txt:`🔥 Plus de jetons (${esc(balName(b.provider))}) : le Balrog sort de sa faille${b.reset?` <small>retour annoncé à ${hm(b.reset)}</small>`:''}`});
-    if(b.to&&today(b.to))ev.push({t:b.to,imp:false,txt:`🦆 Les jetons sont revenus (${esc(balName(b.provider))}) : le canard paye le Balrog, qui redescend`});
+    if(today(b.from))ev.push({t:b.from,sel:'balrog',imp:true,txt:`🔥 Plus de jetons (${esc(balName(b.provider))}) : ${balLink('le Balrog')} sort de sa faille${b.reset?` <small>retour annoncé à ${hm(b.reset)}</small>`:''}`});
+    if(b.to&&today(b.to))ev.push({t:b.to,sel:'balrog',imp:false,txt:`🦆 Les jetons sont revenus (${esc(balName(b.provider))}) : ${duckLink('le canard')} paye ${balLink('le Balrog')}, qui redescend`});
   }
   // canard d'équipe : succès débloqué et caneton né (Important), changement de stade et mue (Tout)
   if(DUCKGAME){
@@ -437,13 +437,13 @@ function renderFeedList(view,all=FEED_ALL){
   FEED_VIEW=view;FEED_ALL=all;
   const box=document.getElementById('feed');
   let html=FEED_PIN.length?`<div class="feedpin${FEED_PIN.some(e=>e.t)?' attn':''}"><div class="pinh">En ce moment</div>${FEED_PIN.map((e,i)=>
-    `<div class="ev" data-pin="${i}"${e.duck||e.c||e.at?' tabindex="0" role="button"':''}><span class="tm">${e.t?hm(e.t):'auj.'}</span><span class="x">${e.txt}</span></div>`).join('')}</div>`:'';
+    `<div class="ev" data-pin="${i}"${e.duck||e.sel||e.c||e.at?' tabindex="0" role="button"':''}><span class="tm">${e.t?hm(e.t):'auj.'}</span><span class="x">${e.txt}</span></div>`).join('')}</div>`:'';
   if(!view.length)html+=`<div class="empty">${all.length?'Rien pour ces types : rallume une pastille.':FEED_MODE==='important'&&FEED_EV.length?'Rien d\'important pour l\'instant.':'Rien pour l\'instant. Le bureau est encore vide.'}</div>`;
   let lastH=null;
   view.slice(0,FEED_N).forEach((e,i)=>{
     const h=parisHM(e.t).h;
     if(h!==lastH){html+=`<div class="evh">${h} h</div>`;lastH=h;}
-    html+=`<div class="ev${e.c?' fam-'+famOf(e.c):''}" data-i="${i}"${e.tv||e.duck||e.c||e.at||e.rt||e.rd?' tabindex="0" role="button"':''}><span class="tm">${hm(e.t)}</span>${rvBtn(e.t,e.fl)}<span class="x">${e.txt}</span></div>`;
+    html+=`<div class="ev${e.c?' fam-'+famOf(e.c):''}" data-i="${i}"${e.tv||e.duck||e.sel||e.c||e.at||e.rt||e.rd?' tabindex="0" role="button"':''}><span class="tm">${hm(e.t)}</span>${rvBtn(e.t,e.fl)}<span class="x">${e.txt}</span></div>`;
   });
   if(view.length>FEED_N)html+=`<button class="feedmore" data-feed-more>Voir plus (${view.length-FEED_N})</button>`;
   const ttl=document.getElementById('feedtitle'), w=dataDayWord();
@@ -473,10 +473,10 @@ document.getElementById('feed').addEventListener('click',ev=>{
     return;
   }
   const pin=ev.target.closest('[data-pin]');
-  if(pin){const e=FEED_PIN[+pin.dataset.pin];if(e&&e.at)atGoto(e.at);else if(e&&e.duck)select('duck');else if(e&&e.c)select(e.c.key);return;}
+  if(pin){const e=FEED_PIN[+pin.dataset.pin];if(e&&e.at)atGoto(e.at);else if(e&&e.duck)select('duck');else if(e&&e.sel)select(e.sel);else if(e&&e.c)select(e.c.key);return;}
   const d=ev.target.closest('[data-i]');if(!d)return;
   const e=FEED_VIEW[+d.dataset.i];if(!e)return;
-  if(e.at)atGoto(e.at);else if(e.rt)rtGoto(e.rt);else if(e.rd)rdGoto(e.rd);else if(e.tv)select('tv');else if(e.sv)select('services');else if(e.duck)select('duck');else if(e.c)select(e.c.key);
+  if(e.at)atGoto(e.at);else if(e.rt)rtGoto(e.rt);else if(e.rd)rdGoto(e.rd);else if(e.tv)select('tv');else if(e.sv)select('services');else if(e.duck)select('duck');else if(e.sel)select(e.sel);else if(e.c)select(e.c.key);
 });
 // survol d'un nom du fil : la personne s'allume sur le plan (comme une carte de « Qui fait quoi »)
 document.getElementById('feed').addEventListener('mouseover',e=>{const a=e.target.closest('.lk-who');hoverKey=a?a.dataset.who:null;});
