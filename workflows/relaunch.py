@@ -52,8 +52,8 @@ if not row:
 variables = parse(params, row.get("vars") or []) if params else {}
 busy = [r for r in get(f"/workflows/{wf_id}/runs?limit=20") if r.get("status") in ACTIVE]
 key = (get(f"/workflows/{wf_id}").get("concurrency_key") or "") if busy and variables else ""
-if key:  # clé du run à lancer (« {{repo}}|{{pr}} » rempli) : seul un run de la même clé le bloque
-    mine = re.sub(r"\{\{\s*([\w.]+)\s*\}\}", lambda m: variables.get(m.group(1), ""), key)
+if key:  # clé du run à lancer (le gabarit « repo|pr » rempli) : seul un run de la même clé le bloque
+    mine = re.sub(r"[{][{]\s*([\w.]+)\s*[}][}]", lambda m: variables.get(m.group(1), ""), key)
     busy = [r for r in busy if r.get("concurrency_key") in (None, mine)]
 if busy:
     fail(f"« {row['name']} » tourne déjà (run {busy[0]['id'][:8]}, {busy[0]['status']}) : attends qu'il finisse.")
