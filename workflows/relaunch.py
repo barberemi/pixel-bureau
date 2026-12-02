@@ -4,7 +4,8 @@ Arguments : wf_id, relu par Kronn dans le dataset `gates`, jamais saisi ; params
 d'agents, #64) : « nom=valeur ; nom=valeur », la ligne copiée par la page puis complétée dans la carte Kronn.
 Sans params : le workflow doit être dans la liste `workflows` (relançables sans saisie). Avec params : dans `launchable`,
 chaque nom doit être une de ses variables à saisir et chaque variable obligatoire remplie (« … » = pas rempli).
-Revérifie aussi qu'aucun run n'est déjà en cours, puis le lance via POST /api/mcp/workflow-trigger (route JSON : crée le
+Revérifie aussi qu'aucun run n'est déjà en cours (pour un workflow à clé de concurrence, comme « relire une PR à la
+demande » : aucun run de la même clé, les autres tournent en parallèle), puis le lance via POST /api/mcp/workflow-trigger (route JSON : crée le
 run et rend la main, sans flux SSE).
 """
 import json, re, sys, urllib.request, urllib.error
@@ -49,7 +50,11 @@ row = next((w for w in cur.get("launchable" if params else "workflows") or [] if
 if not row:
     fail("Ce workflow ne peut pas être " + ("lancé avec ces paramètres" if params else "relancé") + " depuis la page.")
 variables = parse(params, row.get("vars") or []) if params else {}
-busy = [r for r in get(f"/workflows/{wf_id}/runs?limit=5") if r.get("status") in ACTIVE]
+busy = [r for r in get(f"/workflows/{wf_id}/runs?limit=20") if r.get("status") in ACTIVE]
+key = (get(f"/workflows/{wf_id}").get("concurrency_key") or "") if busy and variables else ""
+if key:  # clé du run à lancer (« {{repo}}|{{pr}} » rempli) : seul un run de la même clé le bloque
+    mine = re.sub(r"\{\{\s*([\w.]+)\s*\}\}", lambda m: variables.get(m.group(1), ""), key)
+    busy = [r for r in busy if r.get("concurrency_key") in (None, mine)]
 if busy:
     fail(f"« {row['name']} » tourne déjà (run {busy[0]['id'][:8]}, {busy[0]['status']}) : attends qu'il finisse.")
 

@@ -84,6 +84,7 @@ class FakeKronn:
         m = re.fullmatch(r"/workflows/([\w-]+)", p)
         if m:
             return {"id": m.group(1), "trigger": {"schedule": "*/10 4-20 * * *"}, "variables": self.variables.get(m.group(1), []),
+                    "concurrency_key": getattr(self, "cles", {}).get(m.group(1)),
                     "steps": self.defs.get(m.group(1)) or ([{"name": "gate", "step_type": {"type": "Gate"}}] if m.group(1) == AGENT_WF else [])}
         m = re.fullmatch(r"/pages/([\w-]+)/workflows", p)
         if m:
@@ -1590,6 +1591,27 @@ print(json.dumps(val))
             self.assertIn(msg, r.stderr)
         r = self.relaunch(fake, wid)  # sans paramètres : il faut être dans « workflows » (relance simple)
         self.assertIn("ne peut pas être relancé", r.stderr)
+
+    def test_relaunch_runs_in_parallel_unless_the_same_key_already_runs(self):
+        """Clé de concurrence (« relire une PR à la demande ») : une autre PR part en parallèle, la même PR attend."""
+        wid = "c" * 8 + "-1111-2222-3333-444444444444"
+        fake = FakeKronn()
+        fake.datasets = [{"name": "gates", "current": {"workflows": [{"wf": wid, "name": "Relire une PR"}], "launchable": [
+            {"wf": wid, "name": "Relire une PR", "vars": [{"name": "repo", "required": True}, {"name": "pr", "required": True}]}]}}]
+        fake.runs[wid] = [dict(run_of(7, "Running"), concurrency_key="acme/site|6")]
+        r = self.relaunch(fake, wid, "repo=acme/site ; pr=9")
+        self.assertIn("tourne déjà", r.stderr, "sans clé sur le workflow : un seul run à la fois, comme avant")
+        fake.cles = {wid: "{{repo}}|{{ pr }}"}
+        r = self.relaunch(fake, wid, "repo=acme/site ; pr=9")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(fake.posts[-1], ("/mcp/workflow-trigger", {"workflow_id": wid, "variables": {"repo": "acme/site", "pr": "9"}}))
+        r = self.relaunch(fake, wid, "repo=acme/site ; pr=6")
+        self.assertIn("tourne déjà (run 00000007", r.stderr, "la même PR : attendre")
+        fake.runs[wid] = [dict(run_of(7, "Running"), concurrency_key=None)]
+        r = self.relaunch(fake, wid, "repo=acme/site ; pr=9")
+        self.assertIn("tourne déjà", r.stderr, "run sans clé connue : prudence")
+        r = self.relaunch(fake, wid)
+        self.assertIn("tourne déjà", r.stderr, "relance sans paramètres : un seul run à la fois")
 
     # ---------- le canard ----------
     def duck_discs(self, fake):
