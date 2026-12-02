@@ -29,7 +29,7 @@ IMPL_POSTES = ("cadrage", "code", "tests", "revue_pr", "retours", "livraison", "
 _C, _CC, _CP = ({"chaine": "workflows/chaine.py"}, {"chaine_controles": "workflows/chaine_controles.py"},
                 {"chaine_pr": "workflows/chaine_pr.py"})
 _CR = {"chaine_repro": "workflows/chaine_repro.py"}  # le test rouge d'abord (poste Plan) et le résumé de la gate du plan
-IMPL_SCRIPTS = {"cadrage": {**_C, **_CR}, "code": _C, "tests": _C, "revue_pr": _CP, "retours": {**_CC, **_CP}, "livraison": {**_C, **_CP},
+IMPL_SCRIPTS = {"cadrage": {**_C, **_CR}, "code": {**_C, **_CR}, "tests": _C, "revue_pr": _CP, "retours": {**_CC, **_CP}, "livraison": {**_C, **_CP},
                 "publication": _CP, "controles": _CC, "chain": {**_C, **_CC, **_CR}, "lanceur": _CP}
 # postes de l'investigation Support (#62) : un sous-workflow chacun, appelés par le parent support dans cet ordre
 SUPPORT_POSTES = ("tri", "logs", "cause", "reponse", "relecture")

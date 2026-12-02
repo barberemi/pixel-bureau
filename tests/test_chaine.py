@@ -3,7 +3,8 @@ rendus (postes en sous-workflows, gates dans le parent, 20 étapes au plus, agen
 étape par étape dans un vrai dépôt git jetable : dossier du ticket, poste Plan et « ce que j'ai compris » de sa gate,
 plan seulement, lots du code et leurs essais, contrôles écartés ou obligatoires, aiguillage de l'orchestrateur ; un
 bureau par dépôt (composants Jira), reprise après une panne, mode essai sans effet."""
-import copy, json, os, subprocess, sys, tempfile, unittest
+import copy
+import shutil, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +17,7 @@ KEYS = [k for k in templates.TEMPLATES if k.startswith("impl")]
 SEP = "\n===SEP===\n"
 CTRL_CMDS = ('dossier', 'missions', 'range', 'quoi', 'bilan_controles', 'aiguillage', 'fin_essai', 'retours_local')  # sous-commandes de chaine_controles.py
 PR_CMDS = ('lance', 'pousse', 'pr', 'pret', 'reviewers', 'fin', 'revue_prep', 'retours_pr', 'repasse', 'revue_locale', 'retours_synchro', 'recap')  # sous-commandes de chaine_pr.py ; les autres : chaine.py
-REPRO_CMDS = ('repro', 'rouge', 'compris')  # sous-commandes de chaine_repro.py (le test rouge d'abord, résumé de la gate du plan)
+REPRO_CMDS = ('repro', 'rouge', 'navigateur', 'compris')  # sous-commandes de chaine_repro.py (le test rouge d'abord, résumé de la gate du plan)
 TICKET = {"key": "AB-12", "fields": {"summary": "Bouton partager sur la fiche", "description": "Ajouter un bouton partager.",
                                      "components": [{"name": "site"}], "issuetype": {"name": "Story"}}}
 
@@ -52,7 +53,7 @@ class ChaineModelesTest(unittest.TestCase):
         agent = st["reproduit"]
         self.assertEqual(agent["agent_settings"], {"tools": {"cli": ["Bash", "Read", "Edit", "Write", "Grep", "Glob"], "kronn_internal": []}, "tier": "default"})
         self.assertEqual(agent["output_format"]["on_invalid"], "Continue")
-        for part in ("Tu ne corriges rien", "Il doit donc échouer aujourd'hui", "Ne remplace jamais par un mock la partie qui porte le défaut",
+        for part in ("Tu ne corriges et ne codes rien", "Il doit donc échouer aujourd'hui", "Ne remplace jamais par un mock la partie qui porte le défaut",
                      "N'écris jamais un test complaisant", "reproduit <le symptôme>"):
             self.assertIn(part, agent["prompt_template"])
         for n in ("repro", "rouge"):
@@ -68,6 +69,17 @@ class ChaineModelesTest(unittest.TestCase):
         self.assertIn("sans les affaiblir", code["code"]["prompt_template"])
         self.assertIn("affaibli ou supprimé sans raison dite", code["relecture"]["prompt_template"])
         self.assertNotIn("repro_md", templates.script_code("workflows/chaine_pr.py", c), "chaine_pr.py ne porte pas la reproduction : octets comptés")
+        # dans le navigateur : le Plan dit si ça se voit dans une page, l'agent rend ses scénarios, le Code les fait rejouer
+        self.assertEqual((props["page"], st["reproduit"]["output_format"]["schema"]["properties"]["scenarios"]["type"]), ({"type": "boolean"}, "array"))
+        self.assertGreaterEqual(st["repro"]["exec_timeout_secs"], 900, "le site démarre dans cette étape")
+        self.assertIn("**Dans le navigateur**", agent["prompt_template"])
+        self.assertEqual(code["navigateur"]["exec_stdin"], '{{steps.verif.data.stdout ?? "null"}}')
+        self.assertIn("def cmd_navigateur", code["navigateur"]["exec_args"][1])
+        self.assertTrue(code["tri"]["exec_stdin"].startswith('{{steps.navigateur.data.stdout ?? "null"}}'))
+        for n in ("code", "relecture"):
+            self.assertIn("{{steps.navigateur.data.stdout ??", code[n]["prompt_template"])
+            self.assertNotIn("{{steps.verif.data.stdout", code[n]["prompt_template"])
+        self.assertIn("`navigateur_rouge`", chain["orchestrateur"]["prompt_template"])
 
     def test_postes_are_subworkflows_and_gates_stay_in_the_parent(self):
         c = cfg()
@@ -188,7 +200,7 @@ class ChaineModelesTest(unittest.TestCase):
         self.assertIn("{{steps.releve.data.stdout", plan["propose"]["prompt_template"])
         self.assertNotIn("critique", plan["propose"]["prompt_template"])
         code = steps("impl_code")  # le Code en une session, 3 essais comptés par le script
-        self.assertEqual(list(code), ["entree", "affecter", "plan", "code", "verif", "relecture", "tri", "bilan"])
+        self.assertEqual(list(code), ["entree", "affecter", "plan", "code", "verif", "navigateur", "relecture", "tri", "bilan"])
         self.assertEqual(code["tri"]["on_result"], [{"contains": "exit_4", "action": {"type": "Goto", "step_name": "code", "max_iterations": 5}}])
 
     def test_the_floor_stops_at_the_pr_and_its_reviews(self):
@@ -800,6 +812,210 @@ class ChaineScriptTest(unittest.TestCase):
         # l'agent ne rend rien (sortie invalide) : la gate le dit au lieu de se taire
         self.sh("rouge", stdin="null")
         self.assertIn("⚠ aucun test de reproduction rendu : la cause reste une hypothèse", self.sh("compris")[1])
+
+    def navigateur(self, demarre=None):
+        """Un dépôt au navigateur réglé, et un faux lanceur (BUREAU_NAVIGATEUR) : il rend pour chaque scénario le code et
+        le constat de faux.json, 0 pour la page de sonde ; les commandes du réglage laissent leur trace dans nav.log."""
+        c = cfg()
+        log = os.path.join(self.tmp, "nav.log")
+        c["impl"]["repos"]["dm/site"]["navigateur"] = {
+            "demarre": demarre or [f"echo demarre {{port}} {{nom}} {{worktree}} >> {log}"], "arrete": [f"echo arrete {{nom}} >> {log}"],
+            "base": "https://site.test:{port}", "sonde": "/meteo", "essais": 1}
+        self.render(c)
+        faux = os.path.join(self.tmp, "faux_nav.py")
+        Path(faux).write_text("import json, os, sys\n"
+                              f"m = json.load(open({os.path.join(self.tmp, 'faux.json')!r}))\n"
+                              "code, constat = m.get(os.path.basename(sys.argv[1]), [0, 'sonde'])\n"
+                              "open(sys.argv[0] + '.n', 'a').write('x')\n"
+                              "genre = 'injoignable' if code == 3 else None\n"
+                              "print(json.dumps({'ok': code == 0, 'constat': constat} if code < 2 else {'erreur': constat, 'genre': genre}))\nsys.exit(min(code, 2))\n")
+        self.env_extra = {"BUREAU_NAVIGATEUR": faux, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        self.faux = lambda **m: Path(self.tmp, "faux.json").write_text(json.dumps(m))
+        self.faux()
+        return log
+
+    def test_a_fix_is_replayed_in_the_browser_until_it_passes(self):
+        """Dans la vraie page : le site est servi depuis la copie de travail (commandes du réglage, port et nom du run),
+        l'agent écrit des scénarios, rouges sur le code de départ ; après le Code ils sont rejoués, et un scénario encore
+        rouge passe la sortie de verif à ok false (tri renvoie au Code). Rejeux du 2026-12-02 : des tests unitaires rouges
+        puis verts sur un contournement, 19 et 43 sur 100 ; Chrome voyait la double liaison que ces tests manquaient."""
+        log = self.navigateur()
+        self.prepare()
+        plan = {"resume": "r", "comprehension": "le focus saute", "correctif": True, "page": True, "symptomes": ["le curseur quitte le champ"], "questions": []}
+        code, ctx = self.sh("repro", stdin=json.dumps(plan))
+        self.assertEqual(code, 0, ctx)
+        d = os.path.join(os.path.realpath(self.wt), ".kronn", "chaine")
+        trace = Path(log).read_text().split()
+        port, nom = trace[trace.index("demarre") + 1], trace[trace.index("demarre") + 2]
+        self.assertTrue(18000 <= int(port) < 19500 and nom.startswith("bureau-nav-"), trace)
+        self.assertEqual(trace[0], "arrete", "les restes d'un passage d'avant sont arrêtés d'abord")
+        for part in ("Ce ticket est un CORRECTIF", "## Navigateur : le site tourne avec le code de départ", f"https://site.test:{port}",
+                     "navigateur.py", "scenario_<nom>.json", "Code 1 : il échoue sur ce code"):
+            self.assertIn(part, ctx)
+        self.assertNotIn("{port}", ctx)
+        self.assertEqual(json.loads(Path(d, "navigateur.json").read_text()), {"base": f"https://site.test:{port}"})
+        self.assertIn("--remote-debugging-pipe", Path(d, "navigateur.py").read_text())
+        self.assertEqual((self.dossier("repro.json")["mode"], self.dossier("repro.json")["navigateur"]), ("correctif", {"etat": "pret"}))
+        for n in ("focus", "liste"):
+            Path(d, f"scenario_{n}.json").write_text(json.dumps({"chemin": "/meteo", "verifie": "({ok: true})"}))
+        self.faux(**{"scenario_focus.json": [1, "le champ n'a plus le focus, 2 enveloppes"], "scenario_liste.json": [0, "3 suggestions"]})
+        rep = {"resume": "x", "tests": [], "scenarios": [{"fichier": f"{d}/scenario_focus.json", "symptome": "le curseur quitte le champ"},
+                                                          {"fichier": "scenario_liste.json", "symptome": "pas de liste"},
+                                                          {"fichier": "../../etc/passwd", "symptome": "hors du dossier"}]}
+        code, outp = self.sh("rouge", stdin=json.dumps(rep))
+        self.assertEqual(code, 0, outp)
+        r = self.dossier("repro.json")
+        self.assertEqual([(s["fichier"], s["etat"]) for s in r["scenarios"]],
+                         [("scenario_focus.json", "rouge"), ("scenario_liste.json", "vert"), ("passwd", "invalide")])
+        self.assertEqual(Path(log).read_text().split()[-2], "arrete", "le site est arrêté après les scénarios")
+        code, q = self.sh("compris")
+        for part in ("✅ reproduit dans le navigateur : le curseur quitte le champ (le champ n'a plus le focus, 2 enveloppes)",
+                     "❌ pas reproduit dans le navigateur (le scénario passe déjà) : pas de liste", "❔ scénario de navigateur non joué : hors du dossier"):
+            self.assertIn(part, q)
+        self.assertIn("✅ reproduit dans le navigateur", self.sh("dossier")[1])
+        # après le Code : encore rouge, la sortie de verif passe à ok false et le dit ; le site a été resservi puis arrêté
+        verif = {"ok": True, "phase": "code", "sorties": [{"cmd": "echo verif", "code": 0, "sortie": ""}]}
+        code, outp = self.sh("navigateur", stdin=json.dumps(verif))
+        v = json.loads(outp)
+        self.assertEqual((code, v["ok"], len(v["sorties"]), v["sorties"][1]["code"]), (0, False, 2, 1))
+        self.assertIn("ROUGE · le curseur quitte le champ · le champ n'a plus le focus, 2 enveloppes", v["sorties"][1]["sortie"])
+        self.assertIn("jamais ce qu'il attend", v["sorties"][1]["sortie"])
+        self.assertNotIn("pas de liste", v["sorties"][1]["sortie"], "seuls les scénarios rouges au départ sont rejoués")
+        self.assertEqual(Path(log).read_text().split().count("demarre"), 2)
+        self.assertIn("après le correctif : ❌ encore là", self.sh("compris")[1])
+        self.sh("rapport", "cadrage", stdin=json.dumps(plan) + SEP + "null")
+        self.assertEqual(json.loads(self.sh("bilan_controles")[1])["navigateur_rouge"], ["le curseur quitte le champ : le champ n'a plus le focus, 2 enveloppes"])
+        # la page ne se charge plus après le correctif : rouge aussi
+        self.faux(**{"scenario_focus.json": [2, "la page répond 500"]})
+        v = json.loads(self.sh("navigateur", stdin=json.dumps(verif))[1])
+        self.assertEqual(v["ok"], False)
+        self.assertIn("après le correctif : ❌ ne se joue plus", self.sh("compris")[1])
+        # le site ne répond pas (code 3 du faux lanceur : genre « injoignable ») : rejoué une fois, puis noté non rejoué,
+        # sans renvoyer le Code (essai du 2026-12-02 : des pages servies en 14 à plus de 90 s, un faux rouge)
+        self.faux(**{"scenario_focus.json": [3, "Chrome ne répond pas à Page.navigate"]})
+        compte = self.env_extra["BUREAU_NAVIGATEUR"] + ".n"
+        avant = len(Path(compte).read_text())
+        v = json.loads(self.sh("navigateur", stdin=json.dumps(verif))[1])
+        self.assertEqual((v["ok"], v["sorties"][1]["code"]), (True, 0))
+        self.assertIn("NON REJOUÉ · le curseur quitte le champ", v["sorties"][1]["sortie"])
+        self.assertEqual(len(Path(compte).read_text()) - avant, 3, "la sonde, puis le scénario deux fois")
+        self.assertIn("après le correctif : ❔ non rejoué, le site ne répondait pas", self.sh("compris")[1])
+        self.assertNotIn("navigateur_rouge", json.loads(self.sh("bilan_controles")[1]))
+        # corrigé : vert, la sortie reste ok, plus rien pour l'orchestrateur ; une verif déjà rouge le reste
+        self.faux(**{"scenario_focus.json": [0, "le champ garde le focus, 1 enveloppe"]})
+        v = json.loads(self.sh("navigateur", stdin=json.dumps(verif))[1])
+        self.assertEqual((v["ok"], v["sorties"][1]["code"]), (True, 0))
+        self.assertIn("après le correctif : ✅ passe", self.sh("compris")[1])
+        self.assertNotIn("navigateur_rouge", json.loads(self.sh("bilan_controles")[1]))
+        self.assertEqual(json.loads(self.sh("navigateur", stdin=json.dumps({**verif, "ok": False}))[1])["ok"], False)
+
+    def test_browser_never_blocks_when_it_cannot_run(self):
+        """Sans réglage, sans scénario rouge ou avec un site qui ne démarre pas : la sortie de verif repart telle quelle et
+        le poste de reproduction le sait ; jamais une panne de la chaîne."""
+        self.prepare()
+        plan = {"resume": "r", "comprehension": "c", "correctif": True, "questions": []}
+        verif = json.dumps({"ok": True, "phase": "code", "sorties": []})
+        code, ctx = self.sh("repro", stdin=json.dumps(plan))  # dépôt sans navigateur réglé
+        self.assertNotIn("## Navigateur", ctx)
+        self.sh("rouge", stdin=json.dumps({"resume": "x", "tests": [], "scenarios": [{"fichier": "scenario_a.json", "symptome": "s"}]}))
+        self.assertNotIn("scenarios", self.dossier("repro.json"))
+        self.assertEqual(self.sh("navigateur", stdin=verif), (0, verif))
+        log = self.navigateur(demarre=["echo 'image introuvable' >&2; exit 3"])
+        code, ctx = self.sh("repro", stdin=json.dumps(plan))
+        self.assertEqual(code, 0, ctx)
+        self.assertIn("Indisponible pour ce passage (le site n'a pas démarré : image introuvable)", ctx)
+        Path(self.wt, ".kronn", "chaine", "scenario_a.json").write_text("{}")
+        self.sh("rouge", stdin=json.dumps({"resume": "x", "tests": [], "scenarios": [{"fichier": "scenario_a.json", "symptome": "s"}]}))
+        self.assertEqual([(s["etat"], s["constat"]) for s in self.dossier("repro.json")["scenarios"]], [("invalide", "navigateur indisponible")])
+        self.assertIn("❔ navigateur indisponible : le site n'a pas démarré : image introuvable", self.sh("compris")[1])
+        self.assertEqual(self.sh("navigateur", stdin=verif), (0, verif), "aucun scénario rouge au départ : rien à rejouer")
+        self.assertEqual(self.sh("navigateur", stdin="pas du json")[1], "pas du json")
+        c = cfg()  # réglé pour le dépôt, coupé pour l'installation
+        c["impl"]["repos"]["dm/site"]["navigateur"] = {"demarre": ["true"], "base": "http://x"}
+        c["impl"]["navigateur"] = False
+        self.render(c)
+        self.assertNotIn("## Navigateur", self.sh("repro", stdin=json.dumps(plan))[1])
+
+    def test_a_feature_seen_in_a_page_gets_acceptance_scenarios(self):
+        """Une fonctionnalité visible dans une page, avec un navigateur réglé : pas de test écrit d'avance, seulement des
+        scénarios d'acceptation, qui échouent tant que rien n'est codé puis sont rejoués après le Code. Sans navigateur
+        (non réglé ou en panne) : rien, le poste Plan saute à son rapport."""
+        self.prepare()
+        plan = {"resume": "r", "comprehension": "un bouton partager", "correctif": False, "page": True, "questions": []}
+        self.assertEqual(self.sh("repro", stdin=json.dumps(plan))[0], 5, "pas de navigateur réglé")
+        self.navigateur()
+        self.assertEqual(self.sh("repro", stdin=json.dumps({**plan, "page": False}))[0], 5, "rien à voir dans une page")
+        code, ctx = self.sh("repro", stdin=json.dumps(plan))
+        self.assertEqual(code, 0, ctx)
+        for part in ("Ce ticket est une FONCTIONNALITÉ visible dans une page", "n'écris AUCUN test unitaire", "Scénarios d'acceptation : ce qui les rend solides",
+                     "n'invente pas de classe CSS"):
+            self.assertIn(part, ctx)
+        d = os.path.join(self.wt, ".kronn", "chaine")
+        Path(d, "scenario_bouton.json").write_text("{}")
+        Path(self.wt, "tests").mkdir()
+        Path(self.wt, "tests", "bouton_test.txt").write_text("écrit quand même\n")
+        self.faux(**{"scenario_bouton.json": [1, "aucun bouton « Partager »"]})
+        self.sh("rouge", stdin=json.dumps({"resume": "x", "tests": [{"fichier": "tests/bouton_test.txt", "symptome": "s"}],
+                                           "scenarios": [{"fichier": "scenario_bouton.json", "symptome": "un bouton Partager sur la fiche"}]}))
+        r = self.dossier("repro.json")
+        self.assertEqual((r["mode"], r["tests"], r["scenarios"][0]["etat"]), ("fonctionnalite", [], "rouge"))
+        self.assertEqual(subprocess.run(["git", "log", "--oneline", "--", "tests"], cwd=self.wt, capture_output=True, text=True).stdout, "", "rien n'est commité d'avance")
+        code, q = self.sh("compris") if not self.sh("rapport", "cadrage", stdin=json.dumps(plan) + SEP + "null")[0] else (1, "")
+        self.assertIn("**🧪 Scénarios d'acceptation**", q)
+        self.assertIn("✅ scénario d'acceptation prêt (il échoue tant que ce n'est pas codé) : un bouton Partager sur la fiche (aucun bouton « Partager »)", q)
+        self.assertNotIn("aucun test de reproduction rendu", q)
+        self.faux(**{"scenario_bouton.json": [0, "bouton présent"]})
+        self.assertTrue(json.loads(self.sh("navigateur", stdin=json.dumps({"ok": True, "sorties": []}))[1])["ok"])
+        # le site ne démarre pas : rien à écrire d'avance, droit au rapport, et la gate le dit
+        self.navigateur(demarre=["exit 1"])
+        code, outp = self.sh("repro", stdin=json.dumps(plan))
+        self.assertEqual(code, 5)
+        self.assertIn("pas de scénario d'acceptation : navigateur indisponible", outp)
+        self.assertIn("❔ navigateur indisponible", self.sh("compris")[1])
+
+    @unittest.skipUnless(any(os.path.exists(p) for p in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",)) or any(
+        shutil.which(n) for n in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")), "sans Chrome")
+    def test_the_runner_drives_a_real_headless_chrome(self):
+        """Le lanceur écrit dans le dossier (navigateur.py), sans dépendance, contre une vraie page servie en local : passe
+        (0), défaut présent (1), page en 404 et scénario faux (2)."""
+        import http.server, threading
+        self.navigateur()
+        self.env_extra.pop("BUREAU_NAVIGATEUR")
+        self.prepare()
+        site = os.path.join(self.tmp, "site")
+        os.makedirs(site)
+        Path(site, "index.html").write_text("<html><head><title>essai</title></head><body><input id=q>"
+                                            "<script>setTimeout(()=>{document.getElementById('q').dataset.pret='1'},200)</script></body></html>")
+        class Muet(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), lambda *a, **k: Muet(*a, directory=site, **k))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            self.sh("repro", stdin=json.dumps({"resume": "r", "correctif": True, "questions": []}))  # écrit navigateur.py (la sonde échoue : site.test)
+            run = os.path.join(self.wt, ".kronn", "chaine", "navigateur.py")
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+            def joue(sc):
+                p = os.path.join(self.tmp, "sc.json")
+                Path(p).write_text(json.dumps(sc))
+                r = subprocess.run([sys.executable, run, p, base], capture_output=True, text=True, timeout=180)
+                return r.returncode, json.loads(r.stdout.strip().splitlines()[-1])
+            code, res = joue({"chemin": "/index.html", "avant": "window.__vu = 1", "attente": 1,
+                              "verifie": "({ok: document.getElementById('q').dataset.pret === '1' && window.__vu === 1, constat: document.title})"})
+            self.assertEqual((code, res.get("ok"), res.get("constat"), res.get("statut")), (0, True, "essai", 200), res)
+            code, res = joue({"chemin": "/index.html", "attente": 0, "verifie": "({ok: !!document.querySelector('.absent'), constat: 'élément absent'})"})
+            self.assertEqual((code, res["ok"], res["constat"]), (1, False, "élément absent"))
+            code, res = joue({"chemin": "/nulle-part.html", "attente": 0, "verifie": "true"})
+            self.assertEqual(code, 2)
+            self.assertIn("la page répond 404", res["erreur"])
+            code, res = joue({"chemin": "/index.html", "attente": 0, "verifie": "nimporte.quoi"})
+            self.assertEqual(code, 2)
+            self.assertIn("« verifie » a levé", res["erreur"])
+            self.assertEqual(joue({"chemin": "/index.html"})[0], 2, "sans « verifie »")
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_no_reproduction_for_a_feature_or_when_switched_off(self):
         """Une fonctionnalité, un dépôt hors périmètre ou impl.repro à false : code 5 (le poste Plan saute à son rapport),
