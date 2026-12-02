@@ -153,5 +153,52 @@ class PartageTest(unittest.TestCase):
         self.assertEqual(partage.regle_de("mep"), partage.GARDE)
 
 
+class AllegementTest(unittest.TestCase):
+    CODE = ('import json, sys\n_CFG = r"""{}"""\nCFG = json.loads(_CFG)\nACTIVE = ("Running", "Pending")\nINUTILE = {"a": 1}\n'
+            "TZ = CFG.get('tz') or 'UTC'\n\n\ndef get(path):\n    return path, ACTIVE\n\n\ndef refresh(which):\n    return get(which)\n\n\n"
+            "def open_duck(topic):\n    return topic\n\n\nclass Inutile:\n    pass\n\n\ndef par_nom():\n    return 1\n\n\n"
+            "def main(a):\n    print(refresh(a), globals()['par_nom']())\n\n\nif __name__ == '__main__':\n    main(sys.argv[1])\n")
+
+    def test_ne_garde_que_ce_que_le_script_appelle(self):
+        out = partage.allege(self.CODE)
+        for garde in ("def get(", "def refresh(", "def main(", "ACTIVE = ", "TZ = ", "_CFG = ", "import json, sys"):
+            self.assertIn(garde, out, garde)
+        for retire in ("def open_duck(", "class Inutile", "INUTILE"):
+            self.assertNotIn(retire, out, retire)
+        self.assertIn("def par_nom(", out)  # cherché par son nom en chaîne : gardé
+        self.assertLess(len(out), len(self.CODE))
+
+    def test_le_vrai_socle_reste_executable(self):
+        """Un script rendu comme par le rendu (socle recopié), qui n'appelle que CFG : il tourne, sans les relevés du Bureau."""
+        lib = Path(ROOT, "workflows", "_lib.py").read_text(encoding="utf-8").replace("__BUREAU_CONFIG__", json.dumps({"kronn": {"api": "http://x/api"}}))
+        code = lib + "\n\nprint(sorted(CFG))\n"
+        out = partage.allege(code)
+        self.assertLess(len(out), len(code) // 2)
+        self.assertNotIn("def open_duck(", out)
+        import subprocess
+        r = subprocess.run([sys.executable, "-c", out], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "['kronn']"), r.stderr)
+
+    def test_script_illisible_inchange(self):
+        self.assertEqual(partage.allege("def (:\n"), "def (:\n")
+
+    def test_etape_de_relance_retiree_du_workflow_seulement(self):
+        src = export()
+        src["workflow"]["steps"].append({"id": "r", "name": "refresh", "step_type": {"type": "Exec"}, "exec_args": ["-c", script(), "team"]})
+        out, origines = partage.partage(copy.deepcopy(src), sans={"refresh"})
+        self.assertEqual([s["name"] for s in out["workflow"]["steps"]], ["resolve", "gate"])
+        self.assertEqual(len(origines), 3)  # sa config d'origine compte encore pour le contrôle des valeurs personnelles
+        self.assertEqual(partage.fuites(out, origines), [])
+        src["workflow"]["steps"][1]["description"] = "{{steps.refresh.data.stdout}}"
+        with self.assertRaises(AssertionError):  # lue par une autre étape : jamais retirée en silence
+            partage.partage(copy.deepcopy(src), sans={"refresh"})
+
+    def test_relances_des_modeles_partageables(self):
+        self.assertEqual(partage.relances("estimate"), {"refresh"})
+        self.assertEqual(partage.relances("env"), {"refresh"})
+        self.assertEqual(partage.relances("deploy"), set())
+        self.assertEqual(partage.relances("mep"), set())
+
+
 if __name__ == "__main__":
     unittest.main()

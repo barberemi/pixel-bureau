@@ -67,8 +67,11 @@ def main(repo, n, env):
     r = gh("workflow", "run", wf, "-R", repo, "--ref", branch, *args)
     if r.returncode:
         fail(5, f"GitHub refuse le déploiement de {branch} sur {env} : {(r.stderr or r.stdout).strip()[:300]}")
-    print(f"{branch} part sur {env.upper()} ({repo}, {wf}). Le Bureau suit le run sur la fiche de la PR.")
-    refresh("live")  # le cron live le montre tout de suite (sauf s'il tourne déjà), sans faire échouer l'action
+    if (CFG.get("workflows") or {}).get("live"):
+        print(f"{branch} part sur {env.upper()} ({repo}, {wf}). Le Bureau suit le run sur la fiche de la PR.")
+        refresh("live")  # le cron live le montre tout de suite (sauf s'il tourne déjà), sans faire échouer l'action
+    else:  # sans le cron live (le workflow partagé hors du Bureau, tools/partage.py) : personne ne suit le run ici
+        print(f"{branch} part sur {env.upper()} ({repo}, {wf}). Le run se suit dans l'onglet Actions du dépôt.")
 
 
 if __name__ == "__main__":
