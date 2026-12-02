@@ -38,7 +38,8 @@ if a[:2] == ["pr", "list"]:
 if a[0] == "api" and a[1].endswith("releases/latest"):
     print(d["last"]); sys.exit(0)
 if a[0] == "api" and "/runs" in a[1]:
-    print(json.dumps({"workflow_runs": [{"status": "completed", "conclusion": d.get("conclusion", "success"), "created_at": "2099-01-01T00:00:00Z"}]}))
+    print(json.dumps({"workflow_runs": d.get("runs") or [{"status": "completed", "conclusion": d.get("conclusion", "success"),
+                                                          "created_at": "2099-01-01T00:00:00Z", "display_title": "CD - Deploy V2.4.1 on PRODUCTION"}]}))
     sys.exit(0)
 sys.exit(d.get("fail", {}).get(a[0] + " " + a[1], 0))
 '''
@@ -193,7 +194,49 @@ class MepTest(unittest.TestCase):
         self.assertEqual(edit[edit.index("--body") + 1], "Ma description.\n\n<!-- bureau-ia:|Claude Opus 5.5 (1M context) -->\n"
                                                          "<!-- bureau-ia:Claude Code| -->\n")
 
+    def test_deploy_follows_the_run_of_its_tag_not_someone_else_s(self):
+        """Le workflow de staging déploie aussi une branche en dev : un run lancé par quelqu'un d'autre pendant l'attente
+        passait pour le nôtre (faux vert, ou faux échec). Seul le run qui porte le tag dans son titre compte."""
+        for step, stdin in (("resolve", ""), ("tag", "Bug"), ("rebase", ""), ("merge", ""), ("release", "")):
+            self.mep(step, stdin=stdin)
+        run = lambda title, conclusion, at: {"status": "completed", "conclusion": conclusion, "created_at": at, "display_title": title}  # noqa: E731
+        ours = run("CD - Deploy stg Version: 2.4.1", "success", "2099-01-01T00:00:00Z")
+        self.data["runs"] = [ours, run("CD - Deploy dev Branch: feat/DM-1", "failure", "2099-01-01T00:05:00Z")]
+        r = self.mep("staging")
+        self.assertEqual(r.returncode, 0, "le run dev d'un autre, plus récent et en échec, ne compte pas : " + r.stdout + r.stderr)
+        self.data["runs"] = [dict(ours, conclusion="failure"), run("CD - Deploy dev Branch: feat/DM-1", "success", "2099-01-01T00:05:00Z")]
+        self.assertEqual(self.mep("staging").returncode, 4, "notre run en échec arrête, même si celui d'un autre est vert")
+        self.data["runs"] = [run("CD - Deploy V2.4.1 for site on PRODUCTION", "success", "2099-01-01T00:00:00Z")]
+        self.assertEqual(self.mep("prod").returncode, 0, "le titre de la prod porte le tag avec un V devant")
+        self.data["runs"] = [run("CD - Deploy dev Branch: feat/DM-1", "success", "2099-01-01T00:05:00Z")]
+        r = self.mep("prod")
+        self.assertEqual(r.returncode, 5, "aucun run au tag : on attend, on ne lit pas celui d'un autre")
+
+    def test_squash_keeps_the_author_of_the_commits(self):
+        """La PR d'un collègue arrivait sur la base au nom de qui lance la mise en prod (git blame perdait l'auteur). Le
+        commit unique garde l'auteur qui a le plus de commits, les autres passent en co-auteurs, qui lance est committer."""
+        work = os.path.join(self.tmp, "work")
+        def commit(name, who):  # noqa: E306
+            Path(work, name + ".txt").write_text(name + "\n")
+            env = dict(self.env(), GIT_AUTHOR_NAME=who, GIT_AUTHOR_EMAIL=who.lower() + "@dm.test")
+            subprocess.run(["git", "add", "."], cwd=work, capture_output=True, check=True, env=env)
+            subprocess.run(["git", "commit", "-m", "feat: " + name], cwd=work, capture_output=True, check=True, env=env)
+        subprocess.run(["git", "reset", "--hard", "main"], cwd=work, capture_output=True, check=True, env=self.env())
+        for name, who in (("c", "Jim"), ("d", "Pam"), ("e", "Pam")):
+            commit(name, who)
+        subprocess.run(["git", "push", "--force", "origin", "kronn/DM-7801"], cwd=work, capture_output=True, check=True, env=self.env())
+        self.mep("resolve")
+        self.mep("tag", stdin="Bug")
+        r = self.mep("rebase")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        got = subprocess.run(["git", "--git-dir", self.remote, "log", "-1", "--format=%an <%ae>|%cn|%B", "kronn/DM-7801"], capture_output=True, text=True).stdout
+        self.assertEqual(got.strip().split("|"), ["Pam <pam@dm.test>", "t", "fix(Articles): pagination des tags vide\n\nCo-Authored-By: Jim <jim@dm.test>"])
+
     def test_ticket_from_title_then_body_or_forced_and_refusals(self):
+        self.data["pr"].update(headRefName="feature/DM-12_fix", title="Sans clé", body="")
+        self.assertEqual(self.mep("resolve").stdout, "DM-12", "une clé suivie d'un « _ » est lue dans la branche")
+        self.data["pr"].update(headRefName="feature/ADM-12", title="Sans clé")
+        self.assertEqual(self.mep("resolve").returncode, 6, "ADM-12 n'est pas DM-12")
         self.data["pr"].update(headRefName="feature/x", title="Corrige DM-12 et DM-13", body="")
         self.assertEqual(self.mep("resolve").stdout, "DM-12")
         self.data["pr"].update(title="Sans clé", body="Voir dm-99")
