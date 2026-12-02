@@ -57,7 +57,8 @@ class Chrome:
         self.r, d = os.pipe()
         a2, d2 = fcntl.fcntl(a, fcntl.F_DUPFD, 10), fcntl.fcntl(d, fcntl.F_DUPFD, 10)  # jamais 3 ni 4 : dup2 ne les écrase pas
         args = [exe, "--headless=new", "--remote-debugging-pipe", "--user-data-dir=" + self.prof, "--ignore-certificate-errors",
-                "--no-first-run", "--disable-gpu", "--mute-audio", "--window-size=1280,900"]
+                "--no-first-run", "--disable-gpu", "--mute-audio", "--window-size=1280,900",
+                "--use-mock-keychain", "--password-store=basic"]  # jamais le trousseau de la session (fenêtre macOS « Impossible de trouver un trousseau »)
         args += os.environ.get("BUREAU_CHROME_ARGS", "").split() + (["--no-sandbox"] if os.geteuid() == 0 or os.environ.get("CI") else [])
         self.p = subprocess.Popen(args, close_fds=False, preexec_fn=lambda: (os.dup2(a2, 3), os.dup2(d2, 4)),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -304,7 +305,7 @@ def cmd_repro():
         print("pas de scénario d'acceptation : navigateur indisponible (" + str(nav.get("pourquoi"))[:300] + ")")
         sys.exit(5)
     quoi = ("Ce ticket est un CORRECTIF : écris les tests de reproduction (points 1 à 6 de ta mission), et les scénarios de navigateur "
-            "si la section « Navigateur » dit qu'il est prêt." if fix else
+            "si la section « Navigateur » dit qu'il est prêt : dans ce cas, commence par eux." if fix else
             "Ce ticket est une FONCTIONNALITÉ visible dans une page : n'écris AUCUN test unitaire d'avance (le Code écrit les siens) et ne "
             "commite rien. Écris seulement les scénarios de navigateur de ses critères d'acceptation : chacun décrit ce que le visiteur "
             "verra une fois la fonctionnalité codée, il échoue donc aujourd'hui (code 1) parce qu'elle n'existe pas. `tests` reste vide.")
@@ -332,7 +333,11 @@ def cmd_repro():
                                  "rôle, une adresse, un nombre d'éléments. Le Code pourra ajuster un sélecteur de ton scénario en le disant, "
                                  "jamais ce qu'il attend. Un scénario qui passe déjà (code 0) ne vérifie rien : resserre-le."))
         parts.append(section("Navigateur : le site tourne avec le code de départ",
-                             f"Adresse : {base} (certificat local : passe par le lanceur, pas par curl). Écris un scénario par symptôme "
+                             "COMMENCE PAR LÀ, avant tout test : c'est la preuve la plus forte, et la seule rejouée après le correctif dans "
+                             "la vraie page. Le site répond et le lanceur est en place, le Bureau vient de les vérifier : ne les contrôle "
+                             "pas (ni `ls`, dont la sortie est filtrée sur cette machine et peut revenir vide ; ni `curl`, qui échoue "
+                             "toujours sur le certificat local). Écris le fichier, lance la commande, lis sa sortie.\n"
+                             f"Adresse : {base}. Écris un scénario par symptôme "
                              f"visible dans une page, dans `{dossier('scenario_<nom>.json')}` :\n"
                              '`{"symptome": "…", "chemin": "/la/page", "avant": "JavaScript lancé avant les scripts de la page (facultatif)", '
                              '"attente": 5, "verifie": "expression JavaScript qui rend {ok, constat}"}`\n'
@@ -404,6 +409,8 @@ def cmd_rouge():
             r.setdefault("scenarios", []).append(item)
         nav_lance("arrete", 120)
         r["nav"] = nav_lignes(r)
+        if nav.get("etat") == "pret" and not r.get("scenarios"):  # rejeu du 2026-12-02 : site prêt, l'agent a conclu « lanceur absent » sur un ls vide
+            r["nav"].append("- ⚠ le navigateur était prêt, mais aucun scénario n'a été écrit : rien ne sera rejoué dans la page")
     write_json(dossier("repro.json"), r)
     print("\n".join(repro_lignes()).replace("{" + "{", "{ {"))
 
