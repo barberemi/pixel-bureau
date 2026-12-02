@@ -211,6 +211,12 @@ def cmd_quoi():
     out({"fichiers": files, "postes": res})
 
 
+def nav_rouges():
+    """Scénarios du ticket encore rouges dans le navigateur après le Code (repro.json, chaine_repro.py navigateur)."""
+    return [f"{s.get('symptome')} : {s.get('constat_apres')}" for s in (load("repro.json") or {}).get("scenarios") or []
+            if s.get("etat") == "rouge" and s.get("apres") in ("rouge", "invalide")]
+
+
 def cmd_bilan_controles():
     rep = {"bloquants": [], "avis": [], "postes": {}}
     for p in CONTROLES:
@@ -226,7 +232,8 @@ def cmd_bilan_controles():
     avance("orchestrateur", controle_sha=git("rev-parse", "HEAD"))
     code = load("code.json") or {}
     out({**rep, "code": {"commits": code.get("commits"), "fichiers": code.get("fichiers"), "note": code.get("note")},
-         "tours": etat().get("tours", 0), **({"essai_rejoue": rejoue().strip()} if etat().get("depart") else {})})  # tout ce que l'orchestrateur lit, sans fichier à ouvrir
+         "tours": etat().get("tours", 0), **({"essai_rejoue": rejoue().strip()} if etat().get("depart") else {}),
+         **({"navigateur_rouge": nav_rouges()} if nav_rouges() else {})})  # tout ce que l'orchestrateur lit, sans fichier à ouvrir
 
 
 POURQUOI = {"hors_depot": "hors du dépôt", "environnement": "environnement", "choix_produit": "choix produit"}

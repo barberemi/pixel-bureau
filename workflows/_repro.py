@@ -16,6 +16,7 @@ def repro_lignes():
         return []
     out_ = [f"- {REPRO.get(t.get('etat'), '❔')} : {cellule(t.get('symptome') or '?', 200)} · `{t.get('fichier')}`" for t in r["tests"]]
     out_ += [f"- ❌ pas reproduit : {cellule(n.get('symptome') or '?', 200)} ({cellule(n.get('pourquoi') or 'sans raison', 240)})" for n in r.get("non_reproduits") or []]
+    out_ += r.get("nav") or []  # scénarios de navigateur : lignes écrites par chaine_repro.py
     out_ = out_ or ["- ⚠ aucun test de reproduction rendu : la cause reste une hypothèse"]
     if r.get("hors_tests"):
         out_.append("- ⚠ fichiers hors tests modifiés par la reproduction : " + ", ".join(r["hors_tests"][:8]))
