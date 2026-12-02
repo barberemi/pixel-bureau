@@ -25,6 +25,10 @@ CFG = {
     "gitfut": {"p_michael": 3},
     "mail": {"accounts": [{"id": "perso", "user": "michael.scott@exemple.test", "secret": "keychain:le-bureau-perso", "show": "list"}]},
     "models": {"ai_time": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"},
+    "deploy": {"repos": {"dunder-mifflin/site": {"envs": {"stg": {"envchoice": "stg"}}},
+                         "mscott-dm/threat-level-midnight": {"workflow": "nonprod.yaml", "envs": {"dev": {}}}}},
+    "fastly": {"services": ["www.exemple.test"]},
+    "workflows": {"live": "ffffffff-0000-1111-2222-333333333333"},
 }
 
 
@@ -119,6 +123,34 @@ class PartageTest(unittest.TestCase):
         lus = "".join(Path(ROOT, "workflows", f).read_text(encoding="utf-8") for f in ("mep.py", "ai_time.py", "_lib.py"))
         for k in partage.GARDE:
             self.assertIn(f'"{k}"', lus, k)
+        for key, regle in partage.REGLES.items():
+            self.assertIn(key, partage.PARTAGEABLES)
+            fichier = Path(ROOT, "workflows", f"{key}.py")
+            lu = (fichier.read_text(encoding="utf-8") if fichier.exists() else "") + Path(ROOT, "workflows", "_lib.py").read_text(encoding="utf-8")
+            for k in regle:
+                self.assertIn(f'"{k}"', lu, (key, k))
+
+    def test_regle_d_un_modele_plus_courte_que_garde(self):
+        """Le déploiement hors prod part avec deploy.repos et les workflows des dépôts, sans les réglages de la mise en prod."""
+        self.assertNotIn("deploy", configs(partage.partage(export())[0])[0])
+        regle = partage.regle_de("deploy")
+        out, origines = partage.partage(export(), regle)
+        c = configs(out)[0]
+        self.assertEqual(sorted(c), ["deploy", "github", "kronn", "rhythm"])
+        self.assertEqual(c["deploy"], {"repos": {"dunder-mifflin/site": {"envs": {"stg": {"envchoice": "stg"}}}}})  # pas l'autre organisation
+        self.assertEqual(c["github"], {"repo": "dunder-mifflin/site", "staging_workflow": "staging.yaml", "prod_workflow": "prod.yaml",
+                                       "deploys": [{"repo": "dunder-mifflin/api", "prod_workflow": "prod.yaml"}]})
+        self.assertEqual(partage.fuites(out, origines, regle), [])
+        self.assertIn("clé de config hors de GARDE : deploy", partage.fuites(out, origines))  # relu avec une autre règle : refusé
+
+    def test_bouton_de_fiche_sans_les_reglages_de_la_mise_en_prod(self):
+        for key in ("env", "estimate"):
+            c = configs(partage.partage(export(), partage.regle_de(key))[0])[0]
+            self.assertEqual(c, {"rhythm": {"timezone": "Europe/Paris"}, "kronn": {"api": "http://127.0.0.1:3140/api"}})
+        c = configs(partage.partage(export(), partage.regle_de("fastly_purge"))[0])[0]
+        self.assertEqual(sorted(c), ["fastly", "kronn", "rhythm"])
+        self.assertEqual(c["fastly"], CFG["fastly"])
+        self.assertEqual(partage.regle_de("mep"), partage.GARDE)
 
 
 if __name__ == "__main__":

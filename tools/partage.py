@@ -3,11 +3,14 @@
 
   python3 tools/partage.py mep <fichier.json>       # la mise en prod (et le workflow qu'elle lance, embarqué par Kronn)
   python3 tools/partage.py ai_time <fichier.json>   # estimer le temps gagné par l'IA, seul
+  python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une PR hors prod ; de même env, estimate
+  python3 tools/partage.py fastly_purge <fichier.json>
 
 Kronn sait exporter un workflow avec ceux qu'il lance (GET /workflows/<id>/export), mais chaque script rendu porte
 toute la config de l'installation (roster, comptes de courrier, chemins du poste, ids) : tel quel, le fichier ne se
 partage pas. Ici, la config de chaque script est réduite aux réglages d'équipe que ces workflows lisent (GARDE : dépôts
-et leurs déploiements, champs Jira, canal Teams des annonces, fuseau, adresse de Kronn). Rien n'est à remplir après
+et leurs déploiements, champs Jira, canal Teams des annonces, fuseau, adresse de Kronn), ou à la règle plus courte de
+son modèle (REGLES : un bouton de fiche ne lit presque rien, il n'emporte pas les réglages de la mise en prod). Rien n'est à remplir après
 l'import : ce qui dépend du poste n'est pas lu par ces scripts, ou vient de Kronn (connexions, projet, workflow lancé).
 
 Le fichier n'est écrit que si aucun contrôle ne trouve une fuite (adresse e-mail, chemin d'un poste, valeur personnelle
@@ -19,7 +22,8 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import templates  # noqa: E402
 
-PARTAGEABLES = ("mep", "ai_time")  # ceux dont les scripts ne lisent que GARDE (un autre modèle : relire ses scripts d'abord)
+# ceux dont les scripts ne lisent que leur règle (REGLES, sinon GARDE) ; un autre modèle : relire ses scripts d'abord
+PARTAGEABLES = ("mep", "ai_time", "deploy", "env", "estimate", "fastly_purge")
 BLOB = re.compile(r'(_CFG = r""")(.*?)(""")', re.S)
 # ce qu'un script de PARTAGEABLES lit dans la config : True = la valeur entière, un dict = ces sous-clés, une liste = pour
 # chaque élément. Tout le reste part : une clé ajoutée à la config n'est jamais partagée sans être écrite ici.
@@ -30,6 +34,17 @@ GARDE = {
     "mep": {"done_transition": True, "teams": True},
     "rhythm": {"timezone": True},
     "kronn": {"api": True},
+}
+# la règle d'un modèle qui lit moins que GARDE : seulement ce que ses scripts lisent. _SOCLE : ce que _lib.py lit à
+# l'import. deploy.py : les dépôts, leurs workflows de déploiement (le hors prod à lancer, la prod à refuser) et les
+# entrées de chaque env ; fastly_purge.py : les services ; env et estimate : rien de plus (label et champ écrits au rendu)
+_SOCLE = {"rhythm": {"timezone": True}, "kronn": {"api": True}}
+_HORS_PROD = {"repo": True, "staging_workflow": True, "prod_workflow": True}
+REGLES = {
+    "deploy": {**_SOCLE, "github": {**_HORS_PROD, "deploys": [_HORS_PROD]}, "deploy": {"repos": True}},
+    "env": _SOCLE,
+    "estimate": _SOCLE,
+    "fastly_purge": {**_SOCLE, "fastly": {"services": True}},
 }
 # valeurs personnelles de la config d'origine, cherchées dans tout le fichier produit (chemin de clés ; * = chaque élément)
 PERSONNEL = (("owner",), ("team",), ("root",), ("github", "login"), ("planning_names", "*"), ("wiki_posters", "*"),
@@ -52,10 +67,15 @@ def garde(v, regle):
     return {k: x for k, x in out.items() if x is not None} or None
 
 
-def reduite(cfg):
-    """La config d'un script, réduite à GARDE ; les dépôts d'une autre organisation que le dépôt principal sont retirés
+def regle_de(key):
+    """Ce que le fichier du modèle `key` garde de la config : sa règle de REGLES, sinon GARDE."""
+    return REGLES.get(key, GARDE)
+
+
+def reduite(cfg, regle=GARDE):
+    """La config d'un script, réduite à la règle ; les dépôts d'une autre organisation que le dépôt principal sont retirés
     (un projet personnel suivi par l'installation n'est pas un projet de l'équipe)."""
-    c = garde(cfg, GARDE) or {}
+    c = garde(cfg, regle) or {}
     g = c.get("github") or {}
     org = str(g.get("repo") or "").split("/")[0]
     if org:
@@ -64,6 +84,9 @@ def reduite(cfg):
             g["deploys"] = [d for d in g["deploys"] if meme(d.get("repo"))]
         if "pr_repos" in g:
             g["pr_repos"] = [r for r in g["pr_repos"] if meme(r)]
+        d = c.get("deploy") or {}
+        if isinstance(d.get("repos"), dict):
+            d["repos"] = {r: v for r, v in d["repos"].items() if meme(r)}
     return c
 
 
@@ -109,14 +132,14 @@ def _cles(v, regle, chemin=""):
     return [k for key, x in v.items() for k in ([f"{chemin}{key}"] if key not in regle else _cles(x, regle[key], f"{chemin}{key}."))]
 
 
-def partage(export):
+def partage(export, regle=GARDE):
     """L'export de Kronn -> (le même, config de chaque script réduite ; les configs d'origine trouvées)."""
     origines = []
 
     def blob(m):
         cfg = json.loads(m.group(2))
         origines.append(cfg)
-        nouveau = json.dumps(reduite(cfg), ensure_ascii=False)
+        nouveau = json.dumps(reduite(cfg, regle), ensure_ascii=False)
         assert '"""' not in nouveau
         return m.group(1) + nouveau + m.group(3)
 
@@ -134,7 +157,7 @@ def partage(export):
     return out, origines
 
 
-def fuites(out, origines):
+def fuites(out, origines, regle=GARDE):
     """Ce qui ne doit pas partir, trouvé dans le fichier produit : [] = partageable."""
     texte = json.dumps(out, ensure_ascii=False)
     bad = [f"adresse e-mail : {m}" for m in sorted(set(EMAIL.findall(texte)))]
@@ -151,7 +174,7 @@ def fuites(out, origines):
         elif isinstance(v, (list, dict)):
             for x in (v.values() if isinstance(v, dict) else v):
                 yield from scripts(x)
-    restes = sorted({k for cfg in scripts(out) for k in _cles(cfg, GARDE)})
+    restes = sorted({k for cfg in scripts(out) for k in _cles(cfg, regle)})
     bad += [f"clé de config hors de GARDE : {k}" for k in restes]
     if not origines:
         bad.append("aucun script avec sa config dans l'export : rien n'a été réduit (format de Kronn changé ?)")
@@ -189,8 +212,8 @@ def main():
     export = exporte(ident, cfg)
     if export.get("kind") != "kronn.workflow":
         sys.exit(f"Export inattendu de Kronn : {str(export)[:200]}")
-    out, origines = partage(export)
-    bad = fuites(out, origines)
+    out, origines = partage(export, regle_de(key))
+    bad = fuites(out, origines, regle_de(key))
     if bad:
         sys.exit("Rien n'est écrit, le fichier ne serait pas partageable :\n- " + "\n- ".join(bad))
     dest.parent.mkdir(parents=True, exist_ok=True)
