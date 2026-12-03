@@ -375,6 +375,16 @@ class ReviewTest(unittest.TestCase):
         self.assertNotEqual(self.run_("poste", "inconnu", "12", "dm/site").returncode, 0)
         self.assertNotEqual(self.run_("rapport", "lecture", "12", stdin="  ").returncode, 0)  # rien rendu : en échec
 
+    def test_kronn_variables_quoted_by_the_context_never_reach_the_next_prompt(self):
+        """Le rapport du contexte cite un workflow Kronn d'une PR : ses `{{…}}` collés dans le prompt du poste suivant
+        étaient résolus par Kronn (« Référence non résolue »), le poste échouait sans agent."""
+        self.ctx()
+        self.run_("rapport", "contexte", "12", stdin="Sens : `{{steps.tickets.data_json}}` lu\nSécurité : non")
+        docs = self.run_("poste", "docs", "12", "dm/site").stdout
+        self.assertNotIn("{{", docs)
+        self.assertNotIn("}}", docs)
+        self.assertIn("{ {steps.tickets.data_json} }", docs)
+
     def test_observation_without_agent(self):
         """write_ctx observe la PR sans agent : la CI au head, l'état de fusion, le retard sur la base, les fichiers de
         déploiement ou de config touchés ; une lecture gh en échec : « indisponible », jamais d'échec de l'étape."""

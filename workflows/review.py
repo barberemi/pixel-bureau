@@ -475,7 +475,9 @@ def poste(k, pr, repo):
     parts.append("## Ta mission\n" + MISSIONS[k])
     if k != "contexte":
         parts.append("## Format\n" + FORMAT)
-    print("\n\n".join(parts))
+    # le prompt de l'agent est la sortie de cette étape : Kronn y résout aussi les doubles accolades du texte collé (un
+    # rapport du contexte qui citait un workflow Kronn d'une PR faisait échouer le poste : « Référence non résolue »)
+    print("\n\n".join(parts).replace("{" * 2, "{ {").replace("}" * 2, "} }"))
 
 
 def rapport(k, pr, text):
