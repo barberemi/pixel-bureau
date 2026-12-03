@@ -44,7 +44,7 @@
     "step_type": {
      "type": "ApiCall"
     },
-    "description": "Lit l'ancienne valeur de @@jira.points_field@@ (le champ Story Points du board, premier de jira.points_fields) pour l'écrire dans le commentaire.",
+    "description": "Lit l'ancienne valeur de @@jira.points_field@@ (le champ Story Points du board, écrit en dur dans les étapes) pour l'écrire dans le commentaire.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -137,7 +137,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "La raison telle qu'elle ira dans l'encadré du commentaire : ses accolades sont échappées, pour qu'un {panel} ou un {code} saisi ne casse pas l'encadré (wiki Jira). Avant toute écriture.",
+    "description": "La raison telle qu'elle ira dans l'encadré du commentaire : ses accolades sont échappées, pour qu'un {panel} ou un {code} saisi ne casse pas l'encadré (wiki Jira). Une raison vide ou faite d'espaces arrête le run. Avant toute écriture.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -149,7 +149,7 @@
     "exec_command": "python3",
     "exec_args": [
      "-c",
-     "import sys\nsys.stdout.write(sys.argv[1].strip().replace('{', chr(92) + '{').replace('}', chr(92) + '}'))\n",
+     "import sys\nr = sys.argv[1].strip()\nif not r:\n    sys.exit(\"Raison vide : rien n'est écrit.\")\nsys.stdout.write(r.replace('{', chr(92) + '{').replace('}', chr(92) + '}'))\n",
      "{{raison}}"
     ],
     "exec_timeout_secs": 30
