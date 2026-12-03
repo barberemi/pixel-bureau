@@ -648,7 +648,10 @@ echo "SUCCESS: Purged (id: 123-abc)"
                         # une adresse sans « https:// » d'un autre domaine n'est jamais recollée au service (purge « faite » qui ne purge rien)
                         (("hu.frigo.com", "url", "fr.frigo.com/x"), 3), (("hu.frigo.com", "url", "//evil.com/x"), 3),
                         (("hu.frigo.com", "url", "my-europe/x"), 3), (("hu.frigo.com", "url", "user@hu.frigo.com/x"), 3),
-                        (("hu.frigo.com", "key", "-x"), 3)]:
+                        (("hu.frigo.com", "key", "-x"), 3),
+                        # une adresse mal formée : le code 3 et sa raison, jamais une trace Python (code 1)
+                        (("hu.frigo.com", "url", "hu.frigo.com[/x"), 3), (("hu.frigo.com", "url", "https://hu.frigo.com[/x"), 3),
+                        (("hu.frigo.com", "url", "https://[hu.frigo.com/x"), 3)]:
             self.assertEqual(run(*a).returncode, code, a)
         self.assertNotIn("--all", Path(log).read_text())
         self.assertEqual(len(Path(log).read_text().splitlines()), 4)  # les trois purges, puis le refus de Fastly

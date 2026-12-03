@@ -41,8 +41,12 @@ def target(service, kind, value):
         # un chemin (« /… ») est celui du service ; le reste est une adresse, lue telle quelle : « fr.exemple.test/x »
         # demandé sur www n'est pas recollé en « /fr.exemple.test/x » (une purge « faite » qui ne purge rien), il est refusé
         chemin = value.startswith("/") and not value.startswith("//")
-        u = urlsplit(value if "://" in value else "https://" + (service + value if chemin else value.lstrip("/")))
-        if u.scheme not in ("http", "https") or u.hostname != service or u.username or u.password:
+        try:  # une adresse mal formée (crochet non fermé, hôte invalide) : refusée comme les autres, pas une trace Python
+            u = urlsplit(value if "://" in value else "https://" + (service + value if chemin else value.lstrip("/")))
+            host = u.hostname
+        except ValueError:
+            return None
+        if u.scheme not in ("http", "https") or host != service or u.username or u.password:
             return None
         return "--url", f"https://{service}{u.path or '/'}" + (f"?{u.query}" if u.query else "")
     return None
