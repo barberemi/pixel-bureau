@@ -181,14 +181,17 @@ def allege(code):
         mod = ast.parse(code)
     except SyntaxError:
         return code
-    retirables, vivants = [], set()
+    retirables, vivants, deja = [], set(), set()
     for st in mod.body:
         if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             retirables.append(({st.name}, st))
         elif isinstance(st, ast.Assign) and all(isinstance(t, ast.Name) for t in st.targets) and _constante(st.value):
             retirables.append(({t.id for t in st.targets}, st))
         elif isinstance(st, (ast.Import, ast.ImportFrom)) and getattr(st, "module", "") != "__future__":
-            retirables.append(({(a.asname or a.name).split(".")[0] for a in st.names}, st))
+            vus = {(getattr(st, "module", None), a.name, a.asname) for a in st.names}
+            # un import déjà fait plus haut (le script et le module recopié importent chacun json) : jamais gardé
+            retirables.append((set() if vus <= deja else {(a.asname or a.name).split(".")[0] for a in st.names}, st))
+            deja |= vus
         else:
             vivants |= _noms(st)
     garde_, change = [], True

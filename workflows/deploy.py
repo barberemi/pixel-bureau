@@ -2,7 +2,7 @@
 
   python3 -c <ce script> <dépôt owner/nom> <n° de PR> <env>
 
-Réglage d'équipe deploy (settings.json du pack, ou la config) :
+Dépôts et envs déployables : le réglage deploy de la config du script (_CFG, plus bas), de la forme
   {"repos": {"owner/depot": {"workflow": "CD_Deploy-NONPROD.yaml",
                              "envs": {"dev": {"envchoice": "dev", "versiontags": "", "validation": "oui"}, "stg": {…}}}}}
 workflow : facultatif, sinon le staging_workflow du dépôt (github ou github.deploys). envs : les inputs envoyés tels quels

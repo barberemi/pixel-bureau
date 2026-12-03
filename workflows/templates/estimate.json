@@ -11,7 +11,7 @@
    {
     "name": "jira_ticket_key",
     "label": "Clé du ticket",
-    "placeholder": "ABC-123",
+    "placeholder": "@@jira.key_example@@",
     "description": "Ticket Jira à réestimer.",
     "required": true,
     "pattern": "@@jira.key_pattern@@",
@@ -67,7 +67,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Ancienne valeur lisible : Jira stocke 8.0, on affiche 8 ; vide = non estimé. Avant toute écriture : une valeur illisible arrête le run sans rien changer.",
+    "description": "Ancienne valeur lisible : Jira stocke 8.0, on affiche 8 ; un champ vide (rendu vide, \"\", null ou None) = non estimé. Avant toute écriture : une valeur illisible arrête le run sans rien changer.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -79,7 +79,7 @@
     "exec_command": "python3",
     "exec_args": [
      "-c",
-     "import sys\nv=sys.argv[1].strip()\nif not v:\n    sys.stdout.write('non estimé')\nelse:\n    f=float(v)\n    sys.stdout.write(str(int(f)) if f.is_integer() else str(f))\n",
+     "import sys\nv=sys.argv[1].strip()\nif v in ('', '\"\"', 'null', 'None'):\n    sys.stdout.write('non estimé')\nelse:\n    f=float(v)\n    sys.stdout.write(str(int(f)) if f.is_integer() else str(f))\n",
      "{{steps.get_ticket.data.fields.@@jira.points_field@@ ?? \"\"}}"
     ],
     "exec_timeout_secs": 30

@@ -192,8 +192,13 @@ class AllegementTest(unittest.TestCase):
             mod = ast.parse(out)
             self.assertEqual({n.name for n in mod.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}, attendus, path)
             self.assertIn("CFG = json.loads(_CFG)\n", out)
+            self.assertEqual(out.count("import json"), 1, path)  # celui du script, pas celui du module recopié en plus
             for absent in ("_fichier", "BUREAU_CONFIG", "import os", "def refresh", "ZoneInfo", "urllib.request", "GIT_CONFIG"):
                 self.assertNotIn(absent, out, (path, absent))
+
+    def test_import_en_double_retire(self):
+        out = partage.allege("import json, re\nimport json\nfrom os import path\nfrom os import path\nprint(json, re, path)\n")
+        self.assertEqual(out, "import json, re\nfrom os import path\nprint(json, re, path)\n")
 
     def test_import_inutile_retire_et_import_utile_garde(self):
         out = partage.allege("from __future__ import annotations\nimport json\nimport os as _os\nfrom urllib.parse import urlsplit\nprint(json.dumps(1))\n")
