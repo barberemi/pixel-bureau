@@ -147,6 +147,13 @@ class ModelsTest(unittest.TestCase):
         self.assertNotEqual(vide.returncode, 0)
         self.assertIn("Raison vide", vide.stderr)
         self.assertNotIn("jira.points_fields", s["get_ticket"]["description"])
+        # tant qu'on ne sait pas ce que Kronn fait d'un guillemet dans le corps du commentaire, la saisie le refuse : le
+        # commentaire ne peut pas échouer après l'écriture des points à cause de la raison
+        motif = re.compile({x["name"]: x for x in templates.render(TPL["estimate"], cfg())["variables"]}["raison"]["pattern"])
+        for ok in ("L'intégration du player demande aussi de reprendre le tracking.", "voir « DM-12 » {panel}"):
+            self.assertTrue(motif.fullmatch(ok), ok)
+        for ko in ('a"b', "a\nb", "a\rb", "a\\b", ""):
+            self.assertFalse(motif.fullmatch(ko), repr(ko))
         self.assertEqual(run("old_label", "8.0").stdout, "8")
         for vide in ("", '""', "null", "None", "  "):  # un champ sans valeur, quel que soit son rendu par Kronn
             self.assertEqual(run("old_label", vide).stdout, "non estimé", repr(vide))
