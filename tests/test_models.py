@@ -143,6 +143,10 @@ class ModelsTest(unittest.TestCase):
         run = lambda step, v: subprocess.run([sys.executable, *s[step]["exec_args"][:2], v], capture_output=True, text=True)  # noqa: E731
         self.assertEqual([run("sp_text", v).stdout for v in ("05", "5.50", " 8 ", "0.5")], ["5", "5.5", "8", "0.5"])
         self.assertEqual(run("raison_txt", "voir {panel} et {code}\n").stdout, "voir \\{panel\\} et \\{code\\}")
+        vide = run("raison_txt", "   \n ")  # une raison faite d'espaces passe le formulaire : le run s'arrête avant l'écriture
+        self.assertNotEqual(vide.returncode, 0)
+        self.assertIn("Raison vide", vide.stderr)
+        self.assertNotIn("jira.points_fields", s["get_ticket"]["description"])
         self.assertEqual(run("old_label", "8.0").stdout, "8")
         for vide in ("", '""', "null", "None", "  "):  # un champ sans valeur, quel que soit son rendu par Kronn
             self.assertEqual(run("old_label", vide).stdout, "non estimé", repr(vide))
@@ -326,7 +330,8 @@ exit 0
         r = subprocess.run(["bash", *args[:3], "12", "vance/frigo", "env-branch", "vance/frigo vance/api"], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("env-branch reposé sur vance/frigo#12", r.stdout)
-        self.assertIn("draft", r.stdout)
+        self.assertIn("onglet Actions", r.stdout)
+        self.assertNotIn("isDraft", Path(log).read_text())  # plus d'alerte sur les drafts : aucune CI de l'équipe ne les filtre
         calls = Path(log).read_text().splitlines()
         self.assertTrue(any("--remove-label env-branch" in c for c in calls) and any("--add-label env-branch" in c for c in calls))
         avant = len(Path(log).read_text().splitlines())
