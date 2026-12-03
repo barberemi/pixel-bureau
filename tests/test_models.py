@@ -670,6 +670,15 @@ echo "SUCCESS: Purged (id: 123-abc)"
         self.assertEqual(run("hu.frigo.com", "url", "hu.frigo.com/x?y=1").returncode, 0)  # le bon domaine sans « https:// »
         self.assertEqual(Path(log).read_text().splitlines()[-1], "purge --service-name hu.frigo.com --url https://hu.frigo.com/x?y=1 --soft --non-interactive")
         self.assertTrue(all(c.endswith("--soft --non-interactive") for c in Path(log).read_text().splitlines()))
+        # cas limites : un chemin non ASCII part encodé, un chemin déjà encodé reste tel quel, « :// » dans la requête d'un chemin ne le fait pas refuser
+        for value, attendu in (("/été/à-voir", "https://hu.frigo.com/%C3%A9t%C3%A9/%C3%A0-voir"), ("/%C3%A9t%C3%A9", "https://hu.frigo.com/%C3%A9t%C3%A9"),
+                               ("/r?u=https://x.test/y", "https://hu.frigo.com/r?u=https://x.test/y"), ("/a?q=é", "https://hu.frigo.com/a?q=%C3%A9")):
+            self.assertEqual(run("hu.frigo.com", "url", value).returncode, 0, value)
+            self.assertEqual(Path(log).read_text().splitlines()[-1], f"purge --service-name hu.frigo.com --url {attendu} --soft --non-interactive")
+        Path(os.path.join(tmp, "fastly")).write_text("pas un programme\n")  # exécutable mais illisible par le système : code 4, pas une trace
+        casse = run("hu.frigo.com", "key", "x")
+        self.assertEqual(casse.returncode, 4, casse.stdout + casse.stderr)
+        self.assertIn("ne se lance pas", casse.stdout)
         Path(os.path.join(tmp, "fastly")).write_text("#!/bin/sh\nexec sleep 5\n")  # un CLI qui ne répond pas : code 4, pas une trace Python
         code = Path(ROOT, "workflows", "fastly_purge.py").read_text(encoding="utf-8").replace("timeout=60", "timeout=1")
         lent = subprocess.run([sys.executable, "-c", code.replace("from _cfg import CFG", "import json; CFG = json.load(open(%r))" % path),
