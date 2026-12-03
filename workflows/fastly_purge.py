@@ -15,7 +15,7 @@ Codes de sortie (signaux exit_N de Kronn) : 2 service hors réglage, 3 type ou v
 CLI fastly introuvable ou sans réponse.
 """
 import re, shutil, subprocess, sys
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from _cfg import CFG
 
 KEY_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}")  # une seule surrogate key, sans espace
@@ -42,13 +42,17 @@ def target(service, kind, value):
         # demandé sur www n'est pas recollé en « /fr.exemple.test/x » (une purge « faite » qui ne purge rien), il est refusé
         chemin = value.startswith("/") and not value.startswith("//")
         try:  # une adresse mal formée (crochet non fermé, hôte invalide) : refusée comme les autres, pas une trace Python
-            u = urlsplit(value if "://" in value else "https://" + (service + value if chemin else value.lstrip("/")))
+            # le chemin d'abord : « /r?u=https://x » est un chemin du service, même avec « :// » dans sa requête
+            u = urlsplit("https://" + service + value if chemin else value if "://" in value else "https://" + value.lstrip("/"))
             host = u.hostname
         except ValueError:
             return None
         if u.scheme not in ("http", "https") or host != service or u.username or u.password:
             return None
-        return "--url", f"https://{service}{u.path or '/'}" + (f"?{u.query}" if u.query else "")
+        # encodée comme le navigateur l'envoie (« /été » -> « /%C3%A9t%C3%A9 ») : c'est cette adresse que le cache garde ;
+        # ce qui l'est déjà (« % ») est laissé tel quel
+        sur = "%/:@!$&'()*+,;=-._~"
+        return "--url", f"https://{service}{quote(u.path or '/', safe=sur)}" + (f"?{quote(u.query, safe=sur + '?')}" if u.query else "")
     return None
 
 
@@ -66,6 +70,8 @@ def main(service, kind, value):
         r = subprocess.run(args, capture_output=True, text=True, timeout=60)
     except subprocess.TimeoutExpired:
         fail(4, f"Le CLI fastly ne répond pas (60 s) : la purge de {t[1]} sur {service} n'est pas confirmée.")
+    except OSError as e:  # un binaire fastly qui ne se lance pas : le code 4 et sa raison, pas une trace Python
+        fail(4, f"Le CLI fastly ne se lance pas ({e}) : rien n'est purgé.")
     out = (r.stdout + r.stderr).strip()
     if r.returncode:
         fail(4, f"Fastly refuse la purge de {t[1]} sur {service} : {out[:300]}")
