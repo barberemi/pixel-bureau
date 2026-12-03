@@ -486,6 +486,8 @@ def values(cfg):
         # clé d'un ticket à réestimer : celle du projet du board (son champ Story Points), sinon toute clé Jira
         "jira.key_pattern": (f"^{j['project']}-[0-9]+$" if re.fullmatch(r"[A-Z][A-Z0-9]+", str(j.get("project") or ""))
                              else "^[A-Z][A-Z0-9]+-[0-9]+$"),
+        # l'exemple du formulaire : une clé que le pattern accepte
+        "jira.key_example": (f"{j['project']}-1234" if re.fullmatch(r"[A-Z][A-Z0-9]+", str(j.get("project") or "")) else "ABC-123"),
         # chaîne d'implémentation (#76) : ids des postes (enfants créés d'abord), consignes de l'équipe pour le code et les contrôles
         **{f"models.{k}": (cfg.get("models") or {}).get(k) or "" for k in ("assign", "impl_controles", "impl_chain",
                                                                           *(f"impl_{p}" for p in IMPL_POSTES),

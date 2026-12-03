@@ -1,8 +1,9 @@
-"""Purger le cache Fastly d'un service en soft purge, par surrogate key ou par URL, jamais tout le service.
+"""Purger le cache Fastly d'un service en soft purge, par surrogate key ou par URL. Jamais --all ; une clé globale est
+acceptée, et marque tout le site périmé.
 
   python3 -c <ce script> <service> <key|url> <valeur>
 
-Réglage d'équipe fastly (settings.json du pack, ou la config) :
+Services purgeables : la liste fastly.services de la config du script (_CFG, plus bas), de la forme
   {"services": ["www.exemple.test", "fr.exemple.test", …]}
 Chaque entrée est à la fois le nom du service Fastly et son domaine : aucun id de service n'est gardé, le CLI fastly le
 retrouve par son nom (--service-name). Le jeton est celui du profil par défaut du CLI, jamais dans la config.
@@ -10,7 +11,7 @@ key : une surrogate key, telle que le site la pose (celle d'un article, d'une ru
 le site périmé) ; url : un chemin qui commence par « / », ou une adresse du même domaine, avec ou sans « https:// ».
 Garde-fous : --soft toujours (les objets sont marqués périmés, pas supprimés) ; jamais --all ; service du réglage
 seulement ; une adresse d'un autre domaine est refusée, jamais recollée au service.
-Codes de sortie (signaux exit_N de Kronn) : 2 service hors réglage, 3 type ou valeur refusés, 4 purge refusée par Fastly
+Codes de sortie (signaux exit_N de Kronn) : 2 service hors réglage, 3 type ou valeur refusés, 4 purge refusée par Fastly,
 CLI fastly introuvable ou sans réponse.
 """
 import re, shutil, subprocess, sys

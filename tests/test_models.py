@@ -144,9 +144,12 @@ class ModelsTest(unittest.TestCase):
         self.assertEqual([run("sp_text", v).stdout for v in ("05", "5.50", " 8 ", "0.5")], ["5", "5.5", "8", "0.5"])
         self.assertEqual(run("raison_txt", "voir {panel} et {code}\n").stdout, "voir \\{panel\\} et \\{code\\}")
         self.assertEqual(run("old_label", "8.0").stdout, "8")
-        self.assertNotEqual(run("old_label", "None").returncode, 0)  # illisible : le run s'arrête, avant toute écriture
+        for vide in ("", '""', "null", "None", "  "):  # un champ sans valeur, quel que soit son rendu par Kronn
+            self.assertEqual(run("old_label", vide).stdout, "non estimé", repr(vide))
+        self.assertNotEqual(run("old_label", "beaucoup").returncode, 0)  # illisible : le run s'arrête, avant toute écriture
         v = {x["name"]: x for x in templates.render(TPL["estimate"], cfg())["variables"]}
         self.assertEqual(v["jira_ticket_key"]["pattern"], "^" + cfg()["jira"]["project"] + "-[0-9]+$")  # le projet du board seulement
+        self.assertRegex(v["jira_ticket_key"]["placeholder"], v["jira_ticket_key"]["pattern"])  # l'exemple du formulaire passe le pattern
         self.assertEqual({x["name"]: x for x in templates.render(TPL["estimate"], cfg(jira={**cfg()["jira"], "project": ""}))["variables"]}
                          ["jira_ticket_key"]["pattern"], "^[A-Z][A-Z0-9]+-[0-9]+$")
         self.assertEqual([v["name"] for v in templates.render(TPL["estimate"], cfg())["variables"]],
