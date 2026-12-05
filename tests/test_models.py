@@ -142,7 +142,8 @@ class ModelsTest(unittest.TestCase):
         self.assertNotIn("{{raison}}", body)
         run = lambda step, v: subprocess.run([sys.executable, *s[step]["exec_args"][:2], v], capture_output=True, text=True)  # noqa: E731
         self.assertEqual([run("sp_text", v).stdout for v in ("05", "5.50", " 8 ", "0.5")], ["5", "5.5", "8", "0.5"])
-        self.assertEqual(run("raison_txt", "voir {panel} et {code}\n").stdout, "voir \\{panel\\} et \\{code\\}")
+        self.assertEqual(run("raison_txt", "  voir le player \n").stdout, "voir le player")
+        self.assertNotIn("chr(92)", s["raison_txt"]["exec_args"][1])  # le script n'émet jamais de barre inversée : le formulaire la refuse
         vide = run("raison_txt", "   \n ")  # une raison faite d'espaces passe le formulaire : le run s'arrête avant l'écriture
         self.assertNotEqual(vide.returncode, 0)
         self.assertIn("Raison vide", vide.stderr)
@@ -150,9 +151,9 @@ class ModelsTest(unittest.TestCase):
         # tant qu'on ne sait pas ce que Kronn fait d'un guillemet dans le corps du commentaire, la saisie le refuse : le
         # commentaire ne peut pas échouer après l'écriture des points à cause de la raison
         motif = re.compile({x["name"]: x for x in templates.render(TPL["estimate"], cfg())["variables"]}["raison"]["pattern"])
-        for ok in ("L'intégration du player demande aussi de reprendre le tracking.", "voir « DM-12 » {panel}"):
+        for ok in ("L'intégration du player demande aussi de reprendre le tracking.", "voir « DM-12 » [note] *x*"):
             self.assertTrue(motif.fullmatch(ok), ok)
-        for ko in ('a"b', "a\nb", "a\rb", "a\\b", ""):
+        for ko in ('a"b', "a\nb", "a\rb", "a\\b", "", "reprise du {panel}", "a}b"):
             self.assertFalse(motif.fullmatch(ko), repr(ko))
         self.assertEqual(run("old_label", "8.0").stdout, "8")
         for vide in ("", '""', "null", "None", "  "):  # un champ sans valeur, quel que soit son rendu par Kronn
@@ -326,7 +327,9 @@ class ModelsTest(unittest.TestCase):
         log = os.path.join(tmp, "gh.log")
         Path(os.path.join(tmp, "gh")).write_text(f"""#!/bin/sh
 echo "$*" >> {log}
-case "$*" in *"--json state"*) [ "$3" = "404" ] && exit 1; [ "$3" = "7" ] && echo MERGED || echo OPEN; exit 0 ;; *--remove-label*) exit 1 ;; *isDraft*) echo true ;; esac
+case "$*" in *"--json state"*) [ "$3" = "404" ] && exit 1; [ "$3" = "7" ] && echo MERGED || echo OPEN; exit 0 ;;
+  *"--json labels"*) [ "$3" = "15" ] && exit 1; [ "$3" = "13" -o "$3" = "14" ] && echo env-branch; echo autre-label; exit 0 ;;
+  *--remove-label*) [ "$3" = "14" ] && exit 1; exit 0 ;; esac
 exit 0
 """)
         os.chmod(os.path.join(tmp, "gh"), 0o755)
@@ -340,7 +343,18 @@ exit 0
         self.assertIn("onglet Actions", r.stdout)
         self.assertNotIn("isDraft", Path(log).read_text())  # plus d'alerte sur les drafts : aucune CI de l'équipe ne les filtre
         calls = Path(log).read_text().splitlines()
-        self.assertTrue(any("--remove-label env-branch" in c for c in calls) and any("--add-label env-branch" in c for c in calls))
+        # label absent (PR 12) : rien à retirer, il est posé ; label présent (PR 13) : retiré puis reposé
+        self.assertFalse(any("--remove-label" in c for c in calls))
+        self.assertTrue(any("pr edit 12 -R vance/frigo --add-label env-branch" in c for c in calls))
+        r = subprocess.run(["bash", *args[:3], "13", "vance/frigo", "env-branch", "vance/frigo"], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        calls = Path(log).read_text().splitlines()
+        self.assertLess(calls.index("pr edit 13 -R vance/frigo --remove-label env-branch"), calls.index("pr edit 13 -R vance/frigo --add-label env-branch"))
+        # label présent mais retrait en échec (PR 14), labels illisibles (PR 15) : code 3, jamais reposé (le reposer ne relancerait rien)
+        for n in ("14", "15"):
+            r = subprocess.run(["bash", *args[:3], n, "vance/frigo", "env-branch", "vance/frigo"], capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 3, (n, r.stdout))
+            self.assertFalse(any(f"pr edit {n} -R vance/frigo --add-label" in c for c in Path(log).read_text().splitlines()), n)
         avant = len(Path(log).read_text().splitlines())
         # PR introuvable, PR mergée (son env ne serait jamais supprimé), dépôt hors du réglage (même préfixe compris) : code 2
         for n, repo in (("404", "vance/frigo"), ("7", "vance/frigo"), ("12", "vance/autre"), ("12", "vance/fri"), ("12", "")):
@@ -595,6 +609,10 @@ exit 0
         self.assertFalse(deploy.is_prod(c, "CD_Deploy-NONPROD.yaml"))
         self.assertTrue(deploy.is_prod(c, "CD_Deploy-PRODUCTION.yaml"))
         self.assertTrue(deploy.is_prod(c, "Deploy-NonProd.yml"))  # le prod_workflow de la config, quel que soit son nom
+        for nom in ("deploy-non-prod.yml", "deploy_non_prod.yml", "CD-NONPROD.yml"):  # « prod » précédé de non, non- ou non_ : hors prod
+            self.assertFalse(deploy.is_prod(c, nom), nom)
+        for nom in ("deploy-prod.yml", "production.yml", "nonstop-prod.yml"):
+            self.assertTrue(deploy.is_prod(c, nom), nom)
         self.assertIn("workflow run CD-NONPROD.yml -R vance/frigo --ref feat/DM-1-carrousel -f envchoice=dev -f versiontags= -f validation=oui",
                       Path(log).read_text())
         for a, code in [(("vance/frigo", "12", "prod"), 2), (("vance/inconnu", "12", "dev"), 2), (("vance/frigo", "7", "dev"), 3),
@@ -663,7 +681,11 @@ echo "SUCCESS: Purged (id: 123-abc)"
                         (("hu.frigo.com", "key", "-x"), 3),
                         # une adresse mal formée : le code 3 et sa raison, jamais une trace Python (code 1)
                         (("hu.frigo.com", "url", "hu.frigo.com[/x"), 3), (("hu.frigo.com", "url", "https://hu.frigo.com[/x"), 3),
-                        (("hu.frigo.com", "url", "https://[hu.frigo.com/x"), 3)]:
+                        (("hu.frigo.com", "url", "https://[hu.frigo.com/x"), 3),
+                        # ce qui serait effacé en silence : un port, des identifiants vides, un chemin qui remonte
+                        (("hu.frigo.com", "url", "hu.frigo.com:8080/x"), 3), (("hu.frigo.com", "url", "https://hu.frigo.com:abc/x"), 3),
+                        (("hu.frigo.com", "url", "https://:@hu.frigo.com/x"), 3), (("hu.frigo.com", "url", "/../../x"), 3),
+                        (("hu.frigo.com", "url", "/a/%2e%2e/x"), 3), (("hu.frigo.com", "url", "/a/./x"), 3)]:
             self.assertEqual(run(*a).returncode, code, a)
         self.assertNotIn("--all", Path(log).read_text())
         self.assertEqual(len(Path(log).read_text().splitlines()), 4)  # les trois purges, puis le refus de Fastly
@@ -672,7 +694,9 @@ echo "SUCCESS: Purged (id: 123-abc)"
         self.assertTrue(all(c.endswith("--soft --non-interactive") for c in Path(log).read_text().splitlines()))
         # cas limites : un chemin non ASCII part encodé, un chemin déjà encodé reste tel quel, « :// » dans la requête d'un chemin ne le fait pas refuser
         for value, attendu in (("/été/à-voir", "https://hu.frigo.com/%C3%A9t%C3%A9/%C3%A0-voir"), ("/%C3%A9t%C3%A9", "https://hu.frigo.com/%C3%A9t%C3%A9"),
-                               ("/r?u=https://x.test/y", "https://hu.frigo.com/r?u=https://x.test/y"), ("/a?q=é", "https://hu.frigo.com/a?q=%C3%A9")):
+                               ("/r?u=https://x.test/y", "https://hu.frigo.com/r?u=https://x.test/y"), ("/a?q=é", "https://hu.frigo.com/a?q=%C3%A9"),
+                               # « :// » ailleurs qu'en tête : une adresse sans schéma du bon domaine, pas un schéma inconnu
+                               ("hu.frigo.com/r?u=https://x.test/y", "https://hu.frigo.com/r?u=https://x.test/y"), ("/a..b/c.d", "https://hu.frigo.com/a..b/c.d")):
             self.assertEqual(run("hu.frigo.com", "url", value).returncode, 0, value)
             self.assertEqual(Path(log).read_text().splitlines()[-1], f"purge --service-name hu.frigo.com --url {attendu} --soft --non-interactive")
         Path(os.path.join(tmp, "fastly")).write_text("pas un programme\n")  # exécutable mais illisible par le système : code 4, pas une trace
