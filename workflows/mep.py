@@ -6,6 +6,8 @@ Projets : le dépôt principal (github) et ceux de github.deploys qui ont une cl
   {"ci_workflow": "CI_Quality-test.yaml", "ci_label": "ci-test", "staging_inputs": {"envchoice": "stg",
    "versiontags": "{tag}"}, "prod_inputs": {"versiontags": "{tag}"}, "staging_url": "https://…", "logo": "…"}
   {tag} est remplacé par le tag de la release ; staging_workflow et prod_workflow restent ceux de github / github.deploys.
+  "dev_inputs" (facultatif) : le DEV du projet, déployé par son staging_workflow à l'étape release, avant le STG, quand
+  le lancement le demande (variable deploy_dev, lue sur l'entrée de resolve) ; sans dev_inputs, le projet n'a pas de DEV.
 Le projet s'écrit owner/dépôt ou par son nom court (label, sinon le nom du dépôt).
 Le ticket est déduit de la PR (branche, puis titre, puis description : première clé du projet Jira) ; « ticket forcé »
 passe avant. Simulation (« oui ») : rien n'est poussé, mergé, créé ni déployé ; tout le reste est lu pour de vrai.
@@ -107,20 +109,44 @@ def inputs(p, env, tag):
     return {k: str(v).replace("{tag}", tag) for k, v in (p["mep"].get(env + "_inputs") or {}).items()}
 
 
-def latest_run(repo, workflow, since, head_sha=None, tag=""):
+def latest_run(repo, workflow, since, head_sha=None, tag="", env=""):
     """'pending', 'success' ou 'failed' : le dernier run du workflow créé après since (ou sur ce commit). Avec tag, seuls
     les runs qui le portent dans leur titre comptent : le même workflow déploie aussi une branche en dev, et le run de
-    quelqu'un d'autre lancé pendant l'attente passait pour le nôtre."""
+    quelqu'un d'autre lancé pendant l'attente passait pour le nôtre. Avec env (l'envchoice envoyé), le titre doit aussi
+    citer cet env : le DEV puis le STG d'un même tag passent par le même workflow."""
     q = f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=10" + (f"&head_sha={head_sha}" if head_sha else "&event=workflow_dispatch")
     try:
         runs = json.loads(run("gh", "api", q)).get("workflow_runs") or []
     except (RuntimeError, ValueError):
         return "pending"
     runs = sorted((r for r in runs if (head_sha or (r.get("created_at") or "") > since)
-                   and tag.lower() in (r.get("display_title") or "").lower()), key=lambda r: r.get("created_at") or "")
+                   and tag.lower() in (r.get("display_title") or "").lower()
+                   and (not env or re.search(rf"\b{re.escape(env)}\b", r.get("display_title") or "", re.I))),
+                  key=lambda r: r.get("created_at") or "")
     if not runs or runs[-1].get("status") != "completed":
         return "pending"
     return "success" if runs[-1].get("conclusion") == "success" else "failed"
+
+
+def ci_state(repo, workflow, sha):
+    """'success', 'failed', 'pending' ou 'none' : la CI du commit sha, d'après son dernier run qui a vraiment testé. Le
+    workflow part sur l'ajout de n'importe quel label et saute ses jobs hors du label de la CI : un run dont tous les jobs
+    sont sautés finit « success » sans rien avoir testé, il ne compte pas."""
+    try:
+        runs = json.loads(run("gh", "api", f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=10&head_sha={sha}")).get("workflow_runs") or []
+    except (RuntimeError, ValueError):
+        return "pending"
+    for r in sorted(runs, key=lambda r: r.get("created_at") or "", reverse=True)[:5]:
+        if r.get("status") == "completed":
+            try:
+                jobs = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{r.get('id')}/jobs")).get("jobs") or []
+            except (RuntimeError, ValueError):
+                return "pending"
+            if jobs and all(j.get("conclusion") == "skipped" for j in jobs):
+                continue
+            return "success" if r.get("conclusion") == "success" else "failed"
+        return "pending"
+    return "none"
 
 
 def head_of(repo, pr):
@@ -259,7 +285,8 @@ def resolve(p, n, forced, run_id, dry):
         fail(6, f"Aucun ticket trouvé dans la branche, le titre ni la description de {p['repo']}#{n} : relance avec « Ticket ».")
     save(run_id, {"repo": p["repo"], "short": p["short"], "pr": int(n), "ticket": key, "title": pr.get("title") or "",
                   "branch": pr.get("headRefName"), "base": pr.get("baseRefName") or "main", "url": pr.get("url"),
-                  "review": pr.get("reviewDecision") or "", "commits": len(pr.get("commits") or []), "dry": dry})
+                  "review": pr.get("reviewDecision") or "", "commits": len(pr.get("commits") or []), "dry": dry,
+                  "dev": "oui" if sys.stdin.read().strip().lower() in ("oui", "yes", "true", "1") else "non"})
     sys.stdout.write(key)
 
 
@@ -279,7 +306,10 @@ def tag(p, n, forced, run_id, dry):
     print(f"Branche `{st['branch']}` vers `{st['base']}` · {st['commits']} commit(s), squashés en 1 · {review}")
     print(f"Ticket **{st['ticket']}** · type {issue_type or 'inconnu (fonctionnalité)'}")
     print(f"Release : `{last}` → **`{new}`** (« {new} - {st['ticket']} »)")
-    print(f"Déploiements : {p['staging_workflow'] or 'pas de staging'} puis {p['prod_workflow']}")
+    dev = st.get("dev") == "oui" and p["mep"].get("dev_inputs") and p["staging_workflow"]
+    if st.get("dev") == "oui" and not dev:
+        print("DEV demandé, mais ce projet n'a pas de DEV (mep.dev_inputs) : STG directement.")
+    print(f"Déploiements : {'DEV puis ' if dev else ''}{p['staging_workflow'] or 'pas de staging'} puis {p['prod_workflow']}")
     ch = channel(dry)
     if ch:
         print(f"Annonce Teams{' (canal de test)' if dry == 'oui' else ''}, postée à l'approbation : ⏳ **{p['short']}** · MEP `{new}` · {st['title']}")
@@ -320,6 +350,17 @@ def auteurs(log):
     return sorted(vus, key=lambda a: -vus[a])
 
 
+def deja_prete(path, base, count, title):
+    """La branche n'a rien à refaire : à jour avec sa base, un seul commit, au titre de la PR, sans co-auteur IA à retirer
+    (github.ai_coauthor à false)."""
+    if count != "1" or subprocess.run(["git", "merge-base", "--is-ancestor", f"origin/{base}", "HEAD"], cwd=path).returncode:
+        return False
+    msg = run("git", "log", "-1", "--format=%B", cwd=path)
+    if msg.splitlines()[0].strip() != title.strip():
+        return False
+    return coauteur_ia() or sans_coauteur_ia(msg)[1] == []
+
+
 def rebase(p, n, forced, run_id, dry):
     """Branche remise sur sa base et squashée en un commit au titre de la PR (Co-Authored-By et Signed-off-by des commits
     gardés), push protégé (force-with-lease).
@@ -334,6 +375,13 @@ def rebase(p, n, forced, run_id, dry):
     # le commit unique garde l'auteur des commits (qui lance la mise en prod n'est que committer) : sans ça, la PR d'un
     # collègue arrivait sur la base au nom de qui la met en prod ; les autres auteurs passent en co-auteurs
     qui = auteurs(run("git", "log", "--no-merges", "--reverse", "--format=%an <%ae>", f"origin/{base}..HEAD", cwd=path))
+    if deja_prete(path, base, count, st["title"]):
+        # déjà remise à jour (Préparer la MEP, ou une MEP relancée) : un nouveau push relancerait la CI pour rien
+        st["sha"] = expected
+        save(run_id, st)
+        print(f"Déjà prête : 1 commit au titre de la PR, posé sur origin/{base} ({expected[:8]}) : rien repoussé.")
+        teams_post(p, n, forced, run_id, dry)
+        return
     if subprocess.run(["git", "merge", "--no-edit", f"origin/{base}"], cwd=path, capture_output=True).returncode:
         subprocess.run(["git", "merge", "--abort"], cwd=path, capture_output=True)
         fail(7, f"CONFLIT entre {b} et origin/{base} : abandon, rien poussé.")
@@ -373,8 +421,17 @@ def citest(p, n, forced, run_id, dry):
     if not wf:
         print("Pas de CI déclarée pour ce projet (mep.ci_workflow) : étape passée.")
         return
+    etat = ci_state(p["repo"], wf, st["sha"])
+    if etat == "success":
+        print(f"CI {wf} déjà verte sur {st['sha'][:8]} : pas relancée.")
+        return
     if dry == "oui":
         print(f"Simulation : label {label} non reposé ; CI {wf} lue sur le commit actuel.")
+        if etat == "none":
+            print(f"Aucune CI {wf} sur {st['sha'][:8]} : rien à attendre en simulation.")
+            return
+    elif etat == "pending":
+        print(f"CI {wf} déjà en cours sur {st['sha'][:8]} : attendue, label pas reposé.")
     elif label:
         # le push du squash met quelques secondes à devenir la tête de la PR : un label posé avant lance la CI sur l'ancien
         # commit, et l'attente sur le nouveau ne finit jamais (#2055 du 2026-11-17)
@@ -386,7 +443,7 @@ def citest(p, n, forced, run_id, dry):
             print(f"La PR ne pointe toujours pas sur {st['sha'][:8]} après 2 min : label reposé quand même.")
         run("gh", "pr", "edit", str(st["pr"]), "-R", p["repo"], "--remove-label", label, check=False)
         run("gh", "pr", "edit", str(st["pr"]), "-R", p["repo"], "--add-label", label)
-    wait(f"CI {wf}", lambda: latest_run(p["repo"], wf, "", head_sha=st["sha"]))
+    wait(f"CI {wf}", lambda: ci_state(p["repo"], wf, st["sha"]))
 
 
 def merge(p, n, forced, run_id, dry):
@@ -407,12 +464,40 @@ def release(p, n, forced, run_id, dry):
     title = f"{st['tag']} - {st['ticket']}"
     if dry == "oui":
         print(f"Simulation : release « {title} » non créée.")
-        return
+        return dev(p, st, dry)
     try:
         run("gh", "release", "create", st["tag"], "-R", p["repo"], "--target", st["base"], "--generate-notes", "--title", title)
     except RuntimeError as e:
         fail(11, f"Release {st['tag']} refusée : {e}")
     print(f"Release créée : {title} (notes générées).")
+    dev(p, st, dry)
+
+
+def dev(p, st, dry):
+    """Le DEV avant le STG, quand le lancement le demande (deploy_dev) : dans l'étape release et pas dans staging, pour
+    que chaque attente ait ses 25 min (exec_timeout_secs plafonné à 1800 s) ; pas d'étape à part (20, le plafond)."""
+    if st.get("dev") != "oui":
+        return
+    if not (p["mep"].get("dev_inputs") and p["staging_workflow"]):
+        print("DEV demandé, mais ce projet n'a pas de DEV (mep.dev_inputs) : passé.")
+        return
+    launch(p, st, "dev", p["staging_workflow"], dry)
+
+
+def launch(p, st, env, wf, dry):
+    """Lance le déploiement env du tag (gh workflow run sur la base) et attend son run, reconnu au tag et à l'env."""
+    ins = inputs(p, env, st["tag"])
+    args = [x for k, v in ins.items() for x in ("-f", f"{k}={v}")]
+    if dry == "oui":
+        print(f"Simulation : {wf} non lancé (gh workflow run {wf} --ref {st['base']} {' '.join(args)}).")
+        return
+    t0 = now(60)  # une minute de marge : l'horloge du poste contre celle de GitHub (le tag écarte les runs d'avant)
+    try:
+        run("gh", "workflow", "run", wf, "-R", p["repo"], "--ref", st["base"], *args)
+    except RuntimeError as e:
+        fail(12, f"Déploiement {env} non lancé : {e}")
+    print(f"{wf} lancé (tag {st['tag']}{', ' + env if env == 'dev' else ''}).")
+    wait(f"Déploiement {env} ({wf})", lambda: latest_run(p["repo"], wf, t0, tag=st["tag"], env=ins.get("envchoice", "")))
 
 
 def deploy(env):
@@ -421,17 +506,7 @@ def deploy(env):
         if not wf:
             print(f"Pas de déploiement {env} pour ce projet : étape passée.")
             return
-        args = [x for k, v in inputs(p, env, st["tag"]).items() for x in ("-f", f"{k}={v}")]
-        if dry == "oui":
-            print(f"Simulation : {wf} non lancé (gh workflow run {wf} --ref {st['base']} {' '.join(args)}).")
-        else:
-            t0 = now(60)  # une minute de marge : l'horloge du poste contre celle de GitHub (le tag écarte les runs d'avant)
-            try:
-                run("gh", "workflow", "run", wf, "-R", p["repo"], "--ref", st["base"], *args)
-            except RuntimeError as e:
-                fail(12, f"Déploiement {env} non lancé : {e}")
-            print(f"{wf} lancé (tag {st['tag']}).")
-            wait(f"Déploiement {env} ({wf})", lambda: latest_run(p["repo"], wf, t0, tag=st["tag"]))
+        launch(p, st, env, wf, dry)
         if env == "staging" and p["mep"].get("staging_url"):
             print(f"À vérifier : {p['mep']['staging_url']}")
         if env == "prod":

@@ -38,6 +38,31 @@
     "allow_manual_override": false
    },
    {
+    "name": "deploy_dev",
+    "label": "DEV avant STG",
+    "placeholder": "",
+    "description": "oui : le tag est aussi déployé en DEV, après la release et avant le STG (projets qui ont un DEV : mep.dev_inputs).",
+    "required": false,
+    "source": null,
+    "allow_manual_override": false,
+    "control": {
+     "type": "select",
+     "options": [
+      {
+       "value": "non",
+       "label": "Non, STG puis PRD",
+       "enabled": true
+      },
+      {
+       "value": "oui",
+       "label": "Oui, DEV puis STG puis PRD",
+       "enabled": true
+      }
+     ],
+     "default_value": "non"
+    }
+   },
+   {
     "name": "dry_run",
     "label": "Simulation",
     "placeholder": "",
@@ -89,7 +114,8 @@
      "{{run.id}}",
      "{{dry_run}}"
     ],
-    "exec_timeout_secs": 120
+    "exec_timeout_secs": 120,
+    "exec_stdin": "{{deploy_dev}}"
    },
    {
     "name": "fetch_ticket_type",
@@ -172,7 +198,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Base de la PR fusionnée puis squash en un commit posé dessus, push protégé (copie du dépôt dans ~/.cache), puis l'annonce Teams : la carte ⏳ dans le canal des mises en prod (canal de test en simulation, rien sans mep.teams ; un conflit n'annonce rien).",
+    "description": "Base de la PR fusionnée puis squash en un commit posé dessus, push protégé ; rien repoussé si la branche est déjà prête (un commit au titre de la PR, à jour avec sa base) (copie du dépôt dans ~/.cache), puis l'annonce Teams : la carte ⏳ dans le canal des mises en prod (canal de test en simulation, rien sans mep.teams ; un conflit n'annonce rien).",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -208,7 +234,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Label de la CI reposé sur le commit final, attente du résultat (25 min au plus).",
+    "description": "Label de la CI reposé sur le commit final, attente du résultat (25 min au plus) ; CI déjà verte sur ce commit : passée, déjà en cours : attendue sans reposer le label.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -313,7 +339,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Release du tag, notes générées par GitHub.",
+    "description": "Release du tag, notes générées par GitHub ; puis le DEV si le lancement le demande (deploy_dev), attendu.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -333,7 +359,7 @@
      "{{run.id}}",
      "{{dry_run}}"
     ],
-    "exec_timeout_secs": 120,
+    "exec_timeout_secs": 1800,
     "on_result": [
      {
       "contains": "ERROR",
