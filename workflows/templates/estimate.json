@@ -32,11 +32,11 @@
     "name": "raison",
     "label": "Pourquoi ce changement",
     "placeholder": "L'intégration du player demande aussi de reprendre le tracking.",
-    "description": "Explication postée en commentaire sur le ticket, sur une ligne, sans guillemet droit ni barre oblique inversée.",
+    "description": "Explication postée en commentaire sur le ticket, sur une ligne, sans guillemet droit, barre oblique inversée ni accolade.",
     "required": true,
     "source": "user_input",
     "allow_manual_override": false,
-    "pattern": "^[^\"\\\\\\r\\n]+$"
+    "pattern": "^[^\"\\\\\\r\\n{}]+$"
    }
   ],
   "steps": [
@@ -138,7 +138,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "La raison telle qu'elle ira dans l'encadré du commentaire : ses accolades sont échappées, pour qu'un {panel} ou un {code} saisi ne casse pas l'encadré (wiki Jira). Une raison vide ou faite d'espaces arrête le run. Avant toute écriture.",
+    "description": "La raison telle qu'elle ira dans l'encadré du commentaire, sans espaces autour. Une raison vide ou faite d'espaces arrête le run. Avant toute écriture.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -150,7 +150,7 @@
     "exec_command": "python3",
     "exec_args": [
      "-c",
-     "import sys\nr = sys.argv[1].strip()\nif not r:\n    sys.exit(\"Raison vide : rien n'est écrit.\")\nsys.stdout.write(r.replace('{', chr(92) + '{').replace('}', chr(92) + '}'))\n",
+     "import sys\nr = sys.argv[1].strip()\nif not r:\n    sys.exit(\"Raison vide : rien n'est écrit.\")\nsys.stdout.write(r)\n",
      "{{raison}}"
     ],
     "exec_timeout_secs": 30

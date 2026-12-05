@@ -15,7 +15,7 @@ Codes de sortie (signaux exit_N de Kronn) : 2 service hors réglage, 3 type ou v
 CLI fastly introuvable ou sans réponse.
 """
 import re, shutil, subprocess, sys
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from _cfg import CFG
 
 KEY_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}")  # une seule surrogate key, sans espace
@@ -43,11 +43,17 @@ def target(service, kind, value):
         chemin = value.startswith("/") and not value.startswith("//")
         try:  # une adresse mal formée (crochet non fermé, hôte invalide) : refusée comme les autres, pas une trace Python
             # le chemin d'abord : « /r?u=https://x » est un chemin du service, même avec « :// » dans sa requête
-            u = urlsplit("https://" + service + value if chemin else value if "://" in value else "https://" + value.lstrip("/"))
-            host = u.hostname
+            # « :// » ne compte qu'en tête : « exemple.test/r?u=https://x » est une adresse sans schéma, pas un schéma inconnu
+            schema = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", value)
+            u = urlsplit("https://" + service + value if chemin else value if schema else "https://" + value.lstrip("/"))
+            host, port = u.hostname, u.port  # u.port lève aussi ValueError (« :abc »)
         except ValueError:
             return None
-        if u.scheme not in ("http", "https") or host != service or u.username or u.password:
+        if u.scheme not in ("http", "https") or host != service:
+            return None
+        # ce qui serait effacé en silence est refusé : un port, des identifiants même vides (« :@ »), et un chemin qui
+        # remonte (« /../x ») : l'adresse purgée est celle qu'on lit, pas une autre
+        if port is not None or "@" in u.netloc or any(unquote(seg) in (".", "..") for seg in u.path.split("/")):
             return None
         # encodée comme le navigateur l'envoie (« /été » -> « /%C3%A9t%C3%A9 ») : c'est cette adresse que le cache garde ;
         # ce qui l'est déjà (« % ») est laissé tel quel
