@@ -37,9 +37,18 @@ if a[:2] == ["pr", "list"]:
     print(json.dumps(d.get("list", {}).get(a[a.index("-R") + 1], []))); sys.exit(0)
 if a[0] == "api" and a[1].endswith("releases/latest"):
     print(d["last"]); sys.exit(0)
+if a[0] == "api" and a[1].endswith("/jobs"):  # les jobs d'un run de CI (d["jobs"] par id de run, sinon un job vert)
+    rid = a[1].split("/runs/")[1].split("/")[0]
+    print(json.dumps({"jobs": d.get("jobs", {}).get(rid) or [{"status": "completed", "conclusion": "success"}]})); sys.exit(0)
+if a[0] == "api" and "/runs" in a[1] and "head_sha=" in a[1]:  # la CI du commit : ci_before avant le label, ci_after après
+    calls = Path(os.environ["FAKE_GH"] + ".calls").read_text()
+    after = '"--add-label"' in calls or calls.count("head_sha=") > d.get("ci_flip", 10 ** 6)
+    green = [{"id": 1, "status": "completed", "conclusion": d.get("conclusion", "success"), "created_at": "2099-01-01T00:00:00Z"}]
+    print(json.dumps({"workflow_runs": d.get("ci_after", green) if after else d.get("ci_before", [])})); sys.exit(0)
 if a[0] == "api" and "/runs" in a[1]:
-    print(json.dumps({"workflow_runs": d.get("runs") or [{"status": "completed", "conclusion": d.get("conclusion", "success"),
-                                                          "created_at": "2099-01-01T00:00:00Z", "display_title": "CD - Deploy V2.4.1 on PRODUCTION"}]}))
+    print(json.dumps({"workflow_runs": d.get("runs") or [
+        {"status": "completed", "conclusion": d.get("conclusion", "success"), "created_at": "2099-01-01T00:00:00Z", "display_title": "CD - Deploy stg Version: 2.4.1"},
+        {"status": "completed", "conclusion": d.get("conclusion", "success"), "created_at": "2099-01-01T00:01:00Z", "display_title": "CD - Deploy V2.4.1 on PRODUCTION"}]}))
     sys.exit(0)
 sys.exit(d.get("fail", {}).get(a[0] + " " + a[1], 0))
 '''
@@ -128,10 +137,79 @@ class MepTest(unittest.TestCase):
         self.assertEqual([x[-1] for x in c], ["headRefOid"] * 4 + ["ci-test"] * 2, "label reposé après la 4e lecture, la bonne")
         self.assertNotIn("ne pointe toujours pas", r.stdout)
         self.data["lag"] = 100  # GitHub ne suit jamais : on n'attend pas plus de 2 min, le label part quand même
+        Path(self.tmp, "gh.json.calls").unlink()  # sans CI sur le commit, comme avant le premier label
         r = self.mep("citest")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("ne pointe toujours pas", r.stdout)
-        self.assertEqual(self.calls().count(["pr", "edit", "16", "-R", "dunder-mifflin/site-web", "--add-label", "ci-test"]), 2)
+        self.assertEqual(self.calls().count(["pr", "edit", "16", "-R", "dunder-mifflin/site-web", "--add-label", "ci-test"]), 1)
+
+    def test_ready_branch_is_not_pushed_again_and_green_ci_is_not_relaunched(self):
+        """Préparer la MEP (front_ai #10) laisse la PR à jour, en un commit, CI verte : la mise en prod ne repousse rien et ne
+        relance pas 25 min de CI. Dès que la base bouge, le squash et le push reviennent."""
+        git = lambda *c: subprocess.run(["git", "--git-dir", self.remote, *c], capture_output=True, text=True).stdout.strip()  # noqa: E731
+        self.mep("resolve"); self.mep("tag", stdin="Bug"); self.mep("rebase")
+        prepared = git("rev-parse", "kronn/DM-7801")
+        Path(self.tmp, "gh.json.calls").unlink()
+        self.data["ci_before"] = [{"id": 7, "status": "completed", "conclusion": "success", "created_at": "2099-01-01T00:00:00Z"}]
+        self.mep("resolve"); self.mep("tag", stdin="Bug")
+        r = self.mep("rebase")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Déjà prête", r.stdout)
+        self.assertEqual(git("rev-parse", "kronn/DM-7801"), prepared, "rien repoussé")
+        r = self.mep("citest")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("déjà verte", r.stdout)
+        self.assertFalse([c for c in self.calls() if c[:2] == ["pr", "edit"]], "label ni retiré ni reposé")
+        # la base a bougé : la branche n'est plus prête
+        work = os.path.join(self.tmp, "work")
+        g = lambda *c: subprocess.run(["git", *c], cwd=work, capture_output=True, check=True, env=self.env())  # noqa: E731
+        g("checkout", "main"); Path(work, "c.txt").write_text("c\n"); g("add", "."); g("commit", "-m", "autre PR"); g("push", "origin", "main")
+        r = self.mep("rebase")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("Déjà prête", r.stdout)
+        self.assertEqual(git("rev-parse", "kronn/DM-7801^"), git("rev-parse", "main"), "reposée sur la nouvelle base")
+
+    def test_ci_in_progress_is_awaited_and_a_skipped_run_does_not_count(self):
+        self.mep("resolve"); self.mep("tag", stdin="Bug"); self.mep("rebase")
+        Path(self.tmp, "gh.json.calls").unlink()
+        self.data.update(ci_before=[{"id": 2, "status": "in_progress", "created_at": "2099-01-01T00:00:00Z"}], ci_flip=3)
+        r = self.mep("citest")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("déjà en cours", r.stdout)
+        self.assertFalse([c for c in self.calls() if c[:2] == ["pr", "edit"]], "une CI en cours n'est pas relancée")
+        # le run d'un autre label : vert, mais tous ses jobs sautés, il n'a rien testé
+        Path(self.tmp, "gh.json.calls").unlink()
+        self.data.update(ci_before=[{"id": 3, "status": "completed", "conclusion": "success", "created_at": "2099-01-01T00:00:00Z"}],
+                         jobs={"3": [{"status": "completed", "conclusion": "skipped"}]}, ci_flip=10 ** 6)
+        r = self.mep("citest")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(["pr", "edit", "16", "-R", "dunder-mifflin/site-web", "--add-label", "ci-test"], self.calls())
+
+    def test_dev_before_stg_when_asked_and_only_where_there_is_a_dev(self):
+        cfg = config()
+        cfg["github"]["mep"] = dict(MEP, dev_inputs={"envchoice": "dev", "versionTag": "{tag}"})
+        self.mep("resolve", stdin="oui", cfg=cfg)
+        r = self.mep("tag", stdin="Bug", cfg=cfg)
+        self.assertIn("DEV puis deploy-staging.yml", r.stdout)
+        run = lambda title, at: {"status": "completed", "conclusion": "success", "created_at": at, "display_title": title}  # noqa: E731
+        self.data["runs"] = [run("CD - Deploy stg Version: 2.4.1", "2099-01-01T00:00:00Z")]
+        r = self.mep("release", cfg=cfg)
+        self.assertEqual(r.returncode, 5, "le run STG du tag ne passe pas pour le DEV : " + r.stdout + r.stderr)
+        self.data["runs"] = [run("CD - Deploy dev Version: 2.4.1", "2099-01-01T00:00:00Z")]
+        r = self.mep("release", cfg=cfg)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(["workflow", "run", "deploy-staging.yml", "-R", "dunder-mifflin/site-web", "--ref", "main", "-f", "envchoice=dev", "-f", "versionTag=2.4.1"], self.calls())
+        self.data["runs"] = [run("CD - Deploy stg Version: 2.4.1", "2099-01-01T00:00:00Z"), run("CD - Deploy dev Version: 2.4.1", "2099-01-01T00:09:00Z")]
+        self.assertEqual(self.mep("staging", cfg=cfg).returncode, 0, "le STG suit son run, pas le DEV plus récent")
+        # sans DEV demandé, ou sans dev_inputs : rien en DEV
+        for stdin, c in (("non", cfg), ("oui", config())):
+            Path(self.tmp, "gh.json.calls").unlink()
+            self.mep("resolve", stdin=stdin, cfg=c)
+            r = self.mep("tag", stdin="Bug", cfg=c)
+            self.assertNotIn("DEV puis", r.stdout)
+            self.assertEqual(stdin == "oui", "n'a pas de DEV" in r.stdout)
+            self.assertEqual(self.mep("release", cfg=c).returncode, 0)
+            self.assertFalse([x for x in self.calls() if x[:2] == ["workflow", "run"]], stdin)
 
     def test_end_gate_lists_only_prs_with_the_key_in_title_or_branch(self):
         """La gate de fin : les PR qui ne font que citer le ticket (une autre PR qui le mentionne) ou qui portent une clé
