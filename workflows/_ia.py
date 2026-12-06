@@ -9,7 +9,13 @@ humains et les « Signed-off-by » ne bougent pas. Absent ou à true : rien ne c
 import re
 from _lib import CFG
 
-IA = re.compile(r"claude|anthropic|copilot|codex|openai|cursor|gemini", re.I)
+# un assistant IA se reconnaît à son adresse, jamais au nom : un collègue prénommé Claude (ou claude.x@…) reste un humain
+# (front_ai #5, 2026-12-03). L'adresse d'un outil : son domaine, ou un compte GitHub d'outil (Copilot, un *[bot] d'IA)
+DOMAINES_IA = {"anthropic.com": "Claude Code", "openai.com": "Codex", "cursor.com": "Cursor"}
+COMPTE_GITHUB = re.compile(r"^(?:\d+\+)?([\w.\[\]-]+)@users\.noreply\.github\.com$", re.I)
+OUTILS = [(re.compile(r"claude|anthropic", re.I), "Claude Code"), (re.compile(r"copilot", re.I), "GitHub Copilot"),
+          (re.compile(r"codex|openai|chatgpt", re.I), "Codex"), (re.compile(r"cursor", re.I), "Cursor"),
+          (re.compile(r"gemini", re.I), "Gemini")]
 COAUTEUR = re.compile(r"^[ \t]*co-authored-by[ \t]*:[ \t]*(.+?)[ \t]*<([^>\n]*)>[ \t]*(?:\n|$)", re.I | re.M)
 GENERE = re.compile(r"^.*generated with \[?claude code.*(?:\n|$)", re.I | re.M)
 MARQUE_IA = re.compile(r"<!-- bureau-ia:([^|>\n]*)\|([^>\n]*?) -->")
@@ -20,13 +26,26 @@ def coauteur_ia():
     return (CFG.get("github") or {}).get("ai_coauthor") is not False
 
 
+def outil_ia(mail):
+    """L'outil IA d'une adresse de co-auteur (« Claude Code », « GitHub Copilot »…), None pour une personne : un domaine
+    d'outil (noreply@anthropic.com), ou un compte GitHub d'outil (Copilot, ou un *[bot] au nom d'un outil IA)."""
+    mail = (mail or "").strip().lower()
+    dom = mail.rsplit("@", 1)[-1] if "@" in mail else ""
+    if any(dom == d or dom.endswith("." + d) for d in DOMAINES_IA):
+        return next(t for d, t in DOMAINES_IA.items() if dom == d or dom.endswith("." + d))
+    m = COMPTE_GITHUB.match(mail)
+    if m and (m.group(1) == "copilot" or m.group(1).endswith("[bot]")):
+        return next((t for rx, t in OUTILS if rx.search(m.group(1))), None)
+    return None
+
+
 def sans_coauteur_ia(msg):
     """(le message sans ses « Co-Authored-By » d'une IA, [(outil, modèle)] de ce qui a été retiré : le nom du co-auteur
     sert de modèle, l'outil se déduit du nom à la lecture)."""
     vus = []
 
     def retire(m):
-        if not (IA.search(m.group(1)) or IA.search(m.group(2))):
+        if not outil_ia(m.group(2)):
             return m.group(0)  # un collègue en co-auteur
         vus.append(("", m.group(1).strip()))
         return ""

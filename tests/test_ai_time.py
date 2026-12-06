@@ -61,7 +61,7 @@ class AiTimeScriptTest(unittest.TestCase):
         Path(gh).write_text(FAKE_GH.replace("#!PY", "#!" + sys.executable))
         os.chmod(gh, 0o755)
         self.gh = {"prs": {
-            "dm/site#12": pr("feat: DM-7 carrousel", commits=[("feat: carrousel", f"Co-Authored-By: {CLAUDE}"), ("wip", "")],
+            "dm/site#12": pr("feat: DM-7 carrousel", commits=[("feat: carrousel", f"Co-Authored-By: {CLAUDE}\nCo-Authored-By: Claude Martin <claude.martin@dm.test>"), ("wip", "")],
                              reviews=[{"author": {"login": "copilot-pull-request-reviewer"}, "body": "ok"}]),
             "dm/api#3": pr("fix: DM-7 pagination", body="🤖 Generated with [Claude Code](https://claude.com/claude-code)",
                            reviews=[{"author": {"login": "dm-bot"}, "body": "RAS\n\n🤖 *Review automatique · Le Bureau (ClaudeCode - opus)*"}])},
