@@ -169,6 +169,23 @@ class MepTest(unittest.TestCase):
         self.assertNotIn("Déjà prête", r.stdout)
         self.assertEqual(git("rev-parse", "kronn/DM-7801^"), git("rev-parse", "main"), "reposée sur la nouvelle base")
 
+    def test_ready_branch_still_cleans_the_pr_description(self):
+        """Revue de l'export (front_ai #5) : une PR déjà prête sautait aussi le nettoyage de la description, et
+        « Generated with Claude Code » restait, sans marque, alors que le squash l'aurait retirée."""
+        cfg = config()
+        cfg["github"]["ai_coauthor"] = False
+        self.mep("resolve", cfg=cfg); self.mep("tag", stdin="Bug", cfg=cfg); self.mep("rebase", cfg=cfg)
+        Path(self.tmp, "gh.json.calls").unlink()
+        self.data["pr"]["body"] = "Ma description.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+        self.mep("resolve", cfg=cfg); self.mep("tag", stdin="Bug", cfg=cfg)
+        r = self.mep("rebase", cfg=cfg)
+        self.assertIn("Déjà prête", r.stdout)
+        edit = next(c for c in self.calls() if c[:2] == ["pr", "edit"] and "--body" in c)
+        self.assertEqual(edit[edit.index("--body") + 1], "Ma description.\n\n<!-- bureau-ia:Claude Code| -->\n")
+        Path(self.tmp, "gh.json.calls").unlink()
+        self.mep("rebase", cfg=cfg, dry="oui")
+        self.assertFalse([c for c in self.calls() if c[:2] == ["pr", "edit"]], "simulation : description intacte")
+
     def test_ci_in_progress_is_awaited_and_a_skipped_run_does_not_count(self):
         self.mep("resolve"); self.mep("tag", stdin="Bug"); self.mep("rebase")
         Path(self.tmp, "gh.json.calls").unlink()
