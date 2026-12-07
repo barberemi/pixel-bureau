@@ -10,7 +10,9 @@ retrouve par son nom (--service-name). Le jeton est celui du profil par défaut 
 key : une surrogate key, telle que le site la pose (celle d'un article, d'une rubrique… ; une clé globale marque tout
 le site périmé) ; url : un chemin qui commence par « / », ou une adresse du même domaine, avec ou sans « https:// ».
 Garde-fous : --soft toujours (les objets sont marqués périmés, pas supprimés) ; jamais --all ; service du réglage
-seulement ; une adresse d'un autre domaine est refusée, jamais recollée au service.
+seulement ; une adresse d'un autre domaine est refusée, jamais recollée au service ; en mode key, une valeur qui ressemble
+à une URL (schéma, « / » en tête, domaine suivi d'un chemin, domaine d'un service) est refusée : purgée comme clé, elle ne
+toucherait aucune page et le run dirait « faite ».
 Codes de sortie (signaux exit_N de Kronn) : 2 service hors réglage, 3 type ou valeur refusés, 4 purge refusée par Fastly,
 CLI fastly introuvable ou sans réponse.
 """
@@ -19,6 +21,7 @@ from urllib.parse import quote, unquote, urlsplit
 from _cfg import CFG
 
 KEY_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}")  # une seule surrogate key, sans espace
+DOMAINE_CHEMIN = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/")  # « fr.exemple.test/x » : un domaine suivi d'un chemin
 
 
 def fail(code, msg):
@@ -29,6 +32,13 @@ def fail(code, msg):
 def services(cfg):
     """Les services du réglage fastly (noms = domaines)."""
     return [s for s in ((cfg.get("fastly") or {}).get("services") or []) if isinstance(s, str) and s.strip()]
+
+
+def url_comme_cle(value, domaines):
+    """Vrai quand une valeur saisie comme clé est une URL : un schéma (« https:// »), un chemin (« / » en tête), un domaine
+    suivi d'un chemin, ou un domaine des services (« fr.exemple.test »)."""
+    return bool(re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", value) or value.startswith("/") or DOMAINE_CHEMIN.match(value)
+                or value.split("/")[0].lower() in {d.lower() for d in domaines})
 
 
 def target(service, kind, value):
@@ -65,6 +75,8 @@ def target(service, kind, value):
 def main(service, kind, value):
     if service not in services(CFG):
         fail(2, f"{service or '(aucun service)'} : hors du réglage fastly, rien n'est purgé.")
+    if kind == "key" and url_comme_cle(value, services(CFG)):
+        fail(3, f"« {value} » ressemble à une URL : purgée comme clé, elle ne toucherait aucune page. Choisir « URL ou chemin ».")
     t = target(service, kind, value)
     if not t:
         fail(3, f"{kind or '(aucun type)'} « {value} » refusé : une surrogate key, ou un chemin ou une URL de {service}.")

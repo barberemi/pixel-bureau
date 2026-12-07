@@ -192,7 +192,7 @@ class AllegementTest(unittest.TestCase):
         sys.path.insert(0, os.path.join(ROOT, "tools"))
         import templates
         for path, attendus in (("workflows/deploy.py", {"fail", "targets", "is_prod", "gh", "main"}),
-                               ("workflows/fastly_purge.py", {"fail", "services", "target", "main"})):
+                               ("workflows/fastly_purge.py", {"fail", "services", "url_comme_cle", "target", "main"})):
             code = templates.script_code(path, json.loads(Path(ROOT, "tests", "fixtures", "bureau.config.json").read_text(encoding="utf-8")))
             export_ = {"kind": "kronn.workflow", "workflow": {"steps": [{"name": "x", "exec_command": "python3", "exec_args": ["-c", code]}]}}
             out = partage.partage(export_, partage.regle_de(Path(path).stem))[0]["workflow"]["steps"][0]["exec_args"][1]
