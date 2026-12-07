@@ -36,9 +36,9 @@ def services(cfg):
 
 def url_comme_cle(value, domaines):
     """Vrai quand une valeur saisie comme clé est une URL : un schéma (« https:// »), un chemin (« / » en tête), un domaine
-    suivi d'un chemin, ou un domaine des services (« fr.exemple.test »)."""
+    suivi d'un chemin, ou un domaine des services (« fr.exemple.test », même suivi d'un port)."""
     return bool(re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", value) or value.startswith("/") or DOMAINE_CHEMIN.match(value)
-                or value.split("/")[0].lower() in {d.lower() for d in domaines})
+                or re.split(r"[/:]", value)[0].lower() in {d.lower() for d in domaines})  # « www.exemple.test:443 » aussi
 
 
 def target(service, kind, value):
