@@ -118,6 +118,14 @@ class PartageTest(unittest.TestCase):
         self.assertIn("p_dwight", perso)
         self.assertNotIn("list", perso)  # « show: list » : un mot du réglage, présent dans tout script
 
+    def test_aucune_adresse_en_clair_dans_les_scripts_partages(self):
+        """Le contrôle des fuites refuse toute adresse e-mail : une adresse écrite dans le code d'un script partageable ou
+        du socle recopié (une docstring de _ia.py, 2026-12-07) bloquait l'export de la mise en prod."""
+        fichiers = [Path(ROOT, "workflows", f"{k}.py") for k in partage.PARTAGEABLES] + sorted(Path(ROOT, "workflows").glob("_*.py"))
+        for f in fichiers:
+            if f.exists():
+                self.assertEqual(partage.EMAIL.findall(f.read_text(encoding="utf-8")), [], f.name)
+
     def test_garde_ne_nomme_que_des_cles_lues_par_les_scripts_partageables(self):
         """Une clé de GARDE que plus aucun script partageable ne lit n'a plus de raison de partir."""
         lus = "".join(Path(ROOT, "workflows", f).read_text(encoding="utf-8") for f in ("mep.py", "ai_time.py", "_lib.py"))

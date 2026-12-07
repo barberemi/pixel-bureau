@@ -28,7 +28,7 @@ def coauteur_ia():
 
 def outil_ia(mail):
     """L'outil IA d'une adresse de co-auteur (« Claude Code », « GitHub Copilot »…), None pour une personne : un domaine
-    d'outil (noreply@anthropic.com), ou un compte GitHub d'outil (Copilot, ou un *[bot] au nom d'un outil IA)."""
+    d'outil (l'adresse noreply d'Anthropic), ou un compte GitHub d'outil (Copilot, ou un *[bot] au nom d'un outil IA)."""
     mail = (mail or "").strip().lower()
     dom = mail.rsplit("@", 1)[-1] if "@" in mail else ""
     if any(dom == d or dom.endswith("." + d) for d in DOMAINES_IA):
