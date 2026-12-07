@@ -679,6 +679,10 @@ echo "SUCCESS: Purged (id: 123-abc)"
                         (("hu.frigo.com", "url", "fr.frigo.com/x"), 3), (("hu.frigo.com", "url", "//evil.com/x"), 3),
                         (("hu.frigo.com", "url", "my-europe/x"), 3), (("hu.frigo.com", "url", "user@hu.frigo.com/x"), 3),
                         (("hu.frigo.com", "key", "-x"), 3),
+                        # une URL saisie en mode clé : purgée comme clé, elle ne toucherait aucune page (front_ai #9)
+                        (("hu.frigo.com", "key", "https://hu.frigo.com/my-europe/x"), 3), (("hu.frigo.com", "key", "hu.frigo.com/x"), 3),
+                        (("hu.frigo.com", "key", "fr.frigo.com/x"), 3), (("hu.frigo.com", "key", "/my-europe/x"), 3),
+                        (("hu.frigo.com", "key", "HU.frigo.com"), 3), (("hu.frigo.com", "key", "http://x"), 3),
                         # une adresse mal formée : le code 3 et sa raison, jamais une trace Python (code 1)
                         (("hu.frigo.com", "url", "hu.frigo.com[/x"), 3), (("hu.frigo.com", "url", "https://hu.frigo.com[/x"), 3),
                         (("hu.frigo.com", "url", "https://[hu.frigo.com/x"), 3),
@@ -689,6 +693,9 @@ echo "SUCCESS: Purged (id: 123-abc)"
             self.assertEqual(run(*a).returncode, code, a)
         self.assertNotIn("--all", Path(log).read_text())
         self.assertEqual(len(Path(log).read_text().splitlines()), 4)  # les trois purges, puis le refus de Fastly
+        self.assertIn("Choisir « URL ou chemin »", run("hu.frigo.com", "key", "hu.frigo.com/x").stdout)
+        for cle in ("article:123", "v1.2", "rubrique/europe", "g-all"):  # de vraies clés, même avec « : », « . » ou « / »
+            self.assertNotIn("ressemble à une URL", run("hu.frigo.com", "key", cle).stdout, cle)
         self.assertEqual(run("hu.frigo.com", "url", "hu.frigo.com/x?y=1").returncode, 0)  # le bon domaine sans « https:// »
         self.assertEqual(Path(log).read_text().splitlines()[-1], "purge --service-name hu.frigo.com --url https://hu.frigo.com/x?y=1 --soft --non-interactive")
         self.assertTrue(all(c.endswith("--soft --non-interactive") for c in Path(log).read_text().splitlines()))
