@@ -338,6 +338,16 @@ def hours(h, lang):
     return txt + (" h" if lang == "fr" else "h")
 
 
+def estimation(rows, p, prs):
+    """La ligne de l'agent pour la PR p : son id complet, ou dépôt#n ; « #n » seul seulement si aucune autre PR du ticket
+    n'a ce numéro. Jamais celle d'un autre dépôt au même numéro (dm/api#12 pour dm/site#12)."""
+    court, n = p["id"].split("/", 1)[-1], p["id"].rsplit("#", 1)[-1]
+    x = rows.get(p["id"]) or rows.get(court)
+    if x is None and sum(q["id"].rsplit("#", 1)[-1] == n for q in prs) == 1:
+        x = rows.get("#" + n) or rows.get(n)
+    return x
+
+
 def compose(run_id, raw):
     s = settings()
     w, lang = WORDS[s["lang"]], s["lang"]
@@ -351,7 +361,7 @@ def compose(run_id, raw):
         fail(2, "Estimation de l'agent illisible : rien n'est posté.")
     per, tot_without, tot_with = [], 0.0, 0.0
     for p in st["prs"]:
-        x = rows.get(p["id"]) or next((v for k, v in rows.items() if k.endswith("#" + p["id"].rsplit("#", 1)[1])), None)
+        x = estimation(rows, p, st["prs"])
         if not x:
             fail(2, f"Pas d'estimation pour {p['id']} : rien n'est posté.")
         a, b = float(x.get("without_ai_h") or 0), float(x.get("with_ai_h") or 0)
