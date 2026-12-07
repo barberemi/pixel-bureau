@@ -29,7 +29,7 @@ sans Story Points, rien n'est calculé ; une valeur déjà posée est gardée, s
 """
 import json, os, re, subprocess, sys
 from _lib import CFG, dumps, read_json, refresh, write_json
-from _ia import MARQUE_IA
+from _ia import MARQUE_IA, outil_ia
 
 HOME = os.path.expanduser("~/.cache/pixel-bureau/ai_time")
 SEP = "\n===SEP===\n"
@@ -172,9 +172,9 @@ def tools_of(pr):
             models.append(modele)
     for c in pr.get("commits") or []:
         for name, mail in COAUTHOR.findall((c.get("messageHeadline") or "") + "\n" + (c.get("messageBody") or "")):
-            tool = next((t for rx, t in TOOLS if rx.search(name) or rx.search(mail)), None)
+            tool = outil_ia(mail)
             if not tool:
-                continue  # un collègue en co-auteur
+                continue  # un collègue en co-auteur, même prénommé Claude : l'outil se reconnaît à son adresse
             tools.append(tool)
             model = re.sub(r"\s*\([^)]*\)", "", name).strip()
             if model.lower() not in (tool.lower(), "claude", "copilot", "codex", "cursor", "gemini"):

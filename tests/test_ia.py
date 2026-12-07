@@ -42,6 +42,21 @@ class IaTest(unittest.TestCase):
         self.assertEqual(vus, [("", "Claude Opus 5.5 (1M context)"), ("", "Copilot")])
         self.assertEqual(ia.sans_coauteur_ia("fix: rien\n"), ("fix: rien\n", []))
 
+    def test_an_ai_is_recognised_by_its_address_never_by_a_name(self):
+        """front_ai #5 : un collègue prénommé Claude (ou claude.x@…) sortait du commit et passait pour un modèle IA."""
+        ia = module(FIXTURE)
+        humains = "Co-Authored-By: Claude Martin <claude.martin@dm.test>\nCo-Authored-By: Pam <12345+claudepam@users.noreply.github.com>\n"
+        out, vus = ia.sans_coauteur_ia(f"fix: x\n\n{humains}Co-Authored-By: {CLAUDE}\n")
+        self.assertEqual((out, vus), (f"fix: x\n\n{humains}", [("", "Claude Opus 5.5 (1M context)")]))
+        cas = {"noreply@anthropic.com": "Claude Code", "175728472+Copilot@users.noreply.github.com": "GitHub Copilot",
+               "Copilot@users.noreply.github.com": "GitHub Copilot", "cursoragent@cursor.com": "Cursor",
+               "199175422+chatgpt-codex-connector[bot]@users.noreply.github.com": "Codex",
+               "gemini-code-assist[bot]@users.noreply.github.com": "Gemini", "claude.martin@dm.test": None,
+               "12345+claude@users.noreply.github.com": None, "49699333+dependabot[bot]@users.noreply.github.com": None,
+               "": None, "anthropic.com@dm.test": None}
+        for mail, outil in cas.items():
+            self.assertEqual(ia.outil_ia(mail), outil, mail)
+
     def test_pr_body_gets_one_mark_per_tool_and_model_and_loses_the_signature(self):
         ia = module(FIXTURE)
         body = "Ma description.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n"
