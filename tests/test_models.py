@@ -683,6 +683,7 @@ echo "SUCCESS: Purged (id: 123-abc)"
                         (("hu.frigo.com", "key", "https://hu.frigo.com/my-europe/x"), 3), (("hu.frigo.com", "key", "hu.frigo.com/x"), 3),
                         (("hu.frigo.com", "key", "fr.frigo.com/x"), 3), (("hu.frigo.com", "key", "/my-europe/x"), 3),
                         (("hu.frigo.com", "key", "HU.frigo.com"), 3), (("hu.frigo.com", "key", "http://x"), 3),
+                        (("hu.frigo.com", "key", "hu.frigo.com:443"), 3), (("hu.frigo.com", "key", "HU.frigo.com:x"), 3),
                         # une adresse mal formée : le code 3 et sa raison, jamais une trace Python (code 1)
                         (("hu.frigo.com", "url", "hu.frigo.com[/x"), 3), (("hu.frigo.com", "url", "https://hu.frigo.com[/x"), 3),
                         (("hu.frigo.com", "url", "https://[hu.frigo.com/x"), 3),
