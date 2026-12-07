@@ -361,6 +361,19 @@ def deja_prete(path, base, count, title):
     return coauteur_ia() or sans_coauteur_ia(msg)[1] == []
 
 
+def description_sans_ia(p, n, vus):
+    """github.ai_coauthor à false : « Generated with Claude Code » sort de la description de la PR, et ce que disaient les
+    co-auteurs IA retirés (vus) y reste en marque invisible ; jamais un échec."""
+    if coauteur_ia():
+        return
+    try:
+        body = json.loads(run("gh", "pr", "view", str(n), "-R", p["repo"], "--json", "body")).get("body") or ""
+        if marque_ia(body, vus) != body:
+            run("gh", "pr", "edit", str(n), "-R", p["repo"], "--body", marque_ia(body, vus))
+    except (RuntimeError, ValueError) as e:
+        print(f"Marque de l'outil IA non posée dans la description : {e}")
+
+
 def rebase(p, n, forced, run_id, dry):
     """Branche remise sur sa base et squashée en un commit au titre de la PR (Co-Authored-By et Signed-off-by des commits
     gardés), push protégé (force-with-lease).
@@ -380,6 +393,8 @@ def rebase(p, n, forced, run_id, dry):
         st["sha"] = expected
         save(run_id, st)
         print(f"Déjà prête : 1 commit au titre de la PR, posé sur origin/{base} ({expected[:8]}) : rien repoussé.")
+        if dry != "oui":  # la description aussi, comme au squash : « Generated with Claude Code » ne reste pas
+            description_sans_ia(p, n, [])
         teams_post(p, n, forced, run_id, dry)
         return
     if subprocess.run(["git", "merge", "--no-edit", f"origin/{base}"], cwd=path, capture_output=True).returncode:
@@ -404,13 +419,7 @@ def rebase(p, n, forced, run_id, dry):
             fail(8, f"Push refusé (force-with-lease) : la branche distante a bougé. {r.stderr.strip()[:300]}")
         st["sha"] = sha
         print(f"Rebase et squash : {count} commit(s) de {b} → 1 commit sur origin/{base} ({sha[:8]}), poussé.")
-        if not coauteur_ia():  # ce que les co-auteurs retirés disaient reste dans la description ; jamais un échec
-            try:
-                body = json.loads(run("gh", "pr", "view", str(n), "-R", p["repo"], "--json", "body")).get("body") or ""
-                if marque_ia(body, vus) != body:
-                    run("gh", "pr", "edit", str(n), "-R", p["repo"], "--body", marque_ia(body, vus))
-            except (RuntimeError, ValueError) as e:
-                print(f"Marque de l'outil IA non posée dans la description : {e}")
+        description_sans_ia(p, n, vus)
     save(run_id, st)
     teams_post(p, n, forced, run_id, dry)  # pas d'étape à part (20 étapes, le plafond de Kronn) : un conflit n'annonce rien
 
