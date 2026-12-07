@@ -43,8 +43,11 @@ if a[0] == "api" and a[1].endswith("/jobs"):  # les jobs d'un run de CI (d["jobs
 if a[0] == "api" and "/runs" in a[1] and "head_sha=" in a[1]:  # la CI du commit : ci_before avant le label, ci_after après
     calls = Path(os.environ["FAKE_GH"] + ".calls").read_text()
     after = '"--add-label"' in calls or calls.count("head_sha=") > d.get("ci_flip", 10 ** 6)
+    # GitHub met un moment à créer le run du label : ci_lag lectures après le label, seul l'ancien run est encore là
+    lag = '"--add-label"' in calls and calls.split('"--add-label"', 1)[1].count("head_sha=") <= d.get("ci_lag", 0)
     green = [{"id": 1, "status": "completed", "conclusion": d.get("conclusion", "success"), "created_at": "2099-01-01T00:00:00Z"}]
-    print(json.dumps({"workflow_runs": d.get("ci_after", green) if after else d.get("ci_before", [])})); sys.exit(0)
+    runs = d.get("ci_before", []) if lag or not after else d.get("ci_before", []) * d.get("ci_keep", 0) + d.get("ci_after", green)
+    print(json.dumps({"workflow_runs": runs})); sys.exit(0)
 if a[0] == "api" and "/runs" in a[1]:
     print(json.dumps({"workflow_runs": d.get("runs") or [
         {"status": "completed", "conclusion": d.get("conclusion", "success"), "created_at": "2099-01-01T00:00:00Z", "display_title": "CD - Deploy stg Version: 2.4.1"},
@@ -201,6 +204,33 @@ class MepTest(unittest.TestCase):
         r = self.mep("citest")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(["pr", "edit", "16", "-R", "dunder-mifflin/site-web", "--add-label", "ci-test"], self.calls())
+
+    def test_relaunched_ci_is_not_read_on_the_old_failed_run(self):
+        """Revue de l'export (front_ai #5) : une PR déjà prête garde son commit ; sa dernière CI a échoué (test instable),
+        le label est reposé, mais tant que GitHub n'a pas créé le nouveau run, l'ancien échec arrêtait la mise en prod (❌)."""
+        self.mep("resolve"); self.mep("tag", stdin="Bug"); self.mep("rebase")
+        Path(self.tmp, "gh.json.calls").unlink()
+        self.data.update(ci_before=[{"id": 5, "status": "completed", "conclusion": "failure", "created_at": "2000-01-01T00:00:00Z"}],
+                         ci_lag=3, ci_keep=1)
+        r = self.mep("citest")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(["pr", "edit", "16", "-R", "dunder-mifflin/site-web", "--add-label", "ci-test"], self.calls())
+        self.assertIn("vert", r.stdout)
+
+    def test_deploy_ignores_a_branch_named_after_the_tag(self):
+        """Revue de l'export (front_ai #5) : « Branch: release/2.4.1 », fini, passait pour « Version: 2.4.1 », encore en cours,
+        et la validation de la PRD arrivait avant la fin du bon STG."""
+        for step, stdin in (("resolve", ""), ("tag", "Bug"), ("rebase", ""), ("merge", ""), ("release", "")):
+            self.mep(step, stdin=stdin)
+        run = lambda title, status, at: {"status": status, "conclusion": "success" if status == "completed" else None,  # noqa: E731
+                                         "created_at": at, "display_title": title}
+        self.data["runs"] = [run("CD - Deploy stg Version: 2.4.1", "in_progress", "2099-01-01T00:00:00Z"),
+                             run("CD - Deploy stg Branch: release/2.4.1", "completed", "2099-01-01T00:05:00Z"),
+                             run("CD - Deploy stg Branch: 2.4.1-fix", "completed", "2099-01-01T00:06:00Z")]
+        self.assertEqual(self.mep("staging").returncode, 5, "le bon STG est encore en cours : on attend")
+        for titre in ("CD - Deploy '2.4.1' to stg", "CD - FRONTIER deploy site V2.4.1 on stg"):
+            self.data["runs"] = [run(titre, "completed", "2099-01-01T00:00:00Z")]
+            self.assertEqual(self.mep("staging").returncode, 0, titre)
 
     def test_dev_before_stg_when_asked_and_only_where_there_is_a_dev(self):
         cfg = config()

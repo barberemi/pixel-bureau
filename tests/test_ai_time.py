@@ -245,6 +245,18 @@ class AiTimeScriptTest(unittest.TestCase):
         self.assertEqual(self.run_("compose", "run-1", partial).returncode, 2, "une PR sans estimation : rien n'est posté")
         self.assertEqual(self.run_("compose", "run-2", self.estimate()).returncode, 2, "sans découverte")
 
+    def test_an_estimate_is_never_borrowed_from_another_repo_with_the_same_number(self):
+        """Revue de l'export (front_ai #5) : dm/site#12 sans ligne prenait celle de dm/api#12 (rapprochement sur « #12 »)."""
+        self.gh["prs"]["dm/api#12"] = pr("fix: DM-7 pagination bis")
+        self.discover(detail=self.detail("https://github.com/dm/site/pull/12", "https://github.com/dm/api/pull/12"))
+        row = lambda pr_, h: {"pr": pr_, "without_ai_h": h, "with_ai_h": 1, "why": ""}  # noqa: E731
+        seule = json.dumps({"prs": [row("dm/api#12", 2)], "went_well": "", "confidence": "low"})
+        self.assertEqual(self.run_("compose", "run-1", seule).returncode, 2, "dm/site#12 n'a pas de ligne : rien n'est posté")
+        courtes = json.dumps({"prs": [row("site#12", 3), row("api#12", 2)], "went_well": "", "confidence": "low"})
+        self.assertEqual(self.run_("compose", "run-1", courtes).returncode, 0, "dépôt#n sans le propriétaire : accepté")
+        ambigu = json.dumps({"prs": [row("#12", 3)], "went_well": "", "confidence": "low"})
+        self.assertEqual(self.run_("compose", "run-1", ambigu).returncode, 2, "« #12 » seul, deux PR #12 : refusé")
+
     def test_ai_points_story_points_times_the_ai_ratio(self):
         """Points « avec l'IA » (l'effort restant avec l'assistant) : Story Points × heures avec IA / sans IA, en Fibonacci,
         écrits avec le label dans le champ réglé ; une valeur déjà posée est gardée, sauf « Forcer » ; sans Story Points,

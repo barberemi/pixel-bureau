@@ -109,6 +109,12 @@ def inputs(p, env, tag):
     return {k: str(v).replace("{tag}", tag) for k, v in (p["mep"].get(env + "_inputs") or {}).items()}
 
 
+def porte_tag(titre, tag):
+    """Le titre d'un run cite le tag comme version, pas dans un nom de branche : « Version: 2.4.1 », « V2.4.1 »,
+    « '2.4.1' » oui ; « Branch: release/2.4.1 » ou « 2.4.1-fix » non (le STG d'une branche passait pour le nôtre)."""
+    return not tag or bool(re.search(rf"(?<![\w/.-])v?{re.escape(tag)}(?![\w.-])", titre or "", re.I))
+
+
 def latest_run(repo, workflow, since, head_sha=None, tag="", env=""):
     """'pending', 'success' ou 'failed' : le dernier run du workflow créé après since (ou sur ce commit). Avec tag, seuls
     les runs qui le portent dans leur titre comptent : le même workflow déploie aussi une branche en dev, et le run de
@@ -120,7 +126,7 @@ def latest_run(repo, workflow, since, head_sha=None, tag="", env=""):
     except (RuntimeError, ValueError):
         return "pending"
     runs = sorted((r for r in runs if (head_sha or (r.get("created_at") or "") > since)
-                   and tag.lower() in (r.get("display_title") or "").lower()
+                   and porte_tag(r.get("display_title"), tag)
                    and (not env or re.search(rf"\b{re.escape(env)}\b", r.get("display_title") or "", re.I))),
                   key=lambda r: r.get("created_at") or "")
     if not runs or runs[-1].get("status") != "completed":
@@ -128,15 +134,16 @@ def latest_run(repo, workflow, since, head_sha=None, tag="", env=""):
     return "success" if runs[-1].get("conclusion") == "success" else "failed"
 
 
-def ci_state(repo, workflow, sha):
+def ci_state(repo, workflow, sha, since=""):
     """'success', 'failed', 'pending' ou 'none' : la CI du commit sha, d'après son dernier run qui a vraiment testé. Le
     workflow part sur l'ajout de n'importe quel label et saute ses jobs hors du label de la CI : un run dont tous les jobs
-    sont sautés finit « success » sans rien avoir testé, il ne compte pas."""
+    sont sautés finit « success » sans rien avoir testé, il ne compte pas. Avec since, seuls les runs créés après comptent :
+    une CI relancée sur un commit déjà testé n'est pas lue sur l'ancien run en échec avant que GitHub crée le nouveau."""
     try:
         runs = json.loads(run("gh", "api", f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=10&head_sha={sha}")).get("workflow_runs") or []
     except (RuntimeError, ValueError):
         return "pending"
-    for r in sorted(runs, key=lambda r: r.get("created_at") or "", reverse=True)[:5]:
+    for r in sorted((r for r in runs if (r.get("created_at") or "") >= since), key=lambda r: r.get("created_at") or "", reverse=True)[:5]:
         if r.get("status") == "completed":
             try:
                 jobs = json.loads(run("gh", "api", f"repos/{repo}/actions/runs/{r.get('id')}/jobs")).get("jobs") or []
@@ -430,7 +437,7 @@ def citest(p, n, forced, run_id, dry):
     if not wf:
         print("Pas de CI déclarée pour ce projet (mep.ci_workflow) : étape passée.")
         return
-    etat = ci_state(p["repo"], wf, st["sha"])
+    etat, since = ci_state(p["repo"], wf, st["sha"]), ""
     if etat == "success":
         print(f"CI {wf} déjà verte sur {st['sha'][:8]} : pas relancée.")
         return
@@ -450,9 +457,10 @@ def citest(p, n, forced, run_id, dry):
             time.sleep(POLL / 4)
         else:
             print(f"La PR ne pointe toujours pas sur {st['sha'][:8]} après 2 min : label reposé quand même.")
+        since = now(60)  # une minute de marge (horloges) ; le run du label reposé, pas celui d'avant (un échec sur ce même commit, s'il n'a pas été repoussé)
         run("gh", "pr", "edit", str(st["pr"]), "-R", p["repo"], "--remove-label", label, check=False)
         run("gh", "pr", "edit", str(st["pr"]), "-R", p["repo"], "--add-label", label)
-    wait(f"CI {wf}", lambda: ci_state(p["repo"], wf, st["sha"]))
+    wait(f"CI {wf}", lambda: ci_state(p["repo"], wf, st["sha"], since))
 
 
 def merge(p, n, forced, run_id, dry):
