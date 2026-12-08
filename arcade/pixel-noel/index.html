@@ -1126,7 +1126,8 @@ SC.hotte = t => {
   for (let k = 0; k < 3; k++){ R(200 + k * 12, 52, 6, 9, '#e0433b'); R(200 + k * 12, 52, 6, 2, '#f4f1ea'); }
   R(30, 70, 70, 40, '#7a4a2a'); R(36, 60, 58, 14, '#8a5a32'); R(60, 56, 10, 6, '#5e3e28');
   const gifts = SP().gifts || [], G = gifts[LIVE.g] || FALLBACK.gifts[0], since = reduced ? 9999 : Date.now() - (LIVE.gAt || LIVE.at || 0), k = clamp01(since / 700);
-  for (let j = 0; j < Math.min(8, LIVE.g); j++){ const px = 112 + (j % 4) * 13, py = 87 - Math.floor(j / 4) * 10; R(px, py, 10, 9, GIFT_COLS[j % 6]); R(px + 4, py, 2, 9, '#f4f1ea'); }
+  // les cadeaux déjà votés s'empilent en pyramide (5, 4, 3, 2, 1) : 15 au plus
+  for (let j = 0, r = 0, k = 0; j < Math.min(15, LIVE.g); j++, k++){ if (k >= 5 - r){ r++; k = 0; } const px = Math.round(130 - (5 - r) * 13 / 2 + k * 13), py = 87 - r * 10; R(px, py, 10, 9, GIFT_COLS[j % 6]); R(px + 4, py, 2, 9, '#f4f1ea'); }
   const gx = 65 + (176 - 65) * k, gy = 64 - Math.sin(k * Math.PI) * 20 + k * 22;
   R(gx - 10, gy - 10, 20, 18, GIFT_COLS[LIVE.g % 6]); R(gx - 1, gy - 10, 2, 18, '#f4f1ea'); R(gx - 10, gy - 2, 20, 2, '#f4f1ea'); R(gx - 5, gy - 14, 4, 4, '#f4f1ea'); R(gx + 1, gy - 14, 4, 4, '#f4f1ea');
   if (k >= 1){
