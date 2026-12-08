@@ -164,13 +164,13 @@ const STEPS = [
   { k: 'recap',    h: 'Le récap de l\'année',         nx: '' },
 ];
 // zones où l'on marche, par scène
-const WALK = { quiz: [10, 50, 246, 140], write: [12, 74, 244, 140], tavern: [12, 102, 188, 140], save: [12, 112, 244, 140] };
+const WALK = { quiz: [10, 50, 246, 140], write: [12, 74, 244, 140], tavern: [12, 102, 244, 140], save: [12, 112, 244, 140] };
 // exemple affiché tant que l'hôte n'a pas chargé l'instantané du sprint
 const FALLBACK = {
   ex: true, company: '', name: 'ANNÉE ?',
   advent: Array.from({ length: 12 }, () => ['À CHARGER', '']),
   quiz: [{ q: ["LES QUESTIONS DU QUIZ", "NE SONT PAS ENCORE CHARGÉES"], a: ['A', 'B', 'C', 'D'], ok: 0, fact: '' }],
-  ai: { labels: [], pts: [], devs: [], claude: {}, at: 0, head: '', legend: '', stats: [], note: '' },
+  ai: { labels: [], pts: [], devs: [], claude: {}, cpts: [], prev: [], prevName: '', at: 0, head: '', legend: '', stats: [], note: '' },
   gifts: [{ n: 'CADEAU MYSTÈRE', s: 'À charger avant la partie.' }],
   bosses: [], weak: [], santa: { l: 'TICKETS', phases: [{ hp: 100, hits: 10 }, { hp: 100, hits: 10 }, { hp: 100, hits: 10 }] }, sheets: {},
 };
@@ -332,6 +332,18 @@ function beep(notes, dur = .09){
   } catch {}
 }
 const SFX = { start: () => { beep([988, 1319], .07); setTimeout(() => beep([523, 659, 784, 1047, 784, 1047], .1), 160); }, coin: () => beep([988, 1319], .07), step: () => beep([660, 880], .06), chest: () => beep([392, 494, 587, 784], .12), hit: () => beep([160, 110], .05), bite: () => beep([440, 330], .04), ok: () => beep([523, 784, 1047], .08), crit: () => { beep([110, 80], .08); setTimeout(() => beep([1319, 1568, 2093], .06), 90); } };
+// coin : deux « couac » nasillards (dent de scie filtrée, qui tombe d'une quarte)
+SFX.quack = () => {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    [0, .17].forEach(d => { const t = actx.currentTime + d, o = actx.createOscillator(), f = actx.createBiquadFilter(), v = actx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(640, t); o.frequency.exponentialRampToValueAtTime(430, t + .13);
+      f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 3;
+      v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(.12, t + .015); v.gain.exponentialRampToValueAtTime(.001, t + .14);
+      o.connect(f).connect(v).connect(actx.destination); o.start(t); o.stop(t + .15); });
+  } catch {}
+};
 
 // ---------- état partagé ----------
 let db = null, room = null, user = null, uid = null, isOwner = false, canWrite = true, solo = true;
@@ -403,12 +415,15 @@ function enterScene(){
 }
 function stepMe(dt){
   const r = walkRect(); if (!r){ me.mv = false; return; }
+  const px = me.x;
   let vx = 0, vy = 0;
   if (held.has('l')) vx -= 1; if (held.has('r')) vx += 1; if (held.has('u')) vy -= 1; if (held.has('d')) vy += 1;
   const sp = 64 * dt;
   if (vx || vy){ me.path = null; const n = Math.hypot(vx, vy); me.x += vx / n * sp; me.y += vy / n * sp; }
   else if (me.path){ const dx = me.path.x - me.x, dy = me.path.y - me.y, dist = Math.hypot(dx, dy); if (dist <= sp){ me.x = me.path.x; me.y = me.path.y; me.path = null; } else { me.x += dx / dist * sp; me.y += dy / dist * sp; } vx = dx; vy = dy; }
   me.x = Math.max(r[0], Math.min(r[2], me.x)); me.y = Math.max(r[1], Math.min(r[3], me.y));
+  // la taverne : le comptoir (x > 190) ne se traverse pas, on passe devant (pieds sous y = 124)
+  if (cur().k === 'tavern' && me.x > 190 && me.y < 124){ if (px <= 190) me.x = 190; else me.y = 124; }
   me.mv = !!(vx || vy) && (me.path !== null || held.size > 0);
   if (vx || vy) me.d = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
 }
@@ -459,7 +474,7 @@ function team(){
 
 // ---------- scènes ----------
 const SC = {};
-let selCur = -1;
+let selCur = -1, quackAt = 0;
 const TILE_SEL = i => ({ x: 4 + (i % 6) * 42, y: 15 + Math.floor(i / 6) * 42, w: 40, h: 40 });
 function takenBy(k){ if (!k || k === 'invite') return null; for (const [id, d] of Object.entries(PL)) if (id !== (uid || 'moi') && d && d.k === k) return id; return null; }
 function funStats(P){
@@ -480,13 +495,21 @@ SC.select = t => {
     g.globalAlpha = 1;
     T(up(p.name).slice(0, 9), r.x + 20, r.y + 32, { s: 4, a: 'center', c: mine ? '#ffcf4a' : '#c9c3ff' });
     if (by) T('PRIS', r.x + 20, r.y + 3, { s: 4, a: 'center', c: '#ff8a8a' });
-    if (i === selCur && blink(t, 250)){ g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.strokeRect(r.x - 2.5, r.y - 2.5, r.w + 5, r.h + 5); }
-    if (mine){ g.strokeStyle = '#ff4d6d'; g.lineWidth = 2; g.strokeRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2); R(r.x - 2, r.y - 4, 14, 7, '#ff4d6d'); T('1P', r.x + 5, r.y - 3, { s: 4, a: 'center' }); }
   });
+  // les cadres après toutes les tuiles (une voisine dessinée ensuite les rognait), en pixels entiers, dans les 2 px entre deux tuiles
+  const ring = (r, c) => { R(r.x - 2, r.y - 2, r.w + 4, 2, c); R(r.x - 2, r.y + r.h, r.w + 4, 2, c); R(r.x - 2, r.y, 2, r.h, c); R(r.x + r.w, r.y, 2, r.h, c); };
+  const iMine = memberList().slice(0, 12).findIndex(p => p.k === mineK);
+  if (iMine >= 0) ring(TILE_SEL(iMine), '#ff4d6d');
+  if (selCur >= 0 && selCur < Math.min(12, memberList().length) && blink(t, 250)) ring(TILE_SEL(selCur), '#ffffff');
+  if (iMine >= 0){ const r = TILE_SEL(iMine); R(r.x - 2, r.y - 4, 14, 7, '#ff4d6d'); T('1P', r.x + 5, r.y - 3, { s: 4, a: 'center' }); }
   box(4, 101, SW - 8, 41);
-  const P = mineK ? presetOf(mineK) : null;
+  // la fiche suit le curseur du clavier ; sans curseur, elle montre ton perso
+  const atCur = selCur >= 0 ? memberList().slice(0, 12)[selCur] : null;
+  const P = atCur || (mineK ? presetOf(mineK) : null);
   if (!P){ T(ROSTER.length ? 'CLIQUE SUR TON PERSO' : "L'ÉQUIPE N'EST PAS CHARGÉE", SW / 2, 117, { s: 6, a: 'center', c: '#ffcf4a' }); return; }
-  T(up(P.name), 12, 107, { s: 7, c: '#ffcf4a' });
+  const preview = P.k !== mineK;
+  T(up(P.name), 12, 107, { s: 7, c: preview ? '#ffffff' : '#ffcf4a' });
+  if (preview) T(takenBy(P.k) ? 'DÉJÀ PRIS' : 'ENTRÉE POUR LE PRENDRE', SW - 12, 108, { s: 4, a: 'right', c: takenBy(P.k) ? '#ff8a8a' : '#c9c3ff' });
   T(up(P.title || P.role).slice(0, 30), 12, 117, { s: 4, c: '#9ee6ff' });
   funStats(P).slice(0, 4).forEach(([l, v], i) => { const x = 12 + (i % 2) * 122, y = 126 + Math.floor(i / 2) * 7; T(up(l).slice(0, 18), x, y, { s: 4, c: '#c9c3ff' }); T(up(v).slice(0, 10), x + 114, y, { s: 4, a: 'right' }); });
 };
@@ -609,6 +632,82 @@ function applause(){
     const src = actx.createBufferSource(), v = actx.createGain(), f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = .6;
     v.gain.setValueAtTime(.5, actx.currentTime); v.gain.linearRampToValueAtTime(0, actx.currentTime + 1.6);
     src.buffer = buf; src.connect(f).connect(v).connect(actx.destination); src.start();
+  } catch {}
+}
+// la musique de combat de l'écran des boss : des boucles chiptune originales, jouées chez chacun tant que l'écran est affiché et le son allumé ;
+// un boss choisit la sienne par son champ mus (year/data), sinon « battle »
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const TRACKS = {
+  // la mineur, Am F G E : mélodie carrée, basse en croches, kick, caisse claire, charleston
+  battle: { S: .1, lead: [81, 0, 76, 0, 81, 84, 83, 81, 0, 76, 0, 0, 79, 81, 83, 0,  84, 0, 81, 0, 77, 81, 84, 0, 86, 84, 81, 0, 77, 0, 81, 0,
+                          83, 0, 79, 0, 74, 79, 83, 0, 86, 0, 83, 79, 81, 83, 0, 0,  80, 0, 83, 0, 88, 0, 86, 84, 83, 0, 80, 0, 76, 77, 80, 83],
+    bass: [45, 41, 43, 40],
+    play(t, step, S){ const i = step % 64, b = i % 16, n = this.lead[i], root = this.bass[i >> 4];
+      if (n) blip('square', mtof(n), t, S * 1.6, .03);
+      if (b % 2 === 0) blip('triangle', mtof(root + (b % 4 === 2 ? 12 : 0)), t, S * 1.8, .09);
+      if (b % 8 === 0) blip('sine', 70, t, .12, .14);
+      if (b % 8 === 4) hiss(t, .12, .07, 1200);
+      if (b % 2 === 1) hiss(t, .03, .025, 6000); } },
+  // ré mineur, Dm B♭ C Am, façon eurodance : deux mesures de rythmique seule, puis un riff de « saxo » en question-réponse
+  // (notes détachées, une note tenue, attaque par en dessous, petites notes d'ornement), basse qui pompe à contretemps, kick à chaque temps, clap sur 2 et 4
+  sax: { S: .117, intro: 32,
+    // le rythme : pouet, pouet-pouet-pouet-pouet, pouéééét, pouet ; pouet, pouet, pouet, pouet, pouet-pouet-pouet-pouet-pouet (deux fois, la 2e plus haut)
+    lead: [74, 0, 77, 76, 74, 72, 74, 0, 0, 69, 0, 0, 0, 0, 0, 0,   74, 0, 74, 0, 77, 0, 79, 0, 81, 79, 77, 76, 74, 0, 0, 0,
+           77, 0, 81, 79, 77, 76, 77, 0, 0, 72, 0, 0, 0, 0, 0, 0,   76, 0, 76, 0, 79, 0, 81, 0, 82, 81, 79, 77, 74, 0, 0, 0],
+    grace: [0, 32],
+    long: [6, 38],
+    bass: [38, 34, 36, 33],
+    play(t, step, S){
+      const i = step % 64, b = i % 16, root = this.bass[i >> 4];
+      if (b % 4 === 0) blip('sine', 62, t, .14, .17);
+      if (b % 4 === 2){ blip('square', mtof(root + 12), t, S * 1.5, .04); blip('triangle', mtof(root), t, S * 1.5, .07); hiss(t, .06, .035, 7000); }
+      if (b % 8 === 4){ hiss(t, .02, .07, 1400); hiss(t + .012, .09, .06, 1400); }
+      if (b % 2 === 1) hiss(t, .02, .018, 8000);
+      if (step < this.intro) return;
+      const j = (step - this.intro) % 64, n = this.lead[j];
+      if (!n) return;
+      if (this.grace.includes(j)) sax(mtof(n + 2), t - .035, .04, false);
+      sax(mtof(n), t, this.long.includes(j) ? S * 2.8 : S * .7, true);
+    } },
+};
+// le boss qui a la musique « sax » joue du saxophone : l'instrument à la bouche (placé pour une tête de la taille du krampus), des notes qui s'envolent
+function saxophone(bx, by, t){
+  const au = '#ffcf4a', sh = '#c9951c';
+  R(bx - 1, by - 43, 3, 1, '#5e3626'); R(bx - 1, by - 42, 3, 6, '#4a2a1e');
+  R(bx - 2, by - 44, 3, 2, '#17151f'); R(bx - 4, by - 43, 3, 3, au); R(bx - 6, by - 41, 3, 3, au);
+  R(bx - 8, by - 39, 4, 20, au); R(bx - 5, by - 39, 1, 20, sh);
+  for (let k = 0; k < 4; k++) R(bx - 7, by - 36 + k * 4, 2, 1, '#fff2b8');
+  R(bx - 8, by - 19, 10, 4, au); R(bx - 8, by - 16, 10, 1, sh); R(bx - 2, by - 25, 4, 6, au);
+  R(bx - 1, by - 30, 6, 5, au); R(bx - 2, by - 33, 9, 3, au); R(bx - 1, by - 32, 7, 1, '#7a5a10');
+  for (let k = 0; k < 3; k++){
+    const p = reduced ? k * 10 : (t / 40 + k * 10) % 30, x = Math.round(bx + 8 + k * 7 + (reduced ? 0 : Math.sin(t / 300 + k) * 2)), y = Math.round(by - 36 - p);
+    R(x, y, 2, 2, '#9ee6ff'); R(x + 1, y - 5, 1, 5, '#9ee6ff'); R(x + 1, y - 5, 3, 1, '#9ee6ff');
+  }
+}
+const MUSIC = { on: '', next: 0, step: 0, noise: null };
+function blip(type, f, t, d, vol){ const o = actx.createOscillator(), v = actx.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + d * .95); o.connect(v).connect(actx.destination); o.start(t); o.stop(t + d); }
+// le « saxo » : une dent de scie adoucie par un passe-bas, une attaque douce, un léger vibrato, et (scoop) une attaque un demi-ton en dessous
+function sax(f, t, d, scoop){
+  const o = actx.createOscillator(), lfo = actx.createOscillator(), lg = actx.createGain(), lp = actx.createBiquadFilter(), v = actx.createGain();
+  o.type = 'sawtooth'; if (scoop){ o.frequency.setValueAtTime(f * .944, t); o.frequency.linearRampToValueAtTime(f, t + .04); } else o.frequency.value = f; lfo.frequency.value = 5.5; lg.gain.value = f * .012; lfo.connect(lg).connect(o.frequency);
+  lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 2;
+  v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(.05, t + .025); v.gain.setValueAtTime(.05, t + d * .7); v.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(lp).connect(v).connect(actx.destination); o.start(t); o.stop(t + d); lfo.start(t); lfo.stop(t + d);
+}
+function hiss(t, d, vol, hp){
+  if (!MUSIC.noise){ const b = actx.createBuffer(1, Math.floor(actx.sampleRate * .3), actx.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; MUSIC.noise = b; }
+  const s = actx.createBufferSource(), v = actx.createGain(), f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  s.buffer = MUSIC.noise; v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(f).connect(v).connect(actx.destination); s.start(t); s.stop(t + d);
+}
+// appelée à chaque image avec le nom de la piste (ou rien) : programme les notes du quart de seconde à venir, repart du début quand la piste change
+function battleMusic(name){
+  const T = TRACKS[name];
+  if (!T || !soundOn || document.hidden){ MUSIC.on = ''; return; }
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    const now = actx.currentTime;
+    if (MUSIC.on !== name || MUSIC.next < now - .5){ MUSIC.on = name; MUSIC.next = now + .05; MUSIC.step = 0; }
+    while (MUSIC.next < now + .25){ T.play(MUSIC.next, MUSIC.step, T.S); MUSIC.next += T.S; MUSIC.step++; }
   } catch {}
 }
 function clap(){ if (room) room.emit('clap', { at: Date.now() }).catch(() => {}); else gotClap(); }
@@ -820,10 +919,31 @@ SC.title = t => {
   T('1UP', 8, 4, { s: 6, c: '#ff5f6d' }); T(up(first(nameOf(uid || 'moi')) || 'MOI').slice(0, 8), 8, 12, { s: 6 });
   T('JOUEURS', SW - 8, 4, { s: 6, a: 'right', c: '#ff5f6d' }); T(String(n).padStart(2, '0'), SW - 8, 12, { s: 6, a: 'right' });
   if (blink(t, 600)) T(isOwner ? 'PRESS START' : "EN ATTENTE DE L'HÔTE", SW / 2, 88, { s: isOwner ? 7 : 5, a: 'center', sh: '#000' });
-  const runners = [...peers.map(p => playerLook(peerId(p), p.presence && p.presence.k)), myLook()].slice(0, 10);
+  // les joueurs connectés courent derrière le canard, chacun avec son prénom au-dessus de la tête
+  const runners = [...peers.map(p => ({ lk: playerLook(peerId(p), p.presence && p.presence.k), nm: nameOf(peerId(p)) })), { lk: myLook(), nm: nameOf(uid || 'moi') }].slice(0, 10);
   const loop = reduced ? 160 : (t / 24) % (SW + 60 + runners.length * 16) - 30;
   duck(loop, 141, step(t) === 1);
-  runners.forEach((lk, i) => perso(loop - 20 - i * 16, 141, 2, step(t + i * 70), lk));
+  // le gag : le joueur nommé dans trip (year/data) trébuche au milieu de l'écran à chaque passage, reste dans la neige
+  // (et dit tripMsg) pendant que la file avance, puis court reprendre sa place
+  const tripN = norm(SP().trip || ''); let say = null;
+  runners.forEach((r, i) => {
+    let x = loop - 20 - i * 16, f = step(t + i * 70), down = false, off = false;
+    const dd = loop - (130 + i * 16);
+    if (tripN && !reduced && norm(first(r.nm)) === tripN && dd >= 0 && dd < 166){
+      off = true;
+      if (dd < 58){ x -= dd; down = true; }
+      else { x -= 58 * (1 - (dd - 58) / 108); f = step(t * 2 + i * 70); }
+    }
+    x = Math.round(x);
+    if (down){
+      g.save(); g.translate(x, 136); g.rotate(-Math.PI / 2); perso(0, 0, 2, 0, r.lk); g.restore();
+      for (let k = 0; k < 6; k++) R(x - 16 + hash(k * 5.7) * 30, 134 + hash(k * 2.3) * 7, 2, 2, '#ffffff');
+      if (dd > 6) say = { x: x - 10, m: up(SP().tripMsg || 'OUPS !').slice(0, 20) };
+    } else perso(x, 141, 2, f, r.lk);
+    T(up(first(r.nm) || '?').slice(0, 9), down ? x - 6 : x, off ? 98 : 105 + (i % 2) * 5, { s: 3, a: 'center', c: off ? '#ffcf4a' : '#ffffff', sh: '#000' });  // hors de la file : son prénom passe au-dessus des autres
+  });
+  // sa réplique, par-dessus la file qui lui passe devant
+  if (say){ const w = say.m.length * 4 + 6, bx = Math.max(2, Math.min(SW - w - 2, Math.round(say.x - w / 2))); R(bx, 113, w, 10, '#05081f'); R(bx + 1, 114, w - 2, 8, '#ffffff'); T(say.m, bx + w / 2, 116, { s: 4, a: 'center', c: '#e0433b' }); }
   snow(t, 60, 2);
 };
 
@@ -905,19 +1025,33 @@ SC.sleigh = t => {
   if (A.legend) T(up(A.legend).slice(0, 30), SW - 8, 14, { s: 3, a: 'right', c: '#62d48e' });
   if (!n){ T('DONNÉES À CHARGER', SW / 2, 70, { s: 6, a: 'center', c: '#ffcf4a' }); sledge(110, 40, t); snow(t, 25, 8); return; }
   const top = 40, bot = 124, x0 = 20, slot = Math.max(4, Math.floor((SW - x0 - 6) / n)), bw = Math.max(3, slot - 2);
-  const max = Math.max(10, ...pts) * 1.12, stepV = max > 120 ? 40 : max > 60 ? 20 : 10;
+  // prev : l'année d'avant, en barre fantôme derrière chaque sprint ; cpts : la part des points faite avec Claude, en vert au pied de la barre
+  const prev = A.prev || [], cpts = A.cpts || [], split = cpts.length > 0;
+  const max = Math.max(10, ...pts, ...prev) * 1.12, stepV = max > 120 ? 40 : max > 60 ? 20 : 10, H = v => Math.round((bot - top) * v / max);
   for (let v = 0; v <= max; v += stepV){ const y = bot - (bot - top) * v / max; R(x0 - 2, Math.round(y), n * slot, 1, 'rgba(158,230,255,.12)'); T(String(v), x0 - 4, Math.round(y) - 2, { s: 3, a: 'right', c: '#7f88b8' }); }
+  let lx = 8; const key = (c, l) => { R(lx, 14, 4, 4, c); T(l, lx + 6, 14, { s: 3, c: '#c9d3ee' }); lx += 12 + l.length * 3; };
+  if (prev.length){ key('#ffcf4a', up(SP().name || '').slice(0, 4) || 'IA'); key('#2f3459', up(A.prevName || 'AVANT')); }
+  if (split) key('#3f9e5c', 'CLAUDE');
   const shown = reduced ? n : Math.min(n, Math.floor(sinceStep() / 180) + 1);
+  for (let i = 0; i < Math.min(shown, prev.length); i++) if (prev[i]) R(x0 + i * slot - 1, bot - H(prev[i]), bw + 2, H(prev[i]), '#2f3459');
+  // sous les barres, le mois où commence chaque sprint (son libellé est le n° de sa première semaine ISO), écrit au premier sprint du mois
+  const yr = parseInt(SP().name, 10) || new Date().getFullYear(), j4 = Date.UTC(yr, 0, 4), wk1 = j4 - ((new Date(j4).getUTCDay() + 6) % 7) * 864e5;
+  const months = A.labels.map(l => { const w = parseInt(l, 10); return w >= 1 && w <= 53 ? new Date(wk1 + ((w - 1) * 7 + 3) * 864e5).getUTCMonth() : -1; });
   pts.forEach((v, i) => {
     if (i >= shown) return;
-    const h = Math.round((bot - top) * v / max), x = x0 + i * slot, after = i >= A.at;
+    const h = H(v), x = x0 + i * slot, after = i >= A.at;
     R(x, bot - h, bw, h, after ? '#ffcf4a' : '#5c6aa8'); R(x, bot - h, bw, 2, after ? '#fff2b8' : '#8a96d0');
+    if (split && cpts[i]){ const ch = Math.min(h, H(cpts[i])); R(x, bot - ch, bw, ch, '#3f9e5c'); R(x, bot - ch, bw, 1, '#62d48e'); }
     const dv = (A.devs || [])[i] || 0; for (let d = 0; d < dv; d++) R(x + 1 + (d % 3) * 2, bot - 3 - Math.floor(d / 3) * 2, 1, 1, '#1a1d2b');
-    if (i % 2 === 0 && A.labels[i]) T(A.labels[i], x + bw / 2, bot + 3, { s: 3, a: 'center', c: '#c9d3ee' });
+    const m = months[i];
+    if (m >= 0 ? m !== months[i - 1] : i % 2 === 0 && A.labels[i]){ if (m >= 0) R(x - 1, bot + 1, 1, 2, '#c9d3ee'); T(m >= 0 ? MONTHS[m] : A.labels[i], m >= 0 ? x - 1 : x + bw / 2, bot + 3, { s: 3, a: m >= 0 ? 'left' : 'center', c: '#c9d3ee' }); }
   });
-  for (const [i, pc] of Object.entries(A.claude || {})){ if (+i >= shown) continue; const x = x0 + +i * slot + bw / 2, y = bot - (bot - top) * pc / 100; R(Math.round(x) - 1, Math.round(y) - 1, 3, 3, '#62d48e'); }
+  // le haut de la barre fantôme reste visible quand elle est plus basse que celle de l'année
+  for (let i = 0; i < Math.min(shown, prev.length); i++) if (prev[i]) R(x0 + i * slot - 1, bot - H(prev[i]), bw + 2, 1, '#c9c3ff');
+  if (!split) for (const [i, pc] of Object.entries(A.claude || {})){ if (+i >= shown) continue; const x = x0 + +i * slot + bw / 2, y = bot - (bot - top) * pc / 100; R(Math.round(x) - 1, Math.round(y) - 1, 3, 3, '#62d48e'); }
   if (A.at > 0){ const ax = x0 + A.at * slot - 2; for (let y = top - 6; y < bot; y += 4) R(ax, y, 1, 2, '#e0433b'); R(ax - 7, top - 14, 15, 8, '#e0433b'); T('IA', ax + 1, top - 12, { s: 4, a: 'center' }); }
   sledge(reduced ? 150 : x0 - 30 + ((t / 30) % (n * slot + 60)), 24, t);
+  if (A.head) T(up(A.head).slice(0, 26), SW - 8, 6, { s: 4, a: 'right', c: '#ffcf4a', sh: '#05081f' });  // redessiné après le traîneau, qui passait devant
   snow(t, 25, 8);
 };
 
@@ -931,14 +1065,69 @@ function giftVotes(i){
   return c;
 }
 function voteGift(i){ if (!canWrite) return; SFX.coin(); savePlayer({ gv: Object.assign({}, myDoc().gv || {}, { [LIVE.g]: i }) }); }
+function giftSkit(sk, e, t){
+  // un ou plusieurs membres (who), en file à une demi-seconde d'écart ; chacun dit sa réplique (says) à son tour, le temps de la lire
+  // (2,2 s au moins, 45 ms par lettre) ; la marche dure le temps du dialogue ; « POUF ! » après le dernier plongeon
+  const says = sk.says || [], jump = 450, gap = 500, who = sk.who, n = who.length;
+  const dur = says.map(v => v ? Math.max(2200, v.length * 45) : 0), pause = sk.load ? 2200 : 0, walk = Math.max(2600, 500 + dur.reduce((a, b) => a + b, 0)) + pause;
+  // load : au milieu du chemin, il se fige sous une roue de chargement, puis « F5 » et il repart
+  const mt = walk - pause, p0 = mt * .45, at = ei => ei < p0 ? ei : ei < p0 + pause ? p0 : ei - pause;
+  if (e < 0) return;
+  if (e < walk) giftSkit.burnt = new Set();
+  who.forEach((k, i) => {
+    const L = lookOf(k), ei = e - i * gap;
+    if (ei < 0) return;
+    if (ei < walk){
+      const stuck = pause && ei >= p0 && ei < p0 + pause, x = -10 + (196 - -10) * (at(ei) / mt);
+      perso(x, 102, 2, stuck ? 0 : step(t + i * 90), L);
+      if (stuck){ const a = (reduced ? 0 : t / 90) % 8; for (let k = 0; k < 8; k++){ const an = k * Math.PI / 4; R(Math.round(x + Math.cos(an) * 6) - 1, Math.round(64 + Math.sin(an) * 6) - 1, 2, 2, (k - Math.floor(a) + 8) % 8 < 3 ? '#ffffff' : '#6d7380'); } }
+      else if (pause && ei >= p0 + pause && ei < p0 + pause + 500) T('F5 !', x, 58, { s: 5, a: 'center', c: '#62d48e', sh: '#000' });
+      let acc = 300, turn = -1; dur.forEach((d, j) => { if (e >= acc && e < acc + d) turn = j; acc += d; });
+      let say = says.filter(Boolean).length > 1 ? (turn === i ? says[i] : '') : (i === 0 ? says[0] : '');
+      // cut : la réplique s'écrit lettre à lettre et la dernière tombe pile au saut, il n'a pas le temps de finir
+      if (say && sk.cut) say = say.slice(0, Math.ceil(say.length * clamp01((ei - 300) / (walk - 400))));
+      if (say && e > 300) skitBubble(say, x);
+    } else if (ei < walk + jump){
+      const p = (ei - walk) / jump, x = 196 + 20 * p, y = 102 - Math.sin(p * Math.PI) * 26 - p * 14;
+      if (sk.cut && i === 0 && says[0] && p < .6) skitBubble(says[0], 196);
+      g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(p * Math.PI * 1.2); perso(0, 0, 2, 1, L); g.restore();
+      if (p > .8 && giftSkit.burnt && !giftSkit.burnt.has(i)){ giftSkit.burnt.add(i); SFX.hit(); }
+    }
+  });
+  const end = walk + jump + (n - 1) * gap;
+  if (e >= walk + jump && e < end + 1400){
+    for (let k = 0; k < 10; k++){ const h = 8 + hash(k * 3.3 + Math.floor(t / 90)) * 22; R(200 + k * 3.6, 96 - h, 3, h, k % 2 ? '#ffcf4a' : '#ff8a3d'); }
+    if (e >= end) T('POUF !', 218, 40, { s: 5, a: 'center', c: '#ffcf4a', sh: '#000' });
+  }
+}
+function skitBubble(say, x){
+  const lines = wrap(up(say), 22, 4), w = 22 * 4 + 8, h = lines.length * 7 + 6, bx = Math.max(2, Math.min(SW - w - 2, Math.round(x - w / 2))), by = 80 - h;
+  R(bx, by, w, h, '#05081f'); R(bx + 1, by + 1, w - 2, h - 2, '#ffffff'); R(Math.round(x) - 1, by + h, 3, 3, '#ffffff');
+  lines.forEach((l, j) => T(l, bx + w / 2, by + 4 + j * 7, { s: 4, a: 'center', c: '#1b1626' }));
+}
+// un vrai feu de cheminée : foyer sombre, bûches croisées, flammes qui dansent (rouge, orange, jaune), braises qui montent, lueur sur le sol
+function hearth(x, y, w, h, t){
+  R(x, y, w, h, '#1a0f0f'); R(x, y, w, 2, '#120a0a');
+  g.fillStyle = 'rgba(255,138,61,.18)'; g.beginPath(); g.ellipse(x + w / 2, y + h + 4, w * .8, 5, 0, 0, 7); g.fill();
+  const tt = reduced ? 0 : t;
+  for (let k = 0; k < 7; k++){
+    const fx = x + 3 + k * 4.4, base = y + h - 5, hh = Math.round(9 + 7 * Math.abs(Math.sin(tt / 170 + k * 1.7)) + (k % 3 === 1 ? 4 : 0));
+    R(Math.round(fx), base - hh, 4, hh, '#e0433b');
+    R(Math.round(fx) + 1, base - Math.round(hh * .75), 3, Math.round(hh * .75), '#ff8a3d');
+    R(Math.round(fx) + 1, base - Math.round(hh * .4), 2, Math.round(hh * .4), '#ffcf4a');
+  }
+  R(x + 4, y + h - 5, w - 8, 3, '#6e4c36'); R(x + 6, y + h - 3, w - 12, 3, '#4a3214'); R(x + 8, y + h - 6, 4, 1, '#8a5a32'); R(x + w - 12, y + h - 6, 4, 1, '#8a5a32');
+  for (let k = 0; k < 4; k++){ const p = reduced ? k / 4 : ((t / 900) + k / 4) % 1; R(Math.round(x + 6 + hash(k * 7.7) * (w - 12) + Math.sin(p * 9 + k) * 2), Math.round(y + h - 8 - p * (h - 6)), 1, 1, p < .6 ? '#ffcf4a' : '#ff8a3d'); }
+}
 SC.hotte = t => {
   R(0, 0, SW, SH, '#2a1a1a'); for (let x = 0; x < SW; x += 16) R(x, 0, 8, 96, '#321f1f');
   R(0, 96, SW, 48, '#5e3e28'); for (let y = 96; y < SH; y += 6) R(0, y + 5, SW, 1, '#4a3020');
-  R(196, 50, 44, 46, '#3a2626'); R(200, 72, 36, 24, '#ff8a3d'); if (blink(t, 180)) R(206, 78, 24, 14, '#ffcf4a'); R(192, 46, 52, 6, '#6e4c36');
+  R(196, 50, 44, 46, '#3a2626'); hearth(200, 72, 36, 24, t); R(192, 46, 52, 6, '#6e4c36');
   for (let k = 0; k < 3; k++){ R(200 + k * 12, 52, 6, 9, '#e0433b'); R(200 + k * 12, 52, 6, 2, '#f4f1ea'); }
   R(30, 70, 70, 40, '#7a4a2a'); R(36, 60, 58, 14, '#8a5a32'); R(60, 56, 10, 6, '#5e3e28');
   const gifts = SP().gifts || [], G = gifts[LIVE.g] || FALLBACK.gifts[0], since = reduced ? 9999 : Date.now() - (LIVE.gAt || LIVE.at || 0), k = clamp01(since / 700);
-  for (let j = 0; j < Math.min(8, LIVE.g); j++){ const px = 112 + (j % 4) * 13, py = 87 - Math.floor(j / 4) * 10; R(px, py, 10, 9, GIFT_COLS[j % 6]); R(px + 4, py, 2, 9, '#f4f1ea'); }
+  // les cadeaux déjà votés s'empilent en pyramide (5, 4, 3, 2, 1) : 15 au plus
+  for (let j = 0, r = 0, k = 0; j < Math.min(15, LIVE.g); j++, k++){ if (k >= 5 - r){ r++; k = 0; } const px = Math.round(130 - (5 - r) * 13 / 2 + k * 13), py = 87 - r * 10; R(px, py, 10, 9, GIFT_COLS[j % 6]); R(px + 4, py, 2, 9, '#f4f1ea'); }
   const gx = 65 + (176 - 65) * k, gy = 64 - Math.sin(k * Math.PI) * 20 + k * 22;
   R(gx - 10, gy - 10, 20, 18, GIFT_COLS[LIVE.g % 6]); R(gx - 1, gy - 10, 2, 18, '#f4f1ea'); R(gx - 10, gy - 2, 20, 2, '#f4f1ea'); R(gx - 5, gy - 14, 4, 4, '#f4f1ea'); R(gx + 1, gy - 14, 4, 4, '#f4f1ea');
   if (k >= 1){
@@ -948,6 +1137,8 @@ SC.hotte = t => {
     T((up(G.s) + ' · CADEAU ' + (LIVE.g + 1) + '/' + gifts.length).slice(0, 52), SW / 2, 15, { s: 4, a: 'center', c: '#9ee6ff' });
     lines.forEach((l, j) => T(l, SW / 2, 23 + j * 7, { s: 4, a: 'center' }));
   }
+  // la saynète d'un cadeau (skit) : le membre entre à gauche, marche jusqu'à la cheminée en disant sa réplique, et s'y jette
+  if (G.skit && k >= 1) giftSkit(G.skit, since - 700, t);
   T("SANS L'IA, ON L'AURAIT FAIT ?", SW / 2, 106, { s: 5, a: 'center', c: '#ffcf4a', sh: '#000' });
   box(4, 115, SW - 8, 27);
   const votes = giftVotes(LIVE.g), mine = (myDoc().gv || {})[LIVE.g], tot = Math.max(1, votes.reduce((a, b) => a + b, 0));
@@ -998,6 +1189,7 @@ SC.boss = t => {
   const F = fight(), bob = reduced ? 0 : Math.round(Math.sin(t / 250) * 2);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(bx, 118, 30, 5, 0, 0, 7); g.fill();
   if (F.rem > 0) (BOSS[B.t] || BOSS.yeti)(Math.round(bx), 116 + bob, t);
+  if (F.rem > 0 && B.mus === 'sax') saxophone(Math.round(bx), 116 + bob, t);
   else { T('K.O. !', 64, 60, { s: 12, a: 'center', c: '#ffcf4a', sh: '#000' }); T('VICTOIRE DE ' + name, 64, 80, { s: 5, a: 'center', c: '#62d48e', sh: '#000' }); }
   hitFlash(64, 116);
   crowd(B.who, 9).forEach((L, i) => { const row = i < 5 ? 0 : 1; perso(172 + (i % 5) * 15 + row * 7, 100 + row * 8, 1, 0, L); });
@@ -1013,19 +1205,22 @@ SC.boss = t => {
   introBox(since, il1, il2);
 };
 
-const SANTA_PH = [['LE PÈRE NOËL', 'LA HOTTE DE TICKETS', 'IL RECULE !'], ['LE PÈRE NOËL', 'LE GEL DU 24 DÉCEMBRE', 'LA PROD DÉGÈLE !'], ['CLAUS-9000', 'LE MASQUE EST TOMBÉ', 'K.O. ! LA HOTTE S\'OUVRE']];
+const SANTA_PH = [['LE PÈRE NOËL', 'LA HOTTE DE TICKETS', 'IL RECULE !'], ['LE PÈRE NOËL', 'LA MEP DU 24 DÉCEMBRE', 'LE FREEZE TIENT !'], ['CLAUS-9000', 'LE MASQUE EST TOMBÉ', 'K.O. ! LA HOTTE S\'OUVRE']];
 SC.santa = t => {
   nightSky(t); R(20, 14, 16, 16, '#fff2c4'); roofs(); R(0, 92, SW, 52, 'rgba(7,11,31,.55)'); snowGround(116);
   const ph = Math.min(2, LIVE.ph | 0), P = SANTA_PH[ph], since = reduced ? 1e9 : Date.now() - (LIVE.bAt || LIVE.at || 0);
-  const l1 = ph === 0 ? 'LE PÈRE NOËL SAUVAGE APPARAÎT !' : ph === 1 ? 'IL GÈLE LA PROD !' : 'LA BARBE TOMBE… UN ROBOT !', l2 = ph === 0 ? 'HO HO HO… VOICI TON SCOPE.' : ph === 1 ? 'TAPEZ POUR FAIRE FONDRE LA GLACE.' : 'CLAUS-9000 : SCOPE CHARGÉ À 100 %.';
+  const l1 = ph === 0 ? 'LE PÈRE NOËL SAUVAGE APPARAÎT !' : ph === 1 ? 'IL VEUT UNE MEP LE 24 !' : 'LA BARBE TOMBE… UN ROBOT !', n0 = Math.round((((SP().santa || {}).phases || [])[0] || {}).hp || 0), l2 = ph === 0 ? (n0 ? 'HO HO HO… ' + n0 + ' TICKETS À LIVRER !' : 'HO HO HO… VOICI TES TICKETS !') : ph === 1 ? 'TAPEZ POUR PROTÉGER LE FREEZE.' : 'CLAUS-9000 : BACKLOG CHARGÉ À 100 %.';
   if (introFlash(since)) return;
   const F = fight(), slide = clamp01((since - 450) / 1200), bx = ph === 2 ? 80 : -40 + 120 * (1 - Math.pow(1 - slide, 3));
   const fol = crowd(null, 10);
+  if (ph === 1){ R(188, 66, 2, 34, '#6e4c36'); R(232, 66, 2, 34, '#6e4c36'); R(182, 48, 58, 22, '#05081f'); R(183, 49, 56, 20, '#e9e4d4'); T('FREEZE', 211, 51, { s: 6, a: 'center', c: '#3a6fc4' }); T('24/12 - 4/01', 211, 61, { s: 4, a: 'center', c: '#1b1626' }); }
   fol.forEach((L, i) => { const row = i % 2; perso(150 + Math.floor(i / 2) * 20 + row * 9, 118 + row * 10, 1, 0, L); });
-  if (ph === 1) fol.forEach((L, i) => { const row = i % 2, x = 150 + Math.floor(i / 2) * 20 + row * 9, y = 118 + row * 10; g.globalAlpha = .15 + .6 * F.ratio; R(x - 8, y - 28, 16, 30, '#bfe6ff'); R(x - 8, y - 28, 16, 2, '#ffffff'); g.globalAlpha = 1; });
+  if (ph === 1) fol.forEach((L, i) => { const row = i % 2, x = 150 + Math.floor(i / 2) * 20 + row * 9, y = 118 + row * 10; g.globalAlpha = .55; R(x - 8, y - 28, 16, 30, '#bfe6ff'); R(x - 8, y - 28, 16, 2, '#ffffff'); g.globalAlpha = 1; });
   if (ph === 0 && F.rem > 0 && !reduced) for (let k = 0; k < 4; k++){ const p = ((t / 900) + k / 4) % 1, x = bx - 30 + p * 170, y = 70 - Math.sin(p * Math.PI) * 30 + k * 4; R(x, y, 7, 9, '#e9e4d4'); R(x + 1, y + 2, 5, 1, '#3d4678'); }
+  // phase 2 : le Père Noël brandit un bouton « MEP » ; la glace protège l'équipe et la pancarte (plus haut) dit jusqu'à quand dure le freeze
   if (F.rem > 0) big(bx, 124, ph === 2 ? 1 : 1.25, () => (ph === 2 ? clausBot : santaEvil)(0, 0, t));
-  else { T(P[2], 70, 58, { s: 7, a: 'center', c: '#ffcf4a', sh: '#000' }); if (ph === 2) T('ELLE CONTIENT VOS VŒUX 2027', 70, 72, { s: 4, a: 'center', c: '#62d48e', sh: '#000' }); }
+  if (ph === 1 && F.rem > 0){ const mx = Math.round(bx + 26), on = blink(t, 300); R(mx, 66, 16, 5, '#3a3a46'); R(mx + 2, 60, 12, 6, on ? '#ff4d6d' : '#b02a3a'); R(mx + 4, 61, 4, 1, '#ffb3bf'); T('MEP', mx + 8, 52, { s: 4, a: 'center', c: on ? '#ff4d6d' : '#ffcf4a', sh: '#000' }); }
+  else { T(P[2], 70, 58, { s: 7, a: 'center', c: '#ffcf4a', sh: '#000' }); if (ph === 2) T('ELLE CONTIENT VOS VŒUX 2027', 70, 72, { s: 4, a: 'center', c: '#62d48e', sh: '#000' }); if (ph === 1) T('PROCHAINE MEP LE 4 JANVIER', 70, 72, { s: 4, a: 'center', c: '#62d48e', sh: '#000' }); }
   hitFlash(bx, 110);
   hpBar(P[0], F, 'PHASE ' + (ph + 1) + '/3');
   T(ph === 0 ? up(SP().santa.l).slice(0, 26) : P[1], 130, 32, { s: 4, c: '#9ee6ff' });
@@ -1097,8 +1292,33 @@ SC.write = t => {
     const m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
     T(left > 0 ? m + ':' + String(sec).padStart(2, '0') : 'STOP !', hx, hy + 8, { s: 5, a: 'center', c: left > 0 ? '#ffffff' : '#ff6b6b', sh: '#000' });
   }
-  drawWalkers(t);
+  const spots = {}, snows = snowAll(), hits = {};
+  for (const x of snows) hits[x.to] = (hits[x.to] || 0) + 1;
+  drawWalkers(t, w => { spots[w.by] = { x: w.x, y: w.y }; if (hits[w.by]){ R(w.x + 10, w.y - 26, 5, 5, '#cfe8ff'); R(w.x + 10, w.y - 26, 5, 1, '#ffffff'); T('×' + hits[w.by], w.x + 16, w.y - 26, { s: 4, c: '#cfe8ff', sh: '#000' }); } });
+  // les boules de neige : de celui qui lance vers sa cible, puis l'impact et la phrase
+  if (snowSeen === null) snowSeen = new Set(snows.map(x => x.from + ':' + x.at));
+  for (const x of snows){ const k = x.from + ':' + x.at; if (!snowSeen.has(k)){ snowSeen.add(k); snowFlights.push({ from: x.from, to: x.to, start: Date.now() }); SFX.step(); } }
+  snowFlights = snowFlights.filter(f => Date.now() - f.start < 3600);
+  for (const f of snowFlights){
+    const e = Date.now() - f.start, k = clamp01(e / 800), a = spots[f.from] || { x: 20, y: 120 }, b = spots[f.to] || { x: 128, y: 120 };
+    if (k < 1){ const x = a.x + (b.x - a.x) * k, y = a.y - 26 + (b.y - a.y) * k - Math.sin(Math.PI * k) * 28; R(Math.round(x) - 2, Math.round(y) - 2, 5, 5, '#ffffff'); R(Math.round(x) - 1, Math.round(y) - 3, 3, 1, '#ffffff'); R(Math.round(x) + 1, Math.round(y), 2, 2, '#cfe8ff'); continue; }
+    if (!f.boom){ f.boom = true; snowHit(); }
+    if (e < 1300) for (let i = 0; i < 8; i++){ const an = i * .8, r = 3 + (e - 800) / 40; R(Math.round(b.x + Math.cos(an) * r), Math.round(b.y - 18 + Math.sin(an) * r * .7), 2, 2, '#ffffff'); }
+    const txt = (first(nameOf(f.from)) + ' fait sucer un glaçon à ' + first(nameOf(f.to)) + ' !').toUpperCase(), ls = wrap(txt, 40, 2), w = Math.max(...ls.map(l => l.length)) * 4 + 8, h = ls.length * 7 + 5;
+    R(128 - w / 2, 84, w, h, '#05081f'); R(128 - w / 2 + 1, 85, w - 2, h - 2, '#cfe8ff'); ls.forEach((l, j) => T(l, 128, 87 + j * 7, { s: 4, a: 'center', c: '#1b1626' }));
+  }
 };
+// le « paf » d'une boule de neige : un souffle de bruit filtré, bref
+function snowHit(){
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    if (!MUSIC.noise){ const b = actx.createBuffer(1, Math.floor(actx.sampleRate * .3), actx.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; MUSIC.noise = b; }
+    const t0 = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), v = actx.createGain();
+    f.type = 'lowpass'; f.frequency.value = 900; src.buffer = MUSIC.noise; v.gain.setValueAtTime(.35, t0); v.gain.exponentialRampToValueAtTime(.001, t0 + .18);
+    src.connect(f).connect(v).connect(actx.destination); src.start(t0); src.stop(t0 + .2);
+  } catch {}
+}
 
 function revealOrder(){
   const all = [];
@@ -1242,7 +1462,12 @@ SC.tavern = t => {
   else if (!QL.length) T("L'HÔTE ÉCRIT LES QUÊTES…", 128, 44, { s: 5, a: 'center', c: '#1b1626' });
   if (QL.length > 4) T('+' + (QL.length - 4), 210, 80, { s: 4, a: 'right', c: '#1b1626' });
   xmasTree(20, 98, 44, t); garland(89, t, 40, 216); R(232, 0, 1, 10, '#6e4c36'); R(228, 10, 9, 6, '#3f9e5c'); R(231, 15, 2, 2, '#e0433b'); R(234, 14, 2, 2, '#e0433b');
-  R(196, 100, 56, 16, '#7a5134'); R(196, 100, 56, 3, '#a8703f'); duck(224, 100, false); R(206, 94, 5, 6, '#efe9d8');
+  R(196, 100, 56, 16, '#7a5134'); R(196, 100, 56, 3, '#a8703f'); R(206, 94, 5, 6, '#efe9d8');
+  // le canard du comptoir : quand quelqu'un passe dessous, il fait coin (le son, chez celui qui passe)
+  const under = w => w.x >= 212 && w.x <= 242 && w.y >= 122, anyUnder = walkers(t).some(under), meUnder = under(me);
+  if (meUnder && performance.now() - quackAt > 1800){ quackAt = performance.now(); SFX.quack(); }
+  duck(224, 100, anyUnder && blink(t, 150));
+  if (anyUnder){ R(200, 74, 30, 11, '#ffffff'); R(222, 85, 3, 3, '#ffffff'); T('COIN !', 215, 77, { s: 4, a: 'center', c: '#1b1626' }); }
   drawWalkers(t, w => { const n = (w.me ? myDoc().quests : (PL[w.by] || {}).quests) || []; if (n.length && !w.em && !w.ty){ R(w.x - 4, w.y - 40, 8, 9, '#f3e6c0'); T('!', w.x, w.y - 39, { s: 6, a: 'center', c: '#e8504a' }); } });
 };
 function questTakers(){
@@ -1260,6 +1485,43 @@ const thanksAll = () => {
 };
 const wordOf = id => str(((id === (uid || 'moi') ? myDoc() : PL[id]) || {}).word, 24);
 let coinSeen = null, coinFlights = [];
+// les boules de neige (écran « Écrire en secret ») : chacun garde ses 12 derniers lancers dans son document, { to, at }
+const snowAll = () => {
+  const out = [];
+  for (const [id, d] of Object.entries(PL)){ const list = id === (uid || 'moi') ? (myDoc().snow || []) : (d && Array.isArray(d.snow) ? d.snow : []); for (const x of list.slice(0, 12)) if (x && x.to) out.push({ from: id, to: str(x.to, 80), at: num(x.at, 0, 1e15, 0) }); }
+  if (!PL[uid || 'moi']) for (const x of (myDoc().snow || [])) out.push({ from: uid || 'moi', to: x.to, at: x.at });
+  return out.sort((a, b) => a.at - b.at);
+};
+let snowSeen = null, snowFlights = [];
+function tossSnow(to){
+  if (!canWrite || !to || to === (uid || 'moi')) return;
+  savePlayer({ snow: (myDoc().snow || []).slice(-11).concat([{ to, at: Date.now() }]) });
+}
+// le visiteur du coin du feu (visitor dans year/data) : il entre, passe l'aspirateur sur le tapis pendant une minute en disant sa phrase, repart,
+// revient 30 s plus tard ; réglé sur l'horloge, donc au même moment chez tout le monde
+function vacuumVisitor(V, t){
+  const c = Date.now() % 90000;
+  if (c >= 60000) return;
+  let x, d = 2, f = step(t);
+  if (c < 3000) x = -12 + (100 + 12) * (c / 3000);
+  else if (c < 57000){ const p = (c - 3000) / 3200; x = 128 + Math.sin(p * Math.PI) * 44 * (reduced ? 0 : 1); d = Math.cos(p * Math.PI) >= 0 ? 2 : 1; f = step(t * .7); }
+  else { x = 172 + (270 - 172) * ((c - 57000) / 3000); }
+  x = Math.round(x); const y = 130;
+  // l'aspirateur, devant lui : le corps sur roulettes et le manche jusqu'à sa main
+  const dir = d === 2 ? 1 : -1, vx = x + dir * 13;
+  R(vx - 4, y - 6, 8, 5, '#c8433d'); R(vx - 4, y - 6, 8, 1, '#e8706a'); R(vx - 3, y - 1, 2, 2, '#17151f'); R(vx + 1, y - 1, 2, 2, '#17151f');
+  for (let k = 0; k < 4; k++) R(Math.round(x + dir * (5 + k * 2)), y - 12 + k * 2, 2, 1, '#3a3a46');
+  perso(x, y, d, f, V.look);
+  if (V.glasses){ const ox = x - 6, oy = y - 23, G = (px, py, w, h) => R(ox + (d === 2 ? 12 - px - w : px), oy + py, w, h, '#17151f'); G(2, 6, 4, 1); G(2, 7, 1, 2); G(5, 7, 1, 2); }
+  if (c > 3000 && c < 57000 && !reduced) for (let k = 0; k < 3; k++){ const p = ((t / 500) + k / 3) % 1; R(Math.round(vx - dir * (4 + p * 10)), Math.round(y - 3 - p * 8), 1, 1, '#fff2b8'); }
+  // sa phrase, 5 s sur 8 pendant qu'il est là
+  if (V.say && c > 2000 && c < 58000 && (c % 8000) < 5000){
+    const ls = wrap(up(V.say), 16, 3), w = Math.max(...ls.map(l => l.length)) * 4 + 8, h = ls.length * 7 + 5, bx = Math.max(2, Math.min(SW - w - 2, x - w / 2)), by = y - 34 - h;
+    R(bx, by, w, h, '#05081f'); R(bx + 1, by + 1, w - 2, h - 2, '#ffffff'); R(x - 1, by + h, 3, 3, '#ffffff');
+    ls.forEach((l, j) => T(l, bx + w / 2, by + 3 + j * 7, { s: 4, a: 'center', c: '#e0433b' }));
+  }
+  T(up(V.name).slice(0, 10), x, y + 3, { s: 3, a: 'center', c: '#ffffff', sh: '#000' });
+}
 SC.save = t => {
   // la maison : papier peint, cheminée, sapin, fenêtre sous la neige
   R(0, 0, SW, 112, '#5a2a24'); for (let x = 0; x < SW; x += 16){ R(x, 0, 2, 112, '#4e231f'); for (let y = 6; y < 104; y += 16) R(x + 8, y, 2, 2, '#7a3a30'); }
@@ -1278,6 +1540,7 @@ SC.save = t => {
   garland(44, t, 90, 166);
   xmasTree(36, 110, 60, t); giftBox(14, 102, false, '#3a6fc4'); giftBox(48, 104, false, '#e0433b');
   g.fillStyle = '#7a2a2a'; g.beginPath(); g.ellipse(128, 128, 62, 9, 0, 0, 7); g.fill(); g.fillStyle = '#9a3a3a'; g.beginPath(); g.ellipse(128, 128, 50, 6, 0, 0, 7); g.fill();
+  if (SP().visitor) vacuumVisitor(SP().visitor, t);
   box(30, 4, 196, 30);
   const rc = recap();
   T('AU COIN DU FEU', 128, 9, { s: 6, a: 'center', c: '#62d48e' });
@@ -1432,6 +1695,7 @@ let prevT = performance.now();
 function frame(t){
   const dt = Math.min(.05, (t - prevT) / 1000); prevT = t;
   if (me.sc !== LIVE.step) enterScene();
+  battleMusic(cur().k === 'boss' ? ((SP().bosses || [])[LIVE.b] || {}).mus || 'battle' : '');
   stepMe(dt); sendPresence();
   for (const o of others.values()){ const dx = o.tx - o.x, dy = o.ty - o.y; if (Math.hypot(dx, dy) > 80){ o.x = o.tx; o.y = o.ty; } else { const k = Math.min(1, dt * 12); o.x += dx * k; o.y += dy * k; } o.walking = o.mv || Math.hypot(dx, dy) > .6; }
   fit(); g = cv.getContext('2d'); g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, SW, SH);
@@ -1600,7 +1864,7 @@ function checkYear(raw){
     if (!Number.isInteger(x.ok) || x.ok < 0 || x.ok > 3) return { err: q + 'il manque la bonne réponse (ok entre 0 et 3).' };
   }
   if (!O(d.ai) || !A(d.ai.pts) || !d.ai.pts.length || d.ai.pts.some(v => typeof v !== 'number')) return { err: 'Le traîneau (ai.pts) : il faut les points de chaque sprint.' };
-  if (!A(d.gifts) || !d.gifts.length || d.gifts.length > 12 || d.gifts.some(x => !x || !S(x.n))) return { err: 'La hotte (gifts) : de 1 à 12 cadeaux, chacun avec son nom (n).' };
+  if (!A(d.gifts) || !d.gifts.length || d.gifts.length > 16 || d.gifts.some(x => !x || !S(x.n))) return { err: 'La hotte (gifts) : de 1 à 16 cadeaux, chacun avec son nom (n).' };
   if (!A(d.bosses) || !d.bosses.length || d.bosses.length > 12) return { err: 'Les boss (bosses) : de 1 à 12.' };
   for (let i = 0; i < d.bosses.length; i++){ const x = d.bosses[i]; if (!x || !S(x.who) || !BOSS_KINDS.includes(x.t) || !S(x.n)) return { err: 'Boss ' + (i + 1) + ' : il manque son membre (who), son type (t) ou son nom (n).' }; }
   if (!O(d.santa) || !A(d.santa.phases) || d.santa.phases.length !== 3 || d.santa.phases.some(x => !x || !(x.hp > 0) || !(x.hits > 0))) return { err: 'Le Père Noël (santa.phases) : il faut 3 phases, chacune avec ses points de vie (hp) et ses coups (hits).' };
@@ -1623,7 +1887,7 @@ function snapshotRequest(){
     action: 'pixel_noel_year',
     artifact: ARTIFACT_URL,
     task: "Prépare les données de l'année pour la rétro Pixel Noël : lis Jira (changelogs de l'année) et GitHub (PR fusionnées des dépôts de la config), puis écris year/data et team/roster de l'artefact avec ArtifactData (set). Montre d'abord les boss et les fiches à l'hôte, qui les valide.",
-    format: "{name:'2026', company:'', advent:[12 x {l1,l2,t}], quiz:[{q1,q2,a:[4],ok,fact,more}], ai:{labels:[n° de sprint], pts:[points], devs:[développeurs], claude:[{i,v}] (% de PR co-signées), at:index du premier sprint avec IA, head, legend, stats:[{v,l}], note}, gifts:[{n,s,t}], bosses:[{who:clé du membre, t:" + BOSS_KINDS.join('|') + ", n, s, hp, hits, crit}], weak:[clés qui ne font qu'un point de dégât], santa:{l, phases:[3 x {hp, hits}]}, sheets:{clé:{real:[{v,l}], fun:[{v,l}], trophy}}, team:{people:[...]}}",
+    format: "{name:'2026', company:'', trip:'prénom du joueur qui trébuche à l’écran titre (facultatif)', tripMsg:'ce qu’il dit en tombant', visitor:{name, look, glasses, say} (facultatif : passe l’aspirateur au coin du feu, 1 min sur 1 min 30), advent:[12 x {l1,l2,t}], quiz:[{q1,q2,a:[4],ok,fact,more}], ai:{labels:[n° de sprint], pts:[points], devs:[développeurs], claude:[{i,v}] (% de PR co-signées, si cpts manque), cpts:[points des tickets faits avec Claude, par sprint], prev:[points de l'année d'avant, sprint par sprint], prevName:'2025', at:index du premier sprint avec IA, head, legend, stats:[{v,l}], note}, gifts:[{n,s,t, skit:{who:clé du membre ou liste de 4 au plus, says:[leurs répliques, dans l’ordre], cut:true si la réplique est coupée par le plongeon, load:true pour se figer sous une roue de chargement} (facultatif : ils entrent à gauche et se jettent dans le feu)}], bosses:[{who:clé du membre, t:" + BOSS_KINDS.join('|') + ", n, s, hp, hits, crit, mus:battle|sax (musique du combat, facultatif)}], weak:[clés qui ne font qu'un point de dégât], santa:{l, phases:[3 x {hp, hits}]}, sheets:{clé:{real:[{v,l}], fun:[{v,l}], trophy}}, team:{people:[...]}}",
   };
 }
 async function refreshSnapCan(){
@@ -1646,7 +1910,7 @@ async function copySnapshot(){
   catch { snapState = 'Copie impossible ici : demande à Claude Code « prépare les données de Pixel Noël ».'; }
   renderPanel();
 }
-let wordDraft = null, coinDraft = { to: '', msg: '' };
+let wordDraft = null, coinDraft = { to: '', msg: '' }, snowDraft = '';
 let draft = { b: 0, text: '' }, questDraft = { text: '', xp: 200 }, mailOpen = false, confirmReset = false;
 function h2(s){ return el('h2', { text: s }); }
 function weatherPick(key){
@@ -1688,7 +1952,7 @@ function renderPanel(){
         if (snapCan === null){ snapCan = 'wait'; refreshSnapCan(); }
         const direct = ['available', 'available_if_summoned', 'available_if_opened'].includes(snapCan);
         f.append(el('div', { style: 'height:8px' }), el('button', { class: 'chip-btn', type: 'button', text: direct ? '🧠 Ou préparer avec Claude' : '📋 Ou copier la demande pour Claude', onclick: sendSnapshot }),
-          snapState ? el('p', { class: 'note', text: snapState }) : null, el('div', { style: 'height:10px' }));
+          snapState ? el('p', { class: 'note', text: snapState }) : '', el('div', { style: 'height:10px' }));
       }
       if (oldGame()){
         const nCards = Object.values(ALLSEC).reduce((a, d) => a + (d && Array.isArray(d.cards) ? d.cards.length : 0), 0), nPl = Object.keys(PL).filter(id => PL[id] && (PL[id].k || PL[id].coinAt)).length;
@@ -1732,7 +1996,7 @@ function renderPanel(){
     if ((A.stats || []).length){ const ul2 = el('ul', { class: 'list' }); A.stats.forEach(([v, l]) => ul2.append(el('li', {}, el('b', { class: 'pts', text: v }), el('span', { class: 'grow', text: l })))); f.append(ul2); }
   } else if (s.k === 'hotte'){
     const gifts = SP().gifts || [], G = gifts[LIVE.g] || FALLBACK.gifts[0], mine = (myDoc().gv || {})[LIVE.g], votes = giftVotes(LIVE.g);
-    f.append(h2('CADEAU ' + (LIVE.g + 1) + '/' + gifts.length + ' · ' + up(G.n)), el('p', { class: 'lbl', text: G.s }), G.t ? el('p', { class: 'muted', text: G.t }) : null);
+    f.append(h2('CADEAU ' + (LIVE.g + 1) + '/' + gifts.length + ' · ' + up(G.n)), el('p', { class: 'lbl', text: G.s }), G.t ? el('p', { class: 'muted', text: G.t }) : '');
     f.append(el('p', { text: "Sans l'IA, on l'aurait fait ? Ton choix est anonyme, seuls les totaux s'affichent." }));
     const grid = el('div', { class: 'stack' });
     GIFT_VOTES.forEach(([e, , l], i) => grid.append(el('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(mine === i), disabled: !canWrite, text: e + ' ' + l + ' · ' + votes[i], onclick: () => voteGift(i) })));
@@ -1805,6 +2069,11 @@ function renderPanel(){
       draft.text = ''; me.typing = false; SFX.coin(); saveSecret(); savePlayer({ nCards: [0, 1, 2].map(i => MYSEC.cards.filter(c => c.b === i).length) });
     } });
     f.append(el('div', { class: 'stack' }, brow, ta, add));
+    // la pause boule de neige
+    const tgts = team().filter(p => p.id !== (uid || 'moi'));
+    const ssel = el('select', { id: 'snowTo', 'aria-label': 'Sur qui' }); ssel.append(el('option', { value: '', text: 'À qui ?' })); tgts.forEach(p => { const o = el('option', { value: p.id, text: nameOf(p.id) }); if (p.id === snowDraft) o.selected = true; ssel.append(o); });
+    ssel.addEventListener('change', () => { snowDraft = ssel.value; });
+    f.append(el('div', { style: 'height:14px' }), h2('❄️ FAIRE SUCER UN GLAÇON À…'), el('div', { class: 'stack' }, ssel, el('button', { class: 'btn', type: 'button', disabled: !canWrite || !tgts.length, text: '❄️ Lancer la boule de neige', onclick: () => { if (snowDraft) tossSnow(snowDraft); } })));
     if (MYSEC.cards.length){
       const ul = el('ul', { class: 'list' });
       MYSEC.cards.forEach(c => ul.append(el('li', {}, el('span', { class: 'dot b' + c.b }), el('span', { class: 'grow', text: c.text }), el('button', { class: 'chip-btn', type: 'button', 'aria-label': 'Retirer cette carte', text: '✕', onclick: () => { MYSEC = { cards: MYSEC.cards.filter(x => x.id !== c.id) }; saveSecret(); savePlayer({ nCards: [0, 1, 2].map(i => MYSEC.cards.filter(x => x.b === i).length) }); } }))));
@@ -2009,12 +2278,12 @@ function normYear(d){
   const sheets = {};
   for (const [k, v] of Object.entries(obj(d.sheets)).slice(0, 16)){ const o = obj(v); sheets[str(k, 40)] = { real: arr(o.real).slice(0, 6).map(x => vl(x, 160)), fun: arr(o.fun).slice(0, 6).map(x => vl(x, 160)), trophy: str(o.trophy, 60) }; }
   return {
-    ex: !!d.ex, company: str(d.company, 16), name: str(d.name, 12) || 'ANNÉE',
+    ex: !!d.ex, visitor: d.visitor && typeof d.visitor === 'object' && d.visitor.name ? { name: str(d.visitor.name, 20), look: normLook(d.visitor.look), glasses: !!d.visitor.glasses, say: str(d.visitor.say, 60) } : null, trip: str(d.trip, 20), tripMsg: str(d.tripMsg, 20), company: str(d.company, 16), name: str(d.name, 12) || 'ANNÉE',
     advent: arr(d.advent).slice(0, 12).map(x => [str(x && x.l1, 30), str(x && x.l2, 30), str(x && x.t, 320)]),
     quiz: arr(d.quiz).slice(0, 8).map(x => ({ q: Array.isArray(x.q) ? x.q.map(v => str(v, 60)) : [str(x.q1, 60), str(x.q2, 60)], a: arr(x.a).slice(0, 4).map(v => str(v, 20)), ok: idx(x.ok, 4), fact: str(x.fact, 60), more: str(x.more, 300) })),
-    ai: { labels: arr(ai.labels).slice(0, 40).map(v => str(String(v), 4)), pts: arr(ai.pts).slice(0, 40).map(v => num(v, 0, 999, 0)), devs: arr(ai.devs).slice(0, 40).map(v => Math.round(num(v, 0, 12, 0))), claude, at: Math.round(num(ai.at, 0, 40, 0)), head: str(ai.head, 30), legend: str(ai.legend, 30), stats: arr(ai.stats).slice(0, 6).map(x => vl(x, 90)), note: str(ai.note, 300) },
-    gifts: arr(d.gifts).slice(0, 12).map(x => ({ n: str(x && x.n, 22), s: str(x && x.s, 60), t: str(x && x.t, 160) })),
-    bosses: arr(d.bosses).slice(0, 12).map(x => ({ who: str(x && x.who, 40), t: BOSS[x && x.t] ? x.t : 'yeti', n: str(x && x.n, 34), s: str(x && x.s, 100), pv: str(x && x.pv, 16), hp: Math.round(num(x && x.hp, 1, 1e6, 1000)), hits: Math.round(num(x && x.hits, 1, 1000, 10)), crit: !!(x && x.crit) })),
+    ai: { labels: arr(ai.labels).slice(0, 40).map(v => str(String(v), 4)), pts: arr(ai.pts).slice(0, 40).map(v => num(v, 0, 999, 0)), devs: arr(ai.devs).slice(0, 40).map(v => Math.round(num(v, 0, 12, 0))), claude, cpts: arr(ai.cpts).slice(0, 40).map(v => num(v, 0, 999, 0)), prev: arr(ai.prev).slice(0, 40).map(v => num(v, 0, 999, 0)), prevName: str(ai.prevName, 4), at: Math.round(num(ai.at, 0, 40, 0)), head: str(ai.head, 30), legend: str(ai.legend, 30), stats: arr(ai.stats).slice(0, 6).map(x => vl(x, 90)), note: str(ai.note, 300) },
+    gifts: arr(d.gifts).slice(0, 16).map(x => ({ n: str(x && x.n, 22), s: str(x && x.s, 60), t: str(x && x.t, 160), skit: (who => who.length ? { who, says: [].concat(x.skit.says || x.skit.say || []).slice(0, 4).map(v => str(v, 90)), cut: !!x.skit.cut, load: !!x.skit.load } : null)(x && x.skit ? [].concat(x.skit.who || []).map(k => str(k, 40)).filter(Boolean).slice(0, 4) : []) })),
+    bosses: arr(d.bosses).slice(0, 12).map(x => ({ who: str(x && x.who, 40), t: BOSS[x && x.t] ? x.t : 'yeti', n: str(x && x.n, 34), s: str(x && x.s, 100), pv: str(x && x.pv, 16), hp: Math.round(num(x && x.hp, 1, 1e6, 1000)), hits: Math.round(num(x && x.hits, 1, 1000, 10)), crit: !!(x && x.crit), mus: TRACKS[x && x.mus] ? x.mus : '' })),
     weak: arr(d.weak).slice(0, 12).map(v => str(v, 40)),
     santa: { l: str(obj(d.santa).l, 26) || 'TICKETS', phases: [0, 1, 2].map(i => { const P = obj(arr(obj(d.santa).phases)[i]); return { hp: Math.round(num(P.hp, 1, 1e7, [551, 3000, 50000][i])), hits: Math.round(num(P.hits, 1, 5000, [551, 30, 500][i])) }; }) },
     sheets,
