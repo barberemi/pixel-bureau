@@ -1069,15 +1069,19 @@ function giftSkit(sk, e, t){
   // un ou plusieurs membres (who), en file à une demi-seconde d'écart ; chacun dit sa réplique (says) à son tour, le temps de la lire
   // (2,2 s au moins, 45 ms par lettre) ; la marche dure le temps du dialogue ; « POUF ! » après le dernier plongeon
   const says = sk.says || [], jump = 450, gap = 500, who = sk.who, n = who.length;
-  const dur = says.map(v => v ? Math.max(2200, v.length * 45) : 0), walk = Math.max(2600, 500 + dur.reduce((a, b) => a + b, 0));
+  const dur = says.map(v => v ? Math.max(2200, v.length * 45) : 0), pause = sk.load ? 2200 : 0, walk = Math.max(2600, 500 + dur.reduce((a, b) => a + b, 0)) + pause;
+  // load : au milieu du chemin, il se fige sous une roue de chargement, puis « F5 » et il repart
+  const mt = walk - pause, p0 = mt * .45, at = ei => ei < p0 ? ei : ei < p0 + pause ? p0 : ei - pause;
   if (e < 0) return;
   if (e < walk) giftSkit.burnt = new Set();
   who.forEach((k, i) => {
     const L = lookOf(k), ei = e - i * gap;
     if (ei < 0) return;
     if (ei < walk){
-      const x = -10 + (196 - -10) * (ei / walk);
-      perso(x, 102, 2, step(t + i * 90), L);
+      const stuck = pause && ei >= p0 && ei < p0 + pause, x = -10 + (196 - -10) * (at(ei) / mt);
+      perso(x, 102, 2, stuck ? 0 : step(t + i * 90), L);
+      if (stuck){ const a = (reduced ? 0 : t / 90) % 8; for (let k = 0; k < 8; k++){ const an = k * Math.PI / 4; R(Math.round(x + Math.cos(an) * 6) - 1, Math.round(64 + Math.sin(an) * 6) - 1, 2, 2, (k - Math.floor(a) + 8) % 8 < 3 ? '#ffffff' : '#6d7380'); } }
+      else if (pause && ei >= p0 + pause && ei < p0 + pause + 500) T('F5 !', x, 58, { s: 5, a: 'center', c: '#62d48e', sh: '#000' });
       let acc = 300, turn = -1; dur.forEach((d, j) => { if (e >= acc && e < acc + d) turn = j; acc += d; });
       let say = says.filter(Boolean).length > 1 ? (turn === i ? says[i] : '') : (i === 0 ? says[0] : '');
       // cut : la réplique s'écrit lettre à lettre et la dernière tombe pile au saut, il n'a pas le temps de finir
@@ -1882,7 +1886,7 @@ function snapshotRequest(){
     action: 'pixel_noel_year',
     artifact: ARTIFACT_URL,
     task: "Prépare les données de l'année pour la rétro Pixel Noël : lis Jira (changelogs de l'année) et GitHub (PR fusionnées des dépôts de la config), puis écris year/data et team/roster de l'artefact avec ArtifactData (set). Montre d'abord les boss et les fiches à l'hôte, qui les valide.",
-    format: "{name:'2026', company:'', trip:'prénom du joueur qui trébuche à l’écran titre (facultatif)', tripMsg:'ce qu’il dit en tombant', visitor:{name, look, glasses, say} (facultatif : passe l’aspirateur au coin du feu, 1 min sur 1 min 30), advent:[12 x {l1,l2,t}], quiz:[{q1,q2,a:[4],ok,fact,more}], ai:{labels:[n° de sprint], pts:[points], devs:[développeurs], claude:[{i,v}] (% de PR co-signées, si cpts manque), cpts:[points des tickets faits avec Claude, par sprint], prev:[points de l'année d'avant, sprint par sprint], prevName:'2025', at:index du premier sprint avec IA, head, legend, stats:[{v,l}], note}, gifts:[{n,s,t, skit:{who:clé du membre ou liste de 4 au plus, says:[leurs répliques, dans l’ordre], cut:true si la réplique est coupée par le plongeon} (facultatif : ils entrent à gauche et se jettent dans le feu)}], bosses:[{who:clé du membre, t:" + BOSS_KINDS.join('|') + ", n, s, hp, hits, crit, mus:battle|sax (musique du combat, facultatif)}], weak:[clés qui ne font qu'un point de dégât], santa:{l, phases:[3 x {hp, hits}]}, sheets:{clé:{real:[{v,l}], fun:[{v,l}], trophy}}, team:{people:[...]}}",
+    format: "{name:'2026', company:'', trip:'prénom du joueur qui trébuche à l’écran titre (facultatif)', tripMsg:'ce qu’il dit en tombant', visitor:{name, look, glasses, say} (facultatif : passe l’aspirateur au coin du feu, 1 min sur 1 min 30), advent:[12 x {l1,l2,t}], quiz:[{q1,q2,a:[4],ok,fact,more}], ai:{labels:[n° de sprint], pts:[points], devs:[développeurs], claude:[{i,v}] (% de PR co-signées, si cpts manque), cpts:[points des tickets faits avec Claude, par sprint], prev:[points de l'année d'avant, sprint par sprint], prevName:'2025', at:index du premier sprint avec IA, head, legend, stats:[{v,l}], note}, gifts:[{n,s,t, skit:{who:clé du membre ou liste de 4 au plus, says:[leurs répliques, dans l’ordre], cut:true si la réplique est coupée par le plongeon, load:true pour se figer sous une roue de chargement} (facultatif : ils entrent à gauche et se jettent dans le feu)}], bosses:[{who:clé du membre, t:" + BOSS_KINDS.join('|') + ", n, s, hp, hits, crit, mus:battle|sax (musique du combat, facultatif)}], weak:[clés qui ne font qu'un point de dégât], santa:{l, phases:[3 x {hp, hits}]}, sheets:{clé:{real:[{v,l}], fun:[{v,l}], trophy}}, team:{people:[...]}}",
   };
 }
 async function refreshSnapCan(){
@@ -2277,7 +2281,7 @@ function normYear(d){
     advent: arr(d.advent).slice(0, 12).map(x => [str(x && x.l1, 30), str(x && x.l2, 30), str(x && x.t, 320)]),
     quiz: arr(d.quiz).slice(0, 8).map(x => ({ q: Array.isArray(x.q) ? x.q.map(v => str(v, 60)) : [str(x.q1, 60), str(x.q2, 60)], a: arr(x.a).slice(0, 4).map(v => str(v, 20)), ok: idx(x.ok, 4), fact: str(x.fact, 60), more: str(x.more, 300) })),
     ai: { labels: arr(ai.labels).slice(0, 40).map(v => str(String(v), 4)), pts: arr(ai.pts).slice(0, 40).map(v => num(v, 0, 999, 0)), devs: arr(ai.devs).slice(0, 40).map(v => Math.round(num(v, 0, 12, 0))), claude, cpts: arr(ai.cpts).slice(0, 40).map(v => num(v, 0, 999, 0)), prev: arr(ai.prev).slice(0, 40).map(v => num(v, 0, 999, 0)), prevName: str(ai.prevName, 4), at: Math.round(num(ai.at, 0, 40, 0)), head: str(ai.head, 30), legend: str(ai.legend, 30), stats: arr(ai.stats).slice(0, 6).map(x => vl(x, 90)), note: str(ai.note, 300) },
-    gifts: arr(d.gifts).slice(0, 16).map(x => ({ n: str(x && x.n, 22), s: str(x && x.s, 60), t: str(x && x.t, 160), skit: (who => who.length ? { who, says: [].concat(x.skit.says || x.skit.say || []).slice(0, 4).map(v => str(v, 90)), cut: !!x.skit.cut } : null)(x && x.skit ? [].concat(x.skit.who || []).map(k => str(k, 40)).filter(Boolean).slice(0, 4) : []) })),
+    gifts: arr(d.gifts).slice(0, 16).map(x => ({ n: str(x && x.n, 22), s: str(x && x.s, 60), t: str(x && x.t, 160), skit: (who => who.length ? { who, says: [].concat(x.skit.says || x.skit.say || []).slice(0, 4).map(v => str(v, 90)), cut: !!x.skit.cut, load: !!x.skit.load } : null)(x && x.skit ? [].concat(x.skit.who || []).map(k => str(k, 40)).filter(Boolean).slice(0, 4) : []) })),
     bosses: arr(d.bosses).slice(0, 12).map(x => ({ who: str(x && x.who, 40), t: BOSS[x && x.t] ? x.t : 'yeti', n: str(x && x.n, 34), s: str(x && x.s, 100), pv: str(x && x.pv, 16), hp: Math.round(num(x && x.hp, 1, 1e6, 1000)), hits: Math.round(num(x && x.hits, 1, 1000, 10)), crit: !!(x && x.crit), mus: TRACKS[x && x.mus] ? x.mus : '' })),
     weak: arr(d.weak).slice(0, 12).map(v => str(v, 40)),
     santa: { l: str(obj(d.santa).l, 26) || 'TICKETS', phases: [0, 1, 2].map(i => { const P = obj(arr(obj(d.santa).phases)[i]); return { hp: Math.round(num(P.hp, 1, 1e7, [551, 3000, 50000][i])), hits: Math.round(num(P.hits, 1, 5000, [551, 30, 500][i])) }; }) },
