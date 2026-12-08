@@ -1066,12 +1066,14 @@ function giftVotes(i){
 }
 function voteGift(i){ if (!canWrite) return; SFX.coin(); savePlayer({ gv: Object.assign({}, myDoc().gv || {}, { [LIVE.g]: i }) }); }
 function giftSkit(sk, e, t){
-  // un ou plusieurs membres (who), en file à une demi-seconde d'écart ; chacun dit sa réplique (says) à son tour, le temps de la lire
+  // un ou plusieurs membres (who), en file ; chacun dit sa réplique (says) à son tour, le temps de la lire
   // (2,2 s au moins, 45 ms par lettre) ; la marche dure le temps du dialogue ; « POUF ! » après le dernier plongeon
-  const says = sk.says || [], jump = 450, gap = 500, who = sk.who, n = who.length;
+  const says = sk.says || [], jump = 450, who = sk.who, n = who.length;
   const dur = says.map(v => v ? Math.max(2200, v.length * 45) : 0), pause = sk.load ? 2200 : 0, walk = Math.max(2600, 500 + dur.reduce((a, b) => a + b, 0)) + pause;
   // load : au milieu du chemin, il se fige sous une roue de chargement, puis « F5 » et il repart
   const mt = walk - pause, p0 = mt * .45, at = ei => ei < p0 ? ei : ei < p0 + pause ? p0 : ei - pause;
+  // l'écart dans la file : 26 px quelle que soit la vitesse de marche, pour que les prénoms ne se chevauchent pas
+  const gap = Math.round(26 * mt / 206);
   if (e < 0) return;
   if (e < walk) giftSkit.burnt = new Set();
   who.forEach((k, i) => {
@@ -1080,6 +1082,7 @@ function giftSkit(sk, e, t){
     if (ei < walk){
       const stuck = pause && ei >= p0 && ei < p0 + pause, x = -10 + (196 - -10) * (at(ei) / mt);
       perso(x, 102, 2, stuck ? 0 : step(t + i * 90), L);
+      T(up(first((presetOf(k) || {}).name || '')).slice(0, 9), Math.round(x), 103, { s: 3, a: 'center', c: '#ffffff', sh: '#000' });
       if (stuck){ const a = (reduced ? 0 : t / 90) % 8; for (let k = 0; k < 8; k++){ const an = k * Math.PI / 4; R(Math.round(x + Math.cos(an) * 6) - 1, Math.round(64 + Math.sin(an) * 6) - 1, 2, 2, (k - Math.floor(a) + 8) % 8 < 3 ? '#ffffff' : '#6d7380'); } }
       else if (pause && ei >= p0 + pause && ei < p0 + pause + 500) T('F5 !', x, 58, { s: 5, a: 'center', c: '#62d48e', sh: '#000' });
       let acc = 300, turn = -1; dur.forEach((d, j) => { if (e >= acc && e < acc + d) turn = j; acc += d; });
@@ -1188,8 +1191,7 @@ SC.boss = t => {
   const slide = clamp01((since - 450) / 1200), bx = -60 + 124 * (1 - Math.pow(1 - slide, 3));
   const F = fight(), bob = reduced ? 0 : Math.round(Math.sin(t / 250) * 2);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(bx, 118, 30, 5, 0, 0, 7); g.fill();
-  if (F.rem > 0) (BOSS[B.t] || BOSS.yeti)(Math.round(bx), 116 + bob, t);
-  if (F.rem > 0 && B.mus === 'sax') saxophone(Math.round(bx), 116 + bob, t);
+  if (F.rem > 0){ (BOSS[B.t] || BOSS.yeti)(Math.round(bx), 116 + bob, t); if (B.mus === 'sax') saxophone(Math.round(bx), 116 + bob, t); }
   else { T('K.O. !', 64, 60, { s: 12, a: 'center', c: '#ffcf4a', sh: '#000' }); T('VICTOIRE DE ' + name, 64, 80, { s: 5, a: 'center', c: '#62d48e', sh: '#000' }); }
   hitFlash(64, 116);
   crowd(B.who, 9).forEach((L, i) => { const row = i < 5 ? 0 : 1; perso(172 + (i % 5) * 15 + row * 7, 100 + row * 8, 1, 0, L); });
