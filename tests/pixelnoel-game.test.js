@@ -162,7 +162,7 @@ test('les réglages facultatifs de l’année passent la normalisation, les vale
   assert.equal(y.visitor.name, 'Toby'); assert.equal(y.visitor.glasses, true); assert.equal(y.visitor.look.beard, true);
   assert.deepEqual([...y.ai.prev], [20, 25]); assert.deepEqual([...y.ai.cpts], [0, 12]); assert.equal(y.ai.prevName, '2025');
   assert.equal(y.bosses[0].mus, 'sax'); assert.equal(y.bosses[1].mus, '', 'une musique inconnue revient à celle par défaut');
-  assert.deepEqual([...y.gifts[0].skit.who], ['p_jim']); assert.equal(y.gifts[1].skit, null, 'une saynète sans membre est ignorée');
+  assert.deepEqual([...y.gifts[0].skit.who], ['p_jim']); assert.deepEqual([...y.gifts[0].skit.says], ['Pas venu pour souffrir'], 'say seul devient la première réplique'); assert.equal(y.gifts[1].skit, null, 'une saynète sans membre est ignorée');
   assert.deepEqual([...y.gifts[2].skit.who], ['p_pam', 'p_jim', 'p_dwight', 'p_kevin'], 'à plusieurs : 4 au plus, dans l’ordre');
   const bare = norm().normYear(YEAR);
   assert.equal(bare.visitor, null); assert.equal(bare.trip, ''); assert.equal(bare.gifts[0].skit, null);

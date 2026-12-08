@@ -35,7 +35,7 @@ Le format de `year/data` est décrit dans `snapshotRequest()` et vérifié par `
 | `ai.prev`, `ai.prevName` | le traîneau : l'année d'avant en barres fantômes, sprint par sprint |
 | `ai.cpts` | le traîneau : les points faits avec Claude, en vert au pied de chaque barre (remplace les points verts `ai.claude`) |
 | `bosses[].mus` | la musique du combat : `battle` (par défaut) ou `sax`, et le boss joue alors du saxophone |
-| `gifts[].skit` | `{ who, say }` : le membre entre dans la hotte, dit sa réplique et se jette dans le feu |
+| `gifts[].skit` | `{ who, says }` : jusqu'à 4 membres entrent en file dans la hotte, chacun dit sa réplique à son tour, puis ils se jettent dans le feu |
 | `visitor` | `{ name, look, glasses, say }` : au coin du feu, il passe l'aspirateur 1 minute sur 1 min 30, en disant sa phrase |
 
 La hotte prend jusqu'à 16 cadeaux. Le reste se joue sans données : les prénoms au-dessus des coureurs de l'écran titre, la fiche qui suit le curseur au choix du perso, les mois sous le traîneau, la MEP du 24 refusée par le freeze (phase 2 du Père Noël), la boule de neige d'« Écrire en secret », le canard qui fait coin sous le comptoir de la taverne.
