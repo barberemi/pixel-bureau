@@ -34,6 +34,7 @@ Le format de `year/data` est décrit dans `snapshotRequest()` et vérifié par `
 | `trip`, `tripMsg` | à l'écran titre, le joueur de ce prénom (compte claude.ai) trébuche dans la neige, dit `tripMsg`, puis court reprendre sa place |
 | `ai.prev`, `ai.prevName` | le traîneau : l'année d'avant en barres fantômes, sprint par sprint |
 | `ai.cpts` | le traîneau : les points faits avec Claude, en vert au pied de chaque barre (remplace les points verts `ai.claude`) |
+| `ai.bugs` | le traîneau : les points des bugs, en rouge en haut de chaque barre |
 | `bosses[].mus` | la musique du combat : `battle` (par défaut) ou `sax`, et le boss joue alors du saxophone |
 | `gifts[].skit` | `{ who, says }` : jusqu'à 4 membres entrent en file dans la hotte, chacun dit sa réplique à son tour, puis ils se jettent dans le feu ; `cut` : la réplique s'écrit lettre à lettre et le plongeon la coupe ; `load` : il se fige à mi-chemin sous une roue de chargement, puis « F5 ! » et il repart |
 | `visitor` | `{ name, look, glasses, say }` : au coin du feu, il passe l'aspirateur 1 minute sur 1 min 30, en disant sa phrase |
