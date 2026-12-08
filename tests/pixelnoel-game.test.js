@@ -156,13 +156,14 @@ test('les réglages facultatifs de l’année passent la normalisation, les vale
     visitor: {name: 'Toby', glasses: true, look: {sh: '#5c6068', beard: true}, say: 'Je vous aime'},
     ai: {...YEAR.ai, prev: [20, 25], prevName: '2025', cpts: [0, 12]},
     bosses: [{...YEAR.bosses[0], mus: 'sax'}, {...YEAR.bosses[0], mus: 'opera'}],
-    gifts: [{n: 'A', s: 'DM-1', skit: {who: 'p_jim', say: 'Pas venu pour souffrir'}}, {n: 'B', s: 'DM-2', skit: {say: 'sans qui'}}],
+    gifts: [{n: 'A', s: 'DM-1', skit: {who: 'p_jim', say: 'Pas venu pour souffrir'}}, {n: 'B', s: 'DM-2', skit: {say: 'sans qui'}}, {n: 'C', s: 'DM-3', skit: {who: ['p_pam', 'p_jim', '', 'p_dwight', 'p_kevin', 'p_oscar']}}],
   });
   assert.equal(y.trip, 'Jim'); assert.equal(y.tripMsg, 'Le papier m’a tué !');
   assert.equal(y.visitor.name, 'Toby'); assert.equal(y.visitor.glasses, true); assert.equal(y.visitor.look.beard, true);
   assert.deepEqual([...y.ai.prev], [20, 25]); assert.deepEqual([...y.ai.cpts], [0, 12]); assert.equal(y.ai.prevName, '2025');
   assert.equal(y.bosses[0].mus, 'sax'); assert.equal(y.bosses[1].mus, '', 'une musique inconnue revient à celle par défaut');
-  assert.equal(y.gifts[0].skit.who, 'p_jim'); assert.equal(y.gifts[1].skit, null, 'une saynète sans membre est ignorée');
+  assert.deepEqual([...y.gifts[0].skit.who], ['p_jim']); assert.equal(y.gifts[1].skit, null, 'une saynète sans membre est ignorée');
+  assert.deepEqual([...y.gifts[2].skit.who], ['p_pam', 'p_jim', 'p_dwight', 'p_kevin'], 'à plusieurs : 4 au plus, dans l’ordre');
   const bare = norm().normYear(YEAR);
   assert.equal(bare.visitor, null); assert.equal(bare.trip, ''); assert.equal(bare.gifts[0].skit, null);
 });

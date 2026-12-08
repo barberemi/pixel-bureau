@@ -1066,23 +1066,30 @@ function giftVotes(i){
 }
 function voteGift(i){ if (!canWrite) return; SFX.coin(); savePlayer({ gv: Object.assign({}, myDoc().gv || {}, { [LIVE.g]: i }) }); }
 function giftSkit(sk, e, t){
-  const L = lookOf(sk.who), walk = 2600, jump = 450;
+  // un ou plusieurs membres (who), en file à une demi-seconde d'écart ; le premier dit la réplique ; « POUF ! » après le dernier plongeon
+  const walk = 2600, jump = 450, gap = 500, who = sk.who, n = who.length;
   if (e < 0) return;
-  if (e < walk){
-    const x = -10 + (196 - -10) * (e / walk);
-    perso(x, 102, 2, step(t), L);
-    if (sk.say && e > 300){ const lines = wrap(up(sk.say), 18, 3), w = 18 * 4 + 8, h = lines.length * 7 + 6, bx = Math.max(2, Math.min(SW - w - 2, Math.round(x - w / 2))), by = 76 - h;
-      R(bx, by, w, h, '#05081f'); R(bx + 1, by + 1, w - 2, h - 2, '#ffffff'); R(Math.round(x) - 1, by + h, 3, 3, '#ffffff');
-      lines.forEach((l, j) => T(l, bx + w / 2, by + 4 + j * 7, { s: 4, a: 'center', c: '#1b1626' })); }
-  } else if (e < walk + jump){
-    const p = (e - walk) / jump, x = 196 + 20 * p, y = 102 - Math.sin(p * Math.PI) * 26 - p * 14;
-    g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(p * Math.PI * 1.2); perso(0, 0, 2, 1, L); g.restore();
-    if (p > .8 && !giftSkit.burnt){ giftSkit.burnt = true; SFX.hit(); }
-  } else if (e < walk + jump + 1400){
+  if (e < walk) giftSkit.burnt = new Set();
+  who.forEach((k, i) => {
+    const L = lookOf(k), ei = e - i * gap;
+    if (ei < 0) return;
+    if (ei < walk){
+      const x = -10 + (196 - -10) * (ei / walk);
+      perso(x, 102, 2, step(t + i * 90), L);
+      if (i === 0 && sk.say && ei > 300){ const lines = wrap(up(sk.say), 18, 3), w = 18 * 4 + 8, h = lines.length * 7 + 6, bx = Math.max(2, Math.min(SW - w - 2, Math.round(x - w / 2))), by = 76 - h;
+        R(bx, by, w, h, '#05081f'); R(bx + 1, by + 1, w - 2, h - 2, '#ffffff'); R(Math.round(x) - 1, by + h, 3, 3, '#ffffff');
+        lines.forEach((l, j) => T(l, bx + w / 2, by + 4 + j * 7, { s: 4, a: 'center', c: '#1b1626' })); }
+    } else if (ei < walk + jump){
+      const p = (ei - walk) / jump, x = 196 + 20 * p, y = 102 - Math.sin(p * Math.PI) * 26 - p * 14;
+      g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(p * Math.PI * 1.2); perso(0, 0, 2, 1, L); g.restore();
+      if (p > .8 && giftSkit.burnt && !giftSkit.burnt.has(i)){ giftSkit.burnt.add(i); SFX.hit(); }
+    }
+  });
+  const end = walk + jump + (n - 1) * gap;
+  if (e >= walk + jump && e < end + 1400){
     for (let k = 0; k < 10; k++){ const h = 8 + hash(k * 3.3 + Math.floor(t / 90)) * 22; R(200 + k * 3.6, 96 - h, 3, h, k % 2 ? '#ffcf4a' : '#ff8a3d'); }
-    T('POUF !', 218, 40, { s: 5, a: 'center', c: '#ffcf4a', sh: '#000' });
+    if (e >= end) T('POUF !', 218, 40, { s: 5, a: 'center', c: '#ffcf4a', sh: '#000' });
   }
-  if (e < walk) giftSkit.burnt = false;
 }
 // un vrai feu de cheminée : foyer sombre, bûches croisées, flammes qui dansent (rouge, orange, jaune), braises qui montent, lueur sur le sol
 function hearth(x, y, w, h, t){
@@ -1865,7 +1872,7 @@ function snapshotRequest(){
     action: 'pixel_noel_year',
     artifact: ARTIFACT_URL,
     task: "Prépare les données de l'année pour la rétro Pixel Noël : lis Jira (changelogs de l'année) et GitHub (PR fusionnées des dépôts de la config), puis écris year/data et team/roster de l'artefact avec ArtifactData (set). Montre d'abord les boss et les fiches à l'hôte, qui les valide.",
-    format: "{name:'2026', company:'', trip:'prénom du joueur qui trébuche à l’écran titre (facultatif)', tripMsg:'ce qu’il dit en tombant', visitor:{name, look, glasses, say} (facultatif : passe l’aspirateur au coin du feu, 1 min sur 1 min 30), advent:[12 x {l1,l2,t}], quiz:[{q1,q2,a:[4],ok,fact,more}], ai:{labels:[n° de sprint], pts:[points], devs:[développeurs], claude:[{i,v}] (% de PR co-signées, si cpts manque), cpts:[points des tickets faits avec Claude, par sprint], prev:[points de l'année d'avant, sprint par sprint], prevName:'2025', at:index du premier sprint avec IA, head, legend, stats:[{v,l}], note}, gifts:[{n,s,t, skit:{who:clé du membre, say:sa réplique} (facultatif : il entre à gauche et se jette dans le feu)}], bosses:[{who:clé du membre, t:" + BOSS_KINDS.join('|') + ", n, s, hp, hits, crit, mus:battle|sax (musique du combat, facultatif)}], weak:[clés qui ne font qu'un point de dégât], santa:{l, phases:[3 x {hp, hits}]}, sheets:{clé:{real:[{v,l}], fun:[{v,l}], trophy}}, team:{people:[...]}}",
+    format: "{name:'2026', company:'', trip:'prénom du joueur qui trébuche à l’écran titre (facultatif)', tripMsg:'ce qu’il dit en tombant', visitor:{name, look, glasses, say} (facultatif : passe l’aspirateur au coin du feu, 1 min sur 1 min 30), advent:[12 x {l1,l2,t}], quiz:[{q1,q2,a:[4],ok,fact,more}], ai:{labels:[n° de sprint], pts:[points], devs:[développeurs], claude:[{i,v}] (% de PR co-signées, si cpts manque), cpts:[points des tickets faits avec Claude, par sprint], prev:[points de l'année d'avant, sprint par sprint], prevName:'2025', at:index du premier sprint avec IA, head, legend, stats:[{v,l}], note}, gifts:[{n,s,t, skit:{who:clé du membre ou liste de 4 au plus, say:réplique du premier} (facultatif : ils entrent à gauche et se jettent dans le feu)}], bosses:[{who:clé du membre, t:" + BOSS_KINDS.join('|') + ", n, s, hp, hits, crit, mus:battle|sax (musique du combat, facultatif)}], weak:[clés qui ne font qu'un point de dégât], santa:{l, phases:[3 x {hp, hits}]}, sheets:{clé:{real:[{v,l}], fun:[{v,l}], trophy}}, team:{people:[...]}}",
   };
 }
 async function refreshSnapCan(){
@@ -2260,7 +2267,7 @@ function normYear(d){
     advent: arr(d.advent).slice(0, 12).map(x => [str(x && x.l1, 30), str(x && x.l2, 30), str(x && x.t, 320)]),
     quiz: arr(d.quiz).slice(0, 8).map(x => ({ q: Array.isArray(x.q) ? x.q.map(v => str(v, 60)) : [str(x.q1, 60), str(x.q2, 60)], a: arr(x.a).slice(0, 4).map(v => str(v, 20)), ok: idx(x.ok, 4), fact: str(x.fact, 60), more: str(x.more, 300) })),
     ai: { labels: arr(ai.labels).slice(0, 40).map(v => str(String(v), 4)), pts: arr(ai.pts).slice(0, 40).map(v => num(v, 0, 999, 0)), devs: arr(ai.devs).slice(0, 40).map(v => Math.round(num(v, 0, 12, 0))), claude, cpts: arr(ai.cpts).slice(0, 40).map(v => num(v, 0, 999, 0)), prev: arr(ai.prev).slice(0, 40).map(v => num(v, 0, 999, 0)), prevName: str(ai.prevName, 4), at: Math.round(num(ai.at, 0, 40, 0)), head: str(ai.head, 30), legend: str(ai.legend, 30), stats: arr(ai.stats).slice(0, 6).map(x => vl(x, 90)), note: str(ai.note, 300) },
-    gifts: arr(d.gifts).slice(0, 16).map(x => ({ n: str(x && x.n, 22), s: str(x && x.s, 60), t: str(x && x.t, 160), skit: x && x.skit && x.skit.who ? { who: str(x.skit.who, 40), say: str(x.skit.say, 60) } : null })),
+    gifts: arr(d.gifts).slice(0, 16).map(x => ({ n: str(x && x.n, 22), s: str(x && x.s, 60), t: str(x && x.t, 160), skit: (who => who.length ? { who, say: str(x.skit.say, 60) } : null)(x && x.skit ? [].concat(x.skit.who || []).map(k => str(k, 40)).filter(Boolean).slice(0, 4) : []) })),
     bosses: arr(d.bosses).slice(0, 12).map(x => ({ who: str(x && x.who, 40), t: BOSS[x && x.t] ? x.t : 'yeti', n: str(x && x.n, 34), s: str(x && x.s, 100), pv: str(x && x.pv, 16), hp: Math.round(num(x && x.hp, 1, 1e6, 1000)), hits: Math.round(num(x && x.hits, 1, 1000, 10)), crit: !!(x && x.crit), mus: TRACKS[x && x.mus] ? x.mus : '' })),
     weak: arr(d.weak).slice(0, 12).map(v => str(v, 40)),
     santa: { l: str(obj(d.santa).l, 26) || 'TICKETS', phases: [0, 1, 2].map(i => { const P = obj(arr(obj(d.santa).phases)[i]); return { hp: Math.round(num(P.hp, 1, 1e7, [551, 3000, 50000][i])), hits: Math.round(num(P.hits, 1, 5000, [551, 30, 500][i])) }; }) },
