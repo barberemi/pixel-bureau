@@ -1066,9 +1066,10 @@ function giftVotes(i){
 }
 function voteGift(i){ if (!canWrite) return; SFX.coin(); savePlayer({ gv: Object.assign({}, myDoc().gv || {}, { [LIVE.g]: i }) }); }
 function giftSkit(sk, e, t){
-  // un ou plusieurs membres (who), en file à une demi-seconde d'écart ; chacun dit sa réplique (says) à son tour, 2,2 s chacune,
-  // la marche dure le temps du dialogue ; « POUF ! » après le dernier plongeon
-  const says = sk.says || [], jump = 450, gap = 500, who = sk.who, n = who.length, walk = Math.max(2600, 500 + says.filter(Boolean).length * 2200);
+  // un ou plusieurs membres (who), en file à une demi-seconde d'écart ; chacun dit sa réplique (says) à son tour, le temps de la lire
+  // (2,2 s au moins, 45 ms par lettre) ; la marche dure le temps du dialogue ; « POUF ! » après le dernier plongeon
+  const says = sk.says || [], jump = 450, gap = 500, who = sk.who, n = who.length;
+  const dur = says.map(v => v ? Math.max(2200, v.length * 45) : 0), walk = Math.max(2600, 500 + dur.reduce((a, b) => a + b, 0));
   if (e < 0) return;
   if (e < walk) giftSkit.burnt = new Set();
   who.forEach((k, i) => {
@@ -1077,7 +1078,8 @@ function giftSkit(sk, e, t){
     if (ei < walk){
       const x = -10 + (196 - -10) * (ei / walk);
       perso(x, 102, 2, step(t + i * 90), L);
-      const turn = Math.floor((e - 300) / 2200); let say = says.filter(Boolean).length > 1 ? (turn === i ? says[i] : '') : (i === 0 ? says[0] : '');
+      let acc = 300, turn = -1; dur.forEach((d, j) => { if (e >= acc && e < acc + d) turn = j; acc += d; });
+      let say = says.filter(Boolean).length > 1 ? (turn === i ? says[i] : '') : (i === 0 ? says[0] : '');
       // cut : la réplique s'écrit lettre à lettre et la dernière tombe pile au saut, il n'a pas le temps de finir
       if (say && sk.cut) say = say.slice(0, Math.ceil(say.length * clamp01((ei - 300) / (walk - 400))));
       if (say && e > 300) skitBubble(say, x);
