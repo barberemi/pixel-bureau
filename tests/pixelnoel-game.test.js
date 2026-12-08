@@ -175,3 +175,11 @@ test('les musiques de combat et les sons ajoutés existent, la boucle suit le bo
   assert.match(SCRIPT, /SFX\.quack = /); assert.match(SCRIPT, /function snowHit\(/);
   assert.doesNotMatch(SCRIPT, /SCOPE/, '« scope » remplacé : le Père Noël annonce les tickets à livrer');
 });
+
+test('un boss encore debout est dessiné, le K.O. ne s’affiche qu’à zéro point de vie', () => {
+  // régression : le saxophone, glissé entre le dessin du boss et son « else », affichait K.O. pour tout boss sans « sax »
+  const at = SCRIPT.indexOf("T('K.O. !', 64, 60");
+  assert.ok(at > 0);
+  const before = SCRIPT.slice(SCRIPT.lastIndexOf('\n', SCRIPT.lastIndexOf('\n', at) - 1), at);
+  assert.match(before, /if \(F\.rem > 0\)\{ \(BOSS\[B\.t\] \|\| BOSS\.yeti\)\(.*saxophone\(.*\}\s*\n\s*else \{ $/);
+});

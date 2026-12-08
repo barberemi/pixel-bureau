@@ -1188,8 +1188,7 @@ SC.boss = t => {
   const slide = clamp01((since - 450) / 1200), bx = -60 + 124 * (1 - Math.pow(1 - slide, 3));
   const F = fight(), bob = reduced ? 0 : Math.round(Math.sin(t / 250) * 2);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(bx, 118, 30, 5, 0, 0, 7); g.fill();
-  if (F.rem > 0) (BOSS[B.t] || BOSS.yeti)(Math.round(bx), 116 + bob, t);
-  if (F.rem > 0 && B.mus === 'sax') saxophone(Math.round(bx), 116 + bob, t);
+  if (F.rem > 0){ (BOSS[B.t] || BOSS.yeti)(Math.round(bx), 116 + bob, t); if (B.mus === 'sax') saxophone(Math.round(bx), 116 + bob, t); }
   else { T('K.O. !', 64, 60, { s: 12, a: 'center', c: '#ffcf4a', sh: '#000' }); T('VICTOIRE DE ' + name, 64, 80, { s: 5, a: 'center', c: '#62d48e', sh: '#000' }); }
   hitFlash(64, 116);
   crowd(B.who, 9).forEach((L, i) => { const row = i < 5 ? 0 : 1; perso(172 + (i % 5) * 15 + row * 7, 100 + row * 8, 1, 0, L); });

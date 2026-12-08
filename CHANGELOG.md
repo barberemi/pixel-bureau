@@ -49,6 +49,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Pixel Noël : un boss sans musique « sax » s'affichait K.O. dès le début du combat** (régression de la revue de décembre, le dessin du saxophone s'était glissé entre le boss et son K.O.).
+
 - **Un collègue prénommé Claude reste un humain** : un co-auteur IA se reconnaît à son adresse (`noreply@anthropic.com`, Copilot, un `[bot]` d'outil IA), jamais à son nom. Avant, `claude.martin@…` sortait du commit squashé de la mise en prod et passait pour un modèle dans le temps gagné par l'IA.
 - **La mise en prod suit son propre déploiement, garde l'auteur et lit `DM-12_fix`** : l'attente du staging et de la prod ne regarde plus que le run qui porte le tag dans son titre (le même workflow déploie aussi une branche en dev, et le run de quelqu'un d'autre passait pour le nôtre) ; le commit unique du rebase garde l'auteur des commits (celui qui en a le plus, les autres en `Co-Authored-By`), la personne qui lance n'est que committer ; une clé de ticket suivie d'un `_` dans la branche est reconnue.
 - **Les chapeaux des thèmes se voient sur tout le monde** : le bonnet de Noël (comme le chapeau de sorcière et le cône du nouvel an) restait caché sous le casque des pompiers, le casque de chantier, le chapeau mou de la rédaction et le calot du 3e, et tombait sur le visage d'un personnage dont le dessin a déjà un couvre-chef (le boss en tenue d'étage, le capitaine). Il se pose maintenant sur la coiffe, et au haut réel de la tête de chacun. La banderole du décompte s'arrête avant le digicode de l'entrée, qui cachait le chiffre.
