@@ -135,3 +135,41 @@ test("le calendrier et le quiz gardent leur place quand on en sort", () => {
   assert.equal(L.d, 4, 'les cases ouvertes restent ouvertes');
   assert.equal(L.dAt, 0, 'sans rejouer la grande case');
 });
+
+// la revue de décembre : les réglages facultatifs de l'année (gags, visiteur, musique, traîneau) et la hotte à 16 cadeaux
+function norm() {
+  const ctx = vm.createContext({BOSS: {yeti() {}, krampus() {}}, TRACKS: {battle: {}, sax: {}}});
+  vm.runInContext(['DEFAULT_LOOK', 'num', 'idx', 'hex', 'normLook', 'str', 'normYear'].map(decl).join('\n') + '\nthis.normYear = normYear;', ctx);
+  return ctx;
+}
+
+test('la hotte prend jusqu’à 16 cadeaux, pas un de plus', () => {
+  const g = game(), gifts = n => Array.from({length: n}, (_, i) => ({n: 'CADEAU ' + i, s: 'DM-' + i}));
+  assert.equal(g.checkYear(JSON.stringify({...YEAR, gifts: gifts(16)})).err, undefined);
+  assert.match(g.checkYear(JSON.stringify({...YEAR, gifts: gifts(17)})).err, /16 cadeaux/);
+  assert.equal(norm().normYear({...YEAR, gifts: gifts(20)}).gifts.length, 16);
+});
+
+test('les réglages facultatifs de l’année passent la normalisation, les valeurs inconnues sont écartées', () => {
+  const y = norm().normYear({
+    ...YEAR, trip: 'Jim', tripMsg: 'Le papier m’a tué !',
+    visitor: {name: 'Toby', glasses: true, look: {sh: '#5c6068', beard: true}, say: 'Je vous aime'},
+    ai: {...YEAR.ai, prev: [20, 25], prevName: '2025', cpts: [0, 12]},
+    bosses: [{...YEAR.bosses[0], mus: 'sax'}, {...YEAR.bosses[0], mus: 'opera'}],
+    gifts: [{n: 'A', s: 'DM-1', skit: {who: 'p_jim', say: 'Pas venu pour souffrir'}}, {n: 'B', s: 'DM-2', skit: {say: 'sans qui'}}],
+  });
+  assert.equal(y.trip, 'Jim'); assert.equal(y.tripMsg, 'Le papier m’a tué !');
+  assert.equal(y.visitor.name, 'Toby'); assert.equal(y.visitor.glasses, true); assert.equal(y.visitor.look.beard, true);
+  assert.deepEqual([...y.ai.prev], [20, 25]); assert.deepEqual([...y.ai.cpts], [0, 12]); assert.equal(y.ai.prevName, '2025');
+  assert.equal(y.bosses[0].mus, 'sax'); assert.equal(y.bosses[1].mus, '', 'une musique inconnue revient à celle par défaut');
+  assert.equal(y.gifts[0].skit.who, 'p_jim'); assert.equal(y.gifts[1].skit, null, 'une saynète sans membre est ignorée');
+  const bare = norm().normYear(YEAR);
+  assert.equal(bare.visitor, null); assert.equal(bare.trip, ''); assert.equal(bare.gifts[0].skit, null);
+});
+
+test('les musiques de combat et les sons ajoutés existent, la boucle suit le boss affiché', () => {
+  for (const n of ['battle', 'sax']) assert.match(SCRIPT, new RegExp('^  ' + n + ': \\{ S: ', 'm'), 'piste ' + n);
+  assert.match(SCRIPT, /battleMusic\(cur\(\)\.k === 'boss' \? \(\(SP\(\)\.bosses \|\| \[\]\)\[LIVE\.b\] \|\| \{\}\)\.mus \|\| 'battle' : ''\)/);
+  assert.match(SCRIPT, /SFX\.quack = /); assert.match(SCRIPT, /function snowHit\(/);
+  assert.doesNotMatch(SCRIPT, /SCOPE/, '« scope » remplacé : le Père Noël annonce les tickets à livrer');
+});

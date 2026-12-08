@@ -20,6 +20,7 @@ Publier la copie sans `url` (`icon` « gift », `capabilities` = `capabilities.j
 ## Préparer les données de l'année
 
 1. Lire Jira (changelogs de l'année : Reopen, To Review à 9 h 30, rapporteurs, livraisons par sprint) et GitHub (PR fusionnées des dépôts de la config : revues, changements demandés, lignes `Co-Authored-By: Claude`), en lecture seule ; un sous-agent pour les gros volumes.
+   Le traîneau (`ai`) : `pts` sans les tickets « [Suivi] » ni « Temps passé IA » ; `prev` = les points de l'année d'avant, sprint par sprint, au même rang (`prevName` = l'année) ; `cpts` = les points des tickets faits avec Claude. Un ticket compte pour Claude s'il porte `feedback_ia`, `ia_generated` ou `ia_framed`, ou si l'une de ses PR (clé du ticket dans la branche ou le titre) a un commit `Co-Authored-By: Claude`. Depuis que `github.ai_coauthor` est à false, les PR de la chaîne n'ont plus cette ligne : les reconnaître par leur branche ou leur auteur.
 2. Proposer à l'hôte un boss par membre (type parmi `BOSS_KINDS`), sa fiche (stats réelles et rigolotes, les inventées marquées « inventé ») et son trophée ; il valide avant tout.
 3. Écrire `year/data` et `team/roster` avec `ArtifactData` (set), au format de `snapshotRequest()` ; l'équipe part de `sprintquest.json` du pack, avec ses stats rigolotes dans `fun`.
 4. Garder une copie du JSON hors du dépôt (il nomme l'équipe) : le scratchpad, ou le pack privé.
