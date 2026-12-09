@@ -1,0 +1,42 @@
+# Preuve visuelle d'une PR (tools/captures_pr.py) : les captures changées (tests/visual/, guide/img/) posées en UN
+# commentaire « avant / après » mis à jour sur place, puis le contrôle de la section 📸 Captures du corps : une PR qui
+# change l'affichage (page/src, sprites, plans, Combles, captures) montre une image, ou des captures changées ; le
+# label « rien de visible », posé par le mainteneur, lève la règle. « edited » : le contrôle se relance quand on
+# complète le corps. Après le commit des références par visual-refs.yml (le robot ne relance pas ce workflow), c'est
+# visual-refs.yml qui repose le commentaire.
+name: Captures
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write  # le commentaire avant / après
+
+concurrency:
+  group: captures-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Avant / après et section 📸 Captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}  # texte de l'auteur : variable d'env, jamais collé dans le script
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          # branche d'un fork : jeton en lecture seule, pas de commentaire (le contrôle tourne quand même)
+          COMMENTER: ${{ github.event.pull_request.head.repo.full_name == github.repository && '1' || '0' }}
+        run: python3 tools/captures_pr.py

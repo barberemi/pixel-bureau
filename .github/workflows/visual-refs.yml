@@ -92,6 +92,17 @@ jobs:
           echo "commit signé $sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
+      # le push du robot ne relance pas captures.yml : le commentaire avant / après est reposé ici, sur le nouveau commit
+      - name: Avant / après sur la PR
+        if: steps.commit.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ steps.commit.outputs.sha }}
+        run: python3 tools/captures_pr.py --commentaire-seul || echo "commentaire avant / après non posé"
+
       - name: Retirer le label et relancer les tests
         if: always()
         env:
