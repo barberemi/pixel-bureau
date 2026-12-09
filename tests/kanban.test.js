@@ -118,3 +118,12 @@ test('ordre du board : les colonnes suivent le rang Jira (sans rang : l\'ordre d
   assert.match(r.ico, /title="Priorité Jira : Très haute"/);
   assert.equal(r.none, '');
 });
+
+test('carte : le portrait de la personne (16 px) devant son prénom ; « non assigné » sans portrait', () => {
+  const r = J(`(()=>{const all=kanbanCols().flatMap(c=>c.list), a=all.find(x=>x.owner), u=all.find(x=>!x.owner);
+    const p=TEAM.people.find(q=>q.name===a.owner);return {a:kbWho(a),k:kbCharOf(p),first:String(a.owner).split(' ')[0],u:u?kbWho(u):null};})()`);
+  assert.ok(r.k, 'la personne a un personnage');
+  assert.ok(r.a.includes(`<span class="kbw-pt" data-pt="${r.k}"></span>${r.first}</small>`), r.a);
+  if (r.u) { assert.doesNotMatch(r.u, /kbw-pt/); assert.match(r.u, /non assigné/); }
+  assert.equal(J("kbWho({owner:'Inconnu Total',pid:'nope'})"), '<small class="kbw-who">Inconnu</small>', 'sans personnage : le prénom seul');
+});

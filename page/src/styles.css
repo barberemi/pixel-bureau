@@ -266,6 +266,8 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--line
 .tk-env{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin-top:4px;font-size:var(--fs-meta)}.tk-env a{color:var(--accent);word-break:break-all}.tk-env small{color:var(--muted)}
 .kbw-c b{color:var(--accent);font-size:var(--fs-meta)}.kbw-c em{font-style:normal;float:right;background:var(--chip);padding:0 6px;font-size:var(--fs-meta);color:var(--muted)}
 .kbw-t{display:block}.kbw-c small{display:block;color:var(--muted);margin-top:3px}
+.kbw-c small.kbw-who{display:flex;align-items:center;gap:5px}.kbw-pt{display:inline-flex;flex:none;width:16px;height:16px;border-radius:50%;overflow:hidden;background:var(--chip)}.kbw-pt canvas{width:16px;height:16px;image-rendering:pixelated}
+.kb-vol .kbw-c small.kbw-who{display:none} /* volet ouvert : cartes compactes, sans le prénom comme avant */
 .kbw-cp{display:inline-block;font-size:var(--fs-meta);color:var(--muted);border:1px solid var(--line);padding:0 4px;margin-right:4px}
 .kbw-more{width:100%;font-size:var(--fs-sec)}
 .kbp{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--line)}

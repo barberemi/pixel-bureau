@@ -71,6 +71,11 @@ function kbBar(){
   return `<div class="kbp" role="group" aria-label="Filtrer par personne">`+btn('','Tous',kanbanCols().reduce((a,c)=>a+c.list.length,0),'all')+
     kbPeople().map(c=>btn(c.key,c.name,c.team.tickets.length)).join('')+(un?btn('-','Non assigné',un,'none'):'')+'</div>';
 }
+// qui porte le ticket, sous son titre : son portrait (16 px, celui de la barre) devant le prénom ; « non assigné » en texte
+function kbWho(x){
+  const k=x.owner&&x.pid!=null?kbCharOf({id:x.pid}):'';
+  return `<small class="kbw-who">${k?`<span class="kbw-pt" data-pt="${esc(k)}"></span>`:''}${esc(x.owner?String(x.owner).split(' ')[0]:'non assigné')}</small>`;
+}
 function kanbanFill(box){
   if(!TEAM){box.innerHTML='<div class="empty">Données de l\'équipe pas encore publiées.</div>';return;}
   // une carte Kronn ouverte depuis le volet, ou une saisie : on ne redessine pas (les données reviennent chaque minute)
@@ -88,14 +93,14 @@ function kanbanFill(box){
         // la carte : un lien vers la fiche, puis les pastilles de sa PR hors du lien (celle de l'env de branche est un lien)
         return `<div class="kbw-c${x.key===cur?' kb-on':''}${ro?' kb-ro':''}${st?' kb-stale kb-stale'+st.lvl:''}" style="--c:${TCAT[k].c}"><a href="#" class="kbw-a" data-tk="${esc(x.key)}"${x.key===cur?' aria-current="true"':''} title="${st?`Dans « ${esc(TCAT[k].t)} » depuis ${st.d} j (seuil ${st.lim} j). `:''}Ouvrir sa fiche et ses actions">`+
           (ro?'<span class="kb-rot" title="Réouvert en test : retour en cours">↺ Réouvert</span>':'')+(st?`<span class="kb-age">🕸 ${st.d} j</span>`:'')+`${prioIco(x.prio)}<b>${esc(x.key)}</b>${x.points?`<em>${esc(x.points)} pts</em>`:''}`+
-          `<span class="kbw-t">${t.comp?`<span class="kbw-cp">${esc(t.comp)}</span>`:''}${esc(t.title)}</span><small>${esc(x.owner?String(x.owner).split(' ')[0]:'non assigné')}</small></a>${k==='done'?'':kbPrChips(x.key)}${st?kbWeb(st.lvl):''}</div>`;}).join('')+
+          `<span class="kbw-t">${t.comp?`<span class="kbw-cp">${esc(t.comp)}</span>`:''}${esc(t.title)}</span>${kbWho(x)}</a>${k==='done'?'':kbPrChips(x.key)}${st?kbWeb(st.lvl):''}</div>`;}).join('')+
       (list.length>n?`<button type="button" class="kbw-more" data-col="${k}">+ ${list.length-n} autre${list.length-n>1?'s':''}</button>`:'')+
       (list.length?'':'<span class="kbw-none">rien</span>')+'</section>';
   }).join('')+'</div></div><p class="hint">'+(KB_VOL?'Un autre ticket change le volet ; un lien de PR l\'y ouvre, « ← » revient ; Échap ferme le volet, puis la fenêtre.':
     'Un portrait filtre les colonnes sur ses tickets, « Tous » revient au sprint entier. Un ticket ouvre sa fiche dans un volet, à droite.')+'</p>';
   if(KB_VOL)kbVolet(box.querySelector('.kbm'));
   const v=box.querySelector('.kbv');if(v)v.scrollTop=vs;if(sc)sc.scrollTop=ws;
-  for(const e of box.querySelectorAll('[data-pt]'))e.appendChild(portrait(byKey[e.dataset.pt],24));
+  for(const e of box.querySelectorAll('[data-pt]'))if(byKey[e.dataset.pt])e.appendChild(portrait(byKey[e.dataset.pt],e.classList.contains('kbw-pt')?16:24));
   for(const b of box.querySelectorAll('.kbp-b'))b.onclick=()=>{KB_WHO=b.dataset.who;kanbanFill(box);};
   for(const b of box.querySelectorAll('.kbw-more'))b.onclick=()=>{KB_ALL[b.dataset.col]=true;kanbanFill(box);};
   for(const a of box.querySelectorAll('.kbw-a'))a.onclick=e=>{e.preventDefault();e.stopPropagation();kbShow({t:'ticket',k:a.dataset.tk},true);}; // pas le lien global (62-ticket.js)
