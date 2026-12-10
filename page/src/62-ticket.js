@@ -242,10 +242,10 @@ function renderTicket(side,key){
   if(known&&ACTIONS.impl&&(x.cat==='todo'||x.cat==='doing')&&!prs.length)
     launchBlock(box,{action:'bureau-impl',bind:{key},verb:'implémente le ticket',next:isNext('bureau-impl'),
       sub:'Après ta validation du plan, le ticket t\'est assigné et passe En cours ; le code, la PR et sa relecture suivent',label:'🤖 Implémenter',title:'Implémenter '+key});
-  // « Mettre en prod » du ticket (launch.mep) : en To Deploy ; avant, grisé avec la raison, sauf si une PR du ticket
-  // montre déjà le sien (pas deux fois la même attente)
-  const prMep=ACTIONS.mep_pr&&prs.some(p=>mepRepo(prId(p)));
-  if(known&&ACTIONS.mep&&x.cat!=='done'&&(x.cat==='deploy'||!prMep)){
+  // « Mettre en prod » du ticket (launch.mep) : en To Deploy ; avant, grisé avec la raison ; jamais quand une PR du
+  // ticket montre déjà le sien (« 🚀 Mise en prod » de la PR, plus haut) : un seul bouton de mise en prod par fiche
+  const prMep=ACTIONS.mep_pr&&prs.some(p=>mepRepo(prId(p))&&!p.draft&&!p.merged&&bindsFor('bureau-meppr',{id:prId(p)}));
+  if(known&&ACTIONS.mep&&x.cat!=='done'&&!prMep){
     const frozen=stageClosed(Date.now()), later=x.cat!=='deploy'&&mepLater(x);
     launchBlock(box,{action:'bureau-mep',bind:{key},verb:'met le ticket en prod',next:isNext('bureau-mep'),
       sub:later||mepSub(frozen),
@@ -274,6 +274,7 @@ function freeButtons(box,fiche,bind,name){
     launchBlock(box,{action:'bureau-libre-'+b.id,bind,verb:b.verb||'lance « '+b.label+' »',sub:b.sub||'Ton workflow « '+b.wf+' »',label:b.label,title:b.label+' : '+name});
 }
 // mise en prod (#86) : seulement d'un ticket en To Deploy ; avant, la raison du bouton grisé (jira.flow.validated)
+const MEP_CHANGES='Changements demandés : fais-les lever par tes collègues pendant la gate de la CI, avant le merge';
 const MEP_FROZEN='Gel des mises en prod (rhythm.mep_freeze)';
 const mepSub=f=>f?'Gel des mises en prod aujourd\'hui':'Rebase, CI, merge, release, staging puis prod, avec tes validations';
 const mepStatus=()=>(CFG.jira_flow||{}).validated||'To Deploy';
@@ -323,15 +324,16 @@ function prLaunch(box,p,{tickets,isNext=()=>false,group}={}){
     launchBlock(box,{action:'bureau-fix',bind:{id},verb:'corrige les retours'+dr,next:nx('bureau-fix'),sub:'Il applique les commentaires de review et pousse',label:'🛠 Corriger',title:'Corriger les retours de '+nm});
   if(ACTIONS.review&&p.review!=='approved')
     launchBlock(box,{action:'bureau-review',bind:{id},verb:'relit la PR'+dr,next:nx('bureau-review'),sub:'Sa review part sur GitHub',label:'🔎 Faire relire',title:'Faire relire '+nm});
-  // « 🚀 Mise en prod » d'une PR (#58) : dépôt de la config (CFG.mep_repos), PR prête (ni brouillon ni changements demandés),
-  // et un de ses tickets en To Deploy (#86) ; sinon grisé avec la raison (pas de mise en prod sans ticket à déployer)
+  // « 🚀 Mise en prod » d'une PR (#58) : dépôt de la config (CFG.mep_repos), pas un brouillon, et un de ses tickets en
+  // To Deploy (#86) ; sinon grisé avec la raison (pas de mise en prod sans ticket à déployer). Changements demandés : proposée
+  // quand même, on les fait lever pendant la gate de la CI, avant le merge (la 1re gate le signale déjà)
   freeButtons(box,'pr',{id},nm); // boutons libres du pack ou de la config (lot 7 des habillages)
-  if(ACTIONS.mep_pr&&mepRepo(id)&&!p.draft&&p.review!=='changes'){
+  if(ACTIONS.mep_pr&&mepRepo(id)&&!p.draft){
     const tks=tickets||(p.keys||[]).map(ticketOf).filter(Boolean), ready=tks.find(t=>t.cat==='deploy');
     const later=ready?null:!tks.length?'Pas de ticket Jira : pas de mise en prod sans ticket en '+mepStatus():tks.some(t=>t.cat==='done')?null:mepLater(tks[0]);
     const frozen=stageClosed(Date.now());
     if(ready||later)launchBlock(box,{action:'bureau-meppr',bind:{id},verb:'met la PR en prod',next:nx('bureau-meppr'),
-      sub:later||mepSub(frozen),
+      sub:later||(p.review==='changes'&&!frozen?MEP_CHANGES:mepSub(frozen)),
       label:'🚀 Mise en prod',title:'Mettre en prod '+nm,off:later||(frozen?MEP_FROZEN:null)});
   }
 }
