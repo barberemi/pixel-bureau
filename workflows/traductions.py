@@ -1,8 +1,12 @@
 """Les fichiers de traduction exportés par Tools, posés dans le dépôt du site et livrés en PR (modèle traductions).
 
-  python3 -c <ce script> prepare <ticket> <env>   # copie à jour de la base, Tools ouvert dans Chrome, carte de la gate
+  python3 -c <ce script> prepare <ticket> <env> [oui]   # copie à jour de la base, Tools ouvert dans Chrome, carte de la gate
   python3 -c <ce script> pose <ticket>            # (stdin : JSON de l'agent qui a cliqué « Load ») téléchargements posés
   python3 -c <ce script> pr <ticket>              # commit, push, PR prête, assignée, relecteurs demandés
+
+Simulation (« oui » en 3e argument de prepare, gardé pour la suite) : tout tourne jusqu'à la pose des fichiers dans la
+copie du Bureau, puis pr n'écrit rien sur GitHub (ni commit, ni push, ni PR) et montre le titre, la branche, les
+relecteurs et la description qu'aurait la PR.
 
 Réglage traductions (pack ou config) :
   {"url": "https://tools.{env}.exemple.test/projet/rubrique/translation", "envs": ["dev", "stg", "prd"],
@@ -93,7 +97,7 @@ def ouvre(url):
     return run("open", "-a", "Google Chrome", url, ok=True).returncode == 0
 
 
-def cmd_prepare(ticket, env):
+def cmd_prepare(ticket, env, simulation=False):
     r = reglage()
     if not r.get("url") or not r["repo"]:
         fail(2, "Réglage traductions absent (url de Tools, dépôt) : rien n'est préparé.")
@@ -103,7 +107,8 @@ def cmd_prepare(ticket, env):
         fail(3, f"Environnement « {env} » hors du réglage ({', '.join(r['envs'])}) : rien n'est préparé.")
     base, branche = depot(r["repo"])["base"], f"feat/{ticket}-translations"
     src = clone(r["repo"])
-    if run("git", "ls-remote", "--exit-code", "--heads", "origin", branche, cwd=src, ok=True).returncode == 0:
+    existe = run("git", "ls-remote", "--exit-code", "--heads", "origin", branche, cwd=src, ok=True).returncode == 0
+    if existe and not simulation:  # en simulation rien n'est poussé : la branche distante reste telle quelle
         fail(3, f"La branche {branche} existe déjà sur {r['repo']} (une PR en cours ?) : rien n'est préparé.")
     copie = os.path.join(dossier(ticket), "copie")
     if os.path.isdir(copie):  # un essai précédent du même ticket : repart de la base à jour
@@ -113,16 +118,19 @@ def cmd_prepare(ticket, env):
     run("git", "worktree", "add", "-f", "-B", branche, copie, f"origin/{base}", cwd=src)
     url = url_tools(r, env)
     garde(ticket, {"ticket": ticket, "env": env, "url": url, "repo": r["repo"], "base": base, "branche": branche,
-                   "clone": src, "copie": copie, "debut": time.time()})
+                   "clone": src, "copie": copie, "debut": time.time(), "simulation": simulation})
     chrome = ouvre(url)
-    print(carte("regarder", ticket,
+    print(carte("regarder", ticket + (" · SIMULATION" if simulation else ""),
                 f"Tools {env.upper()} {'ouvert dans ton Chrome' if chrome else 'à ouvrir dans ton Chrome'} : allume le VPN et connecte-toi, puis valide.",
                 "Connecté à Tools ?",
                 [("✅", "Approuver", "un agent clique sur « Load latest translation files » dans ton Chrome, puis chaque "
-                  "langue est téléchargée et posée sur la branche ; la PR part ensuite, prête à relire"),
+                  "langue est téléchargée et posée sur la branche ; "
+                  + ("simulation : rien n'est poussé, la description de la PR est montrée à la fin" if simulation
+                     else "la PR part ensuite, prête à relire")),
                  ("⛔", "Rejeter", "rien n'est chargé ni poussé")],
                 essentiel=[f"🌐 {url}", f"🌿 {branche} depuis origin/{base} à jour ({r['repo']})"],
-                alertes=() if chrome else ["⚠ Chrome ne s'est pas ouvert : ouvre l'adresse toi-même."]))
+                alertes=(() if chrome else ("⚠ Chrome ne s'est pas ouvert : ouvre l'adresse toi-même.",))
+                + (("⚠ La branche existe déjà sur GitHub : sans la simulation, ce ticket serait refusé.",) if existe else ())))
 
 
 def entrees(texte):
@@ -265,14 +273,21 @@ def cmd_pr(ticket):
         print(f"{ticket} : aucune traduction ne change, pas de PR.")
         return
     copie, d = e["copie"], depot(e["repo"])
+    moi = ((CFG.get("github") or {}).get("login") or "").lower()
+    qui = [x for x in d.get("reviewers") or [] if x and x.lower() != moi]
+    if e.get("simulation"):  # rien sur GitHub : ce que la PR aurait été
+        stat = run("git", "diff", "--stat", "--", reglage()["dossier"], cwd=copie).stdout.rstrip()
+        print(f"Simulation : rien n'est commité, poussé ni créé sur {e['repo']}.\n\n"
+              f"Titre : {TITRE.format(t=ticket)}\nBranche : {e['branche']} -> {e['base']}\nAssignée à toi"
+              + (f", relecture demandée à {', '.join('@' + x for x in qui)}" if qui else "")
+              + (f", label {d['ci_label']}" if d.get("ci_label") else "") + f"\n\n{stat}\n\n── Description ──\n{corps(e)}")
+        return
     run("git", "add", "--", os.path.join(reglage()["dossier"], "messages.*.xlf"), cwd=copie)
     run("git", "commit", "--no-verify", "-m", TITRE.format(t=ticket), cwd=copie)
     run("git", "push", "-u", "origin", f"HEAD:{e['branche']}", cwd=copie)
     corps_p = os.path.join(dossier(ticket), "pr_body.md")
     with open(corps_p, "w", encoding="utf-8") as f:
         f.write(corps(e))
-    moi = ((CFG.get("github") or {}).get("login") or "").lower()
-    qui = [x for x in d.get("reviewers") or [] if x and x.lower() != moi]
     args = ["gh", "pr", "create", "-R", e["repo"], "--base", e["base"], "--head", e["branche"], "--title", TITRE.format(t=ticket),
             "--body-file", corps_p, "--assignee", "@me"] + (["--reviewer", ",".join(qui)] if qui else [])
     url = run(*args, cwd=copie).stdout.strip().splitlines()[-1]
@@ -286,9 +301,9 @@ def cmd_pr(ticket):
 
 
 def main(argv):
-    cmd, args = (argv[1] if len(argv) > 1 else ""), [a.strip() for a in argv[2:]] + ["", ""]
+    cmd, args = (argv[1] if len(argv) > 1 else ""), [a.strip() for a in argv[2:]] + ["", "", ""]
     if cmd == "prepare":
-        return cmd_prepare(args[0].upper(), args[1].lower())
+        return cmd_prepare(args[0].upper(), args[1].lower(), args[2].lower() == "oui")
     if cmd == "pose":
         return cmd_pose(args[0].upper(), sys.stdin.read())
     if cmd == "pr":

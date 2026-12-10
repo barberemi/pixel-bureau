@@ -27,6 +27,31 @@
     "source": "user_input",
     "allow_manual_override": false,
     "_options": "traductions.envs"
+   },
+   {
+    "name": "simulation",
+    "label": "Simulation",
+    "placeholder": "non",
+    "description": "oui : tout tourne jusqu'à la pose des fichiers, puis rien n'est poussé ni créé ; la fin montre la description qu'aurait la PR.",
+    "required": false,
+    "source": "user_input",
+    "allow_manual_override": false,
+    "control": {
+     "type": "select",
+     "options": [
+      {
+       "value": "non",
+       "label": "Non, la PR est créée",
+       "enabled": true
+      },
+      {
+       "value": "oui",
+       "label": "Oui, montrer la PR sans la créer",
+       "enabled": true
+      }
+     ],
+     "default_value": "non"
+    }
    }
   ],
   "steps": [
@@ -50,7 +75,8 @@
      "@@script:workflows/traductions.py@@",
      "prepare",
      "{{jira_ticket_key}}",
-     "{{env}}"
+     "{{env}}",
+     "{{simulation}}"
     ],
     "exec_timeout_secs": 300
    },
@@ -142,7 +168,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Commit, push, PR prête à relire (ticket dans le titre, description calculée), assignée à toi, relecteurs du dépôt demandés, label de CI. Rien ne change : pas de PR. 0 token.",
+    "description": "Commit, push, PR prête à relire (ticket dans le titre, description calculée), assignée à toi, relecteurs du dépôt demandés, label de CI. Rien ne change : pas de PR. Simulation : rien sur GitHub, la description de la PR est montrée. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
