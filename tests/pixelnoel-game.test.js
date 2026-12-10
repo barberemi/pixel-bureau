@@ -183,3 +183,11 @@ test('un boss encore debout est dessiné, le K.O. ne s’affiche qu’à zéro p
   const before = SCRIPT.slice(SCRIPT.lastIndexOf('\n', SCRIPT.lastIndexOf('\n', at) - 1), at);
   assert.match(before, /if \(F\.rem > 0\)\{ \(BOSS\[B\.t\] \|\| BOSS\.yeti\)\(.*saxophone\(.*\}\s*\n\s*else \{ $/);
 });
+
+test('au Père Noël, « IL RECULE ! » et « K.O. ! » n’apparaissent qu’une fois la phase battue', () => {
+  // régression : le texte de victoire était le « else » du bouton MEP (phase 2 debout), donc affiché dès le début des phases 1 et 3
+  const at = SCRIPT.indexOf('T(P[2], 70, 58');
+  assert.ok(at > 0);
+  const line = SCRIPT.slice(SCRIPT.lastIndexOf('\n', at) + 1, at);
+  assert.match(line, /^\s*else if \(F\.rem <= 0\)\{ $/);
+});
