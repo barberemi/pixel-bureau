@@ -121,6 +121,8 @@ TEMPLATES = {
     "deploy": ("workflow", ("models", "deploy"), {"dispatch": "workflows/deploy.py"}),
     # purger le cache Fastly en soft purge, par surrogate key ou par URL, jamais tout un service : services du réglage fastly
     "fastly_purge": ("workflow", ("models", "fastly_purge"), {"purge": "workflows/fastly_purge.py"}),
+    # les fichiers de traduction exportés par Tools, posés dans le dépôt du site et livrés en PR : réglage traductions
+    "traductions": ("workflow", ("models", "traductions"), {n: "workflows/traductions.py" for n in ("prepare", "pose", "pr")}),
     # investiguer un message du canal Support (#62) : une chaîne de postes (sous-workflows, un agent chacun, créés avant le
     # parent), puis ta validation (gate) et la réponse en fil
     **{f"support_{p}": ("workflow", ("models", f"support_{p}"), {n: "workflows/support.py" for n in ("entree", "rapport")}) for p in SUPPORT_POSTES},
@@ -309,7 +311,7 @@ REVIEW_CFG = ("review", "jira", "kronn", "models", "rhythm", "workflows", "actio
 PART_CHAINE = CHAINE_SCRIPTS + ("workflows/rejeu.py",)  # la part de la config de la chaîne (le rejeu y ajoute la sienne)
 # scripts qui ne lisent que leurs réglages : _cfg.py à la place du socle, pour se relire en entier (ils lancent un
 # déploiement ou une purge)
-SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py")
+SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py", "workflows/traductions.py")
 MAX_SCRIPT = 110 * 1024  # marge sous les 128 Kio d'un argument (tests/test_templates.py)
 
 
@@ -412,6 +414,8 @@ def values(cfg):
         "jira.project": j.get("project") or "",
         "jira.board": str(j.get("board") or ""),
         "jira.sprint_field": j.get("sprint_field") or "",
+        # traductions : l'adresse de Tools, son env laissé à la variable de lancement ({{env}}, rendu par Kronn)
+        "traductions.url": str((cfg.get("traductions") or {}).get("url") or "").replace("{env}", "{{env}}"),
         "jira.review_version_field": j.get("review_version_field") or "",  # n° de version des corrections de PR (fix) ; vide : étapes retirées
         "jira.points_fields": ",".join(j.get("points_fields") or []),
         # temps gagné par l'IA (#79) : le champ des points « avec l'IA », lu avec le ticket (« ,customfield_… » ou rien)
@@ -561,6 +565,12 @@ def mep_projects(cfg):
     return assemble.mep_projects(cfg)
 
 
+def traductions_envs(cfg):
+    """Envs de Tools proposés au lancement (réglage traductions.envs, dev, stg et prd par défaut)."""
+    t = cfg.get("traductions") or {}
+    return [x.strip() for x in t.get("envs") or ["dev", "stg", "prd"] if isinstance(x, str) and x.strip()]
+
+
 def fastly_services(cfg):
     """Services Fastly que la purge peut viser (réglage fastly.services, noms = domaines)."""
     return [x.strip() for x in ((cfg.get("fastly") or {}).get("services") or []) if isinstance(x, str) and x.strip()]
@@ -609,6 +619,8 @@ def skipped(key, cfg):
         return not assemble.deploy_envs({**cfg, "models": {**(cfg.get("models") or {}), "deploy": "?"}})
     if key == "fastly_purge":  # aucun service Fastly réglé (fastly.services)
         return not fastly_services(cfg)
+    if key == "traductions":  # aucune adresse de Tools réglée (traductions.url)
+        return not (cfg.get("traductions") or {}).get("url")
     if key in ("support", "support_poll", "support_skip") or key.startswith("support_"):  # console Support (#62) : canal Teams réglé (support.team, support.channel)
         s = cfg.get("support") or {}
         return not (s.get("team") and s.get("channel"))
@@ -673,6 +685,12 @@ def render(tpl, cfg):
                     v["placeholder"] = opts[0]
                 v["control"] = {"type": "select", "options": [{"value": x, "label": x, "enabled": True} for x in opts],
                                 **({"default_value": opts[0]} if opts else {})}
+            if opt == "traductions.envs":  # traductions : un env de Tools du réglage, stg par défaut s'il y est
+                opts = traductions_envs(cfg)
+                dflt = "stg" if "stg" in opts else (opts or [""])[0]
+                v["placeholder"] = dflt
+                v["control"] = {"type": "select", "options": [{"value": x, "label": x.upper(), "enabled": True} for x in opts],
+                                **({"default_value": dflt} if opts else {})}
             if opt == "mep.projects":
                 opts = mep_projects(cfg)
                 v["control"] = {"type": "select", "options": [{"value": r, "label": n, "enabled": True} for r, n in opts],
