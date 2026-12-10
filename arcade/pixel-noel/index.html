@@ -1719,7 +1719,7 @@ function mail(){
     li(cs.map(c => {
       const ids = [...new Set(c.members.map(x => x.by))], who = ids.map(fullName).join(', '), votes = VOTABLE.includes(c.b) && c.n ? ' · ' + c.n + ' vote' + (c.n > 1 ? 's' : '') : '';
       const more = c.members.slice(1).map(x => x.text);
-      return { h: esc(c.text) + (more.length ? '<br><span style="' + soft + '">' + more.map(esc).join('<br>') + '</span>' : '') + tbl('<tr>' + ids.map(id => who1(id, 'font:14px/1.4 ' + MF.body + ';' + soft)).join('') + (votes ? '<td valign="middle" style="padding:2px 0;font:14px/1.4 ' + MF.body + ';' + soft + '">' + esc(votes.replace(' · ', '')) + '</td>' : '') + '</tr>'), p: c.text + (more.length ? ' / ' + more.join(' / ') : '') + ' (' + who + votes.replace(' · ', ', ') + ')' };
+      return { h: esc(c.text) + (more.length ? '<br><span style="' + soft + '">' + more.map(esc).join('<br>') + '</span>' : '') + tbl('<tr>' + ids.map(id => who1(id, 'font:14px/1.4 ' + MF.body + ';' + soft)).join('') + (votes ? '<td valign="middle" style="padding:2px 0;white-space:nowrap;font:14px/1.4 ' + MF.body + ';' + soft + '">' + esc(votes.replace(' · ', '')) + '</td>' : '') + '</tr>'), p: c.text + (more.length ? ' / ' + more.join(' / ') : '') + ' (' + who + votes.replace(' · ', ', ') + ')' };
     }));
   });
   if (rc.quests.length){
