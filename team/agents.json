@@ -86,6 +86,13 @@
    "icon": "🧹"
   },
   {
+   "key": "erin",
+   "name": "Erin",
+   "role": "Traductions depuis Tools",
+   "model": "traductions",
+   "icon": "🌐"
+  },
+  {
    "key": "palpatine",
    "name": "Palpatine",
    "role": "Rejouer un ticket livré",

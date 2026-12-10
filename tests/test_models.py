@@ -10,7 +10,7 @@ import assemble, templates  # noqa: E402
 
 BASE = json.loads(Path(os.path.join(ROOT, "tests", "fixtures", "bureau.config.json")).read_text())
 TPL = templates.load_templates()
-MODELS = ("review_child", "review_one", "review_cron", "estimate", "issue", "ticket", "assign", "unassign", "env", "deploy", "ai_time", "fastly_purge")
+MODELS = ("review_child", "review_one", "review_cron", "estimate", "issue", "ticket", "assign", "unassign", "env", "deploy", "ai_time", "fastly_purge", "traductions")
 GH = "12121212-3434-5656-7878-909090909090"
 CHILD = "abababab-0000-4000-8000-000000000001"
 PAGE = "cdcdcdcd-0000-4000-8000-000000000002"
@@ -640,6 +640,114 @@ exit 0
         self.assertEqual(steps("fastly_purge", c)["purge"]["exec_args"][-3:], ["{{service}}", "{{kind}}", "{{value}}"])
         self.assertFalse(templates.skipped("fastly_purge", c))
         self.assertTrue(templates.skipped("fastly_purge", cfg()))  # aucun service réglé
+        shutil.rmtree(tmp)
+
+    def test_traductions_model_offers_the_tools_envs(self):
+        """Modèle traductions : ticket et env de Tools (réglage traductions.envs, stg par défaut) au lancement ; l'adresse
+        de Tools dans le prompt de l'agent, son env laissé à Kronn ; rien sans adresse réglée."""
+        url = "https://tools.{env}.frigo.test/frigo/news/translation"
+        c = cfg(models={"traductions": "ffff2222-0000-4000-8000-000000000000"}, traductions={"url": url, "envs": ["dev", "stg", "prd"]})
+        d = templates.render(TPL["traductions"], c)
+        v = {x["name"]: x for x in d["variables"]}
+        self.assertEqual(list(v), ["jira_ticket_key", "env"])
+        self.assertEqual([o["value"] for o in v["env"]["control"]["options"]], ["dev", "stg", "prd"])
+        self.assertEqual(v["env"]["control"]["default_value"], "stg")
+        st = steps("traductions", c)
+        self.assertEqual(list(st), ["prepare", "gate", "charge", "pose", "pr"])
+        self.assertEqual(st["prepare"]["exec_args"][-3:], ["prepare", "{{jira_ticket_key}}", "{{env}}"])
+        self.assertIn("https://tools.{{env}}.frigo.test/frigo/news/translation", st["charge"]["prompt_template"])
+        self.assertIn("mcp__claude-in-chrome", st["charge"]["prompt_template"])
+        self.assertEqual(st["pose"]["exec_stdin"], "{{steps.charge.data_json}}")
+        self.assertFalse(templates.skipped("traductions", c))
+        self.assertTrue(templates.skipped("traductions", cfg()))  # aucune adresse de Tools réglée
+
+    def test_traductions_script_poses_the_tools_files_and_opens_the_pr(self):
+        """Le script de bout en bout, faux open (Chrome) et faux gh : branche depuis la base à jour, fichiers téléchargés
+        relus puis posés, écarts par langue, commit poussé, PR assignée, relecteurs sans toi, label de CI ; refus d'un
+        ticket, d'un env, d'un fichier qui n'arrive pas ou d'une autre langue."""
+        import shutil
+        tmp = tempfile.mkdtemp()
+        dl, fix, log = os.path.join(tmp, "dl"), os.path.join(tmp, "fix"), os.path.join(tmp, "calls.log")
+        os.makedirs(dl)
+        os.makedirs(fix)
+
+        def xlf(lang, **keys):
+            units = "".join(f'<trans-unit id="{k}" resname="{k}"><source>{k}</source><target>{t}</target></trans-unit>' for k, t in keys.items())
+            return (f'<?xml version="1.0" encoding="utf-8"?><xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">'
+                    f'<file source-language="en" target-language="{lang}" datatype="plaintext" original="file.ext"><body>{units}</body></file></xliff>')
+        Path(fix, "messages.fr.xlf").write_text(xlf("fr", hello="Bonjour", bye="Au revoir !", new="Nouveau"))
+        Path(fix, "messages.nl.xlf").write_text(xlf("nl", hello="Hallo"))
+        Path(fix, "messages.de.xlf").write_text(xlf("fr", hello="Hallo"))  # langue cible fausse
+        bin_ = os.path.join(tmp, "bin")
+        os.makedirs(bin_)
+        Path(bin_, "open").write_text(f"""#!/bin/sh
+echo "open $*" >> {log}
+case "$3" in */files/*) f=$(basename "$3"); [ -f {fix}/$f ] && cp {fix}/$f {dl}/$f ;; esac
+exit 0
+""")
+        Path(bin_, "gh").write_text(f"""#!/bin/sh
+echo "gh $*" >> {log}
+case "$*" in "pr create"*) echo "https://github.com/vance/frigo/pull/42" ;; esac
+exit 0
+""")
+        for b in ("open", "gh"):
+            os.chmod(os.path.join(bin_, b), 0o755)
+        git_env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        env = {"PATH": bin_ + ":/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin", "HOME": tmp, **git_env}
+
+        def git(*a, cwd):
+            subprocess.run(["git", *a], cwd=cwd, env=env, check=True, capture_output=True)
+        bare, seed = os.path.join(tmp, "origin.git"), os.path.join(tmp, "seed")
+        git("init", "-q", "--bare", "-b", "main", bare, cwd=tmp)
+        git("clone", "-q", bare, seed, cwd=tmp)
+        os.makedirs(os.path.join(seed, "app", "translations"))
+        Path(seed, "app", "translations", "messages.fr.xlf").write_text(xlf("fr", hello="Bonjour", bye="Au revoir", old="Ancien"))
+        Path(seed, "app", "translations", "messages.nl.xlf").write_text(xlf("nl", hello="Hallo"))
+        git("add", "-A", cwd=seed)
+        git("commit", "-q", "-m", "init", cwd=seed)
+        git("push", "-q", "origin", "HEAD:main", cwd=seed)
+        clone = os.path.join(tmp, ".cache", "pixel-bureau", "traductions", "repos", "vance__frigo")
+        git("clone", "-q", bare, clone, cwd=tmp)
+        c = cfg(traductions={"url": "https://tools.{env}.frigo.test/frigo/news/translation", "envs": ["stg", "prd"], "repo": "vance/frigo",
+                             "dossier": "app/translations", "downloads": dl},
+                impl={"ci_label": "ci-test", "repos": {"vance/frigo": {"reviewers": ["moi", "angela", "oscar"]}}})
+        c["github"] = {**c["github"], "login": "Moi"}
+        path = os.path.join(tmp, "bureau.config.json")
+        Path(path).write_text(json.dumps(c))
+        env["BUREAU_CONFIG"] = path
+
+        def run(*a, stdin=""):
+            return subprocess.run([sys.executable, os.path.join(ROOT, "workflows", "traductions.py"), *a], input=stdin,
+                                  capture_output=True, text=True, env=env)
+        self.assertEqual(run("prepare", "pas-un-ticket", "stg").returncode, 3)
+        self.assertEqual(run("prepare", "ABC-1", "dev").returncode, 3)  # env hors réglage
+        r = run("prepare", "abc-1", "STG")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("🟠 À REGARDER · ABC-1", r.stdout)
+        self.assertIn("feat/ABC-1-translations", r.stdout)
+        self.assertIn("open -a Google Chrome https://tools.stg.frigo.test/frigo/news/translation", Path(log).read_text())
+        self.assertEqual(run("pose", "ABC-1", stdin='{"ok": false, "fichiers": [], "erreur": "pas connecté à Tools"}').returncode, 4)
+        r = run("pose", "ABC-1", stdin='{"ok": true, "import": "2026-12-10 11:36:55", "fichiers": ["messages.fr.xlf", "messages.nl.xlf", "../x.xlf"]}')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("messages.fr.xlf : +1 ~1 -1", r.stdout)
+        self.assertIn("messages.nl.xlf : +0 ~0 -0", r.stdout)
+        self.assertEqual(os.listdir(dl), [])  # les téléchargements posés ne restent pas
+        r = run("pr", "ABC-1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("https://github.com/vance/frigo/pull/42", r.stdout)
+        calls = Path(log).read_text()
+        self.assertIn("--title feat(Wording):ABC-1 update the translation files from the Tools export", calls)
+        self.assertIn("--assignee @me --reviewer angela,oscar", calls)  # sans toi
+        self.assertIn("--add-label ci-test", calls)
+        self.assertNotIn("--draft", calls)
+        body = Path(tmp, ".cache", "pixel-bureau", "traductions", "ABC-1", "pr_body.md").read_text()
+        self.assertIn("| fr | 1 | 1 | 1 |", body)
+        self.assertIn("ajoutées : `new`", body)
+        out = subprocess.run(["git", "log", "-1", "--format=%s", "feat/ABC-1-translations"], cwd=bare, capture_output=True, text=True).stdout
+        self.assertEqual(out.strip(), "feat(Wording):ABC-1 update the translation files from the Tools export")
+        self.assertEqual(run("prepare", "ABC-1", "stg").returncode, 3)  # branche déjà poussée : rien n'est refait
+        self.assertEqual(run("prepare", "ABC-2", "stg").returncode, 0)
+        self.assertEqual(run("pose", "ABC-2", stdin='{"ok": true, "fichiers": ["messages.de.xlf"]}').returncode, 4)  # langue cible fr
         shutil.rmtree(tmp)
 
     def test_fastly_purge_script_is_always_soft_and_never_all(self):

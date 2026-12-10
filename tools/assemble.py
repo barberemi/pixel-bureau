@@ -436,7 +436,7 @@ def defaults(cfg):
 # modèles : rythme, GitFut, affiches du Top 3, planning des absences (sans config_id) et personnages des agents (sans
 # ids de workflows). La config peut surcharger chacun ; elle seule rattache un personnage à ses workflows (agents[].wf).
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
-            "rejeu")
+            "rejeu", "traductions")
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
 
 
@@ -507,6 +507,8 @@ def merged(cfg):
         out["deploy"] = {**(s["deploy"] or {}), **(cfg.get("deploy") or {})}
     if "fastly" in s:  # purger le cache Fastly : services de l'équipe ; la config peut les surcharger
         out["fastly"] = {**(s["fastly"] or {}), **(cfg.get("fastly") or {})}
+    if "traductions" in s:  # traductions depuis Tools : adresse, envs et dépôt de l'équipe ; la config peut les surcharger
+        out["traductions"] = {**(s["traductions"] or {}), **(cfg.get("traductions") or {})}
     if "rejeu" in s:  # rejeu d'un ticket livré : dépôt et jeu témoin de l'équipe ; la config peut les surcharger
         out["rejeu"] = {**(s["rejeu"] or {}), **(cfg.get("rejeu") or {})}
     if s.get("branchements") or cfg.get("branchements"):  # tes workflows sur les boutons, par nom : la config l'emporte, bouton par bouton
