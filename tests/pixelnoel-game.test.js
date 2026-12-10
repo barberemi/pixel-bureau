@@ -191,3 +191,22 @@ test('au Père Noël, « IL RECULE ! » et « K.O. ! » n’apparaissent qu’un
   const line = SCRIPT.slice(SCRIPT.lastIndexOf('\n', at) + 1, at);
   assert.match(line, /^\s*else if \(F\.rem <= 0\)\{ $/);
 });
+
+test('le mail du récap reprend le thème du jeu, en HTML que les clients mail gardent au collage', () => {
+  const at = SCRIPT.indexOf('function mail(){');
+  assert.ok(at > 0);
+  const body = SCRIPT.slice(at, SCRIPT.indexOf('\n}\n', at));
+  assert.match(body, /bgcolor="' \+ MC\.bg/);
+  assert.match(body, /mailGarland\(\)/);
+  assert.doesNotMatch(body, /<ul|<h3/, 'tableaux et styles en ligne seulement, pas de listes ni de titres stylés par la page');
+  assert.match(body, /mailSleigh\(\)/);
+  assert.match(body, /mailDuck\(\)/);
+  assert.match(body, /bgcolor="' \+ MC\.card \+ '" style="background:' \+ MC\.card/, 'le fond sur chaque cellule, que Apple Mail garde au collage');
+});
+
+test('dans le mail, chaque tête a sa propre cellule, centrée sur le prénom', () => {
+  const at = SCRIPT.indexOf('function mail(){');
+  const body = SCRIPT.slice(at, SCRIPT.indexOf('\n}\n', at));
+  assert.match(body, /const who1 = \(id, style, bold\) => '<td width="22" valign="middle"/);
+  assert.doesNotMatch(body, /faceP\(id\) \+ esc\(fullName/);
+});
