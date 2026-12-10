@@ -258,6 +258,27 @@ test('« Mise en prod » d\'une PR en changements demandés, ticket To Deploy : 
   assert.match(got[0][2], /^Changements demandés : .*gate de la CI/);
 });
 
+test('fiche d\'un ticket To Deploy avec sa PR à mettre en prod : un seul bouton de mise en prod, celui de la PR', () => {
+  const mep = (prs, binds = true) => J(`(() => {
+    const calls = [], lb = launchBlock, fs = foldSection, sc = stageClosed, c0 = CFG.mep_repos, a0 = ACTIONS.mep_pr, b0 = ACTION_BINDS['bureau-meppr'];
+    launchBlock = (box, o) => { if (bindsFor(o.action, o.bind)) calls.push(o.action); box.childElementCount++; };
+    foldSection = () => ({childElementCount: 0, appendChild() { this.childElementCount++; }}); stageClosed = () => false;
+    CFG.mep_repos = ['dunder-mifflin/site-web']; ACTIONS.mep_pr = true; ACTION_BINDS['bureau-meppr'] = ${binds ? "{pr_id: 'id'}" : 'undefined'};
+    TEAM = {people: [{name: 'Pam', tickets: [{key: 'DM-3', cat: 'deploy', status: 'To Deploy', summary: 'c'}], prs: ${JSON.stringify(prs)}}],
+      unassigned: [], other_prs: []};
+    ACTS = {tickets: [{key: 'DM-3'}], prs: ${JSON.stringify(prs)}.map(p => ({n: String(p.n)}))};
+    try { renderTicket({appendChild() {}}, 'DM-3'); }
+    finally { launchBlock = lb; foldSection = fs; stageClosed = sc; CFG.mep_repos = c0; ACTIONS.mep_pr = a0; ACTION_BINDS['bureau-meppr'] = b0; }
+    return calls.filter(a => /^bureau-mep/.test(a));
+  })()`);
+  const pr = {n: 15, title: 'DM-3 c', review: 'approved', keys: ['DM-3']};
+  assert.deepEqual(mep([pr]), ['bureau-meppr'], 'avec sa PR : celui de la PR seulement');
+  assert.deepEqual(mep([{...pr, review: 'changes'}]), ['bureau-meppr'], 'changements demandés : pareil');
+  assert.deepEqual(mep([{...pr, draft: true}]), ['bureau-mep'], 'PR en brouillon : le bouton du ticket');
+  assert.deepEqual(mep([]), ['bureau-mep'], 'sans PR : le bouton du ticket');
+  assert.deepEqual(mep([pr], false), ['bureau-mep'], 'mise en prod de PR non branchée : le bouton du ticket');
+});
+
 test('fiche du ticket, « Ses PR ouvertes » : sur deux lignes (n° et état, puis le titre entier sans « feat: » ni la clé), pastilles dessous', () => {
   const rows = J(`(() => {
     const got = {}, lb = launchBlock, fs = foldSection, ce = document.createElement;

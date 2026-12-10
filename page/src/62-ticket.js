@@ -242,10 +242,10 @@ function renderTicket(side,key){
   if(known&&ACTIONS.impl&&(x.cat==='todo'||x.cat==='doing')&&!prs.length)
     launchBlock(box,{action:'bureau-impl',bind:{key},verb:'implémente le ticket',next:isNext('bureau-impl'),
       sub:'Après ta validation du plan, le ticket t\'est assigné et passe En cours ; le code, la PR et sa relecture suivent',label:'🤖 Implémenter',title:'Implémenter '+key});
-  // « Mettre en prod » du ticket (launch.mep) : en To Deploy ; avant, grisé avec la raison, sauf si une PR du ticket
-  // montre déjà le sien (pas deux fois la même attente)
-  const prMep=ACTIONS.mep_pr&&prs.some(p=>mepRepo(prId(p)));
-  if(known&&ACTIONS.mep&&x.cat!=='done'&&(x.cat==='deploy'||!prMep)){
+  // « Mettre en prod » du ticket (launch.mep) : en To Deploy ; avant, grisé avec la raison ; jamais quand une PR du
+  // ticket montre déjà le sien (« 🚀 Mise en prod » de la PR, plus haut) : un seul bouton de mise en prod par fiche
+  const prMep=ACTIONS.mep_pr&&prs.some(p=>mepRepo(prId(p))&&!p.draft&&!p.merged&&bindsFor('bureau-meppr',{id:prId(p)}));
+  if(known&&ACTIONS.mep&&x.cat!=='done'&&!prMep){
     const frozen=stageClosed(Date.now()), later=x.cat!=='deploy'&&mepLater(x);
     launchBlock(box,{action:'bureau-mep',bind:{key},verb:'met le ticket en prod',next:isNext('bureau-mep'),
       sub:later||mepSub(frozen),
