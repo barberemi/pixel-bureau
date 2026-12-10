@@ -52,6 +52,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Pixel Noël : « IL RECULE ! » et « K.O. ! LA HOTTE S'OUVRE » s'affichaient dès le début des phases 1 et 3 du Père Noël** (même famille de régression : le texte de victoire était le « else » du bouton MEP de la phase 2).
 - **Pixel Noël : un boss sans musique « sax » s'affichait K.O. dès le début du combat** (régression de la revue de décembre, le dessin du saxophone s'était glissé entre le boss et son K.O.).
 
 - **Un collègue prénommé Claude reste un humain** : un co-auteur IA se reconnaît à son adresse (`noreply@anthropic.com`, Copilot, un `[bot]` d'outil IA), jamais à son nom. Avant, `claude.martin@…` sortait du commit squashé de la mise en prod et passait pour un modèle dans le temps gagné par l'IA.
