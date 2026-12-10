@@ -210,3 +210,10 @@ test('dans le mail, chaque tête a sa propre cellule, centrée sur le prénom', 
   assert.match(body, /const who1 = \(id, style, bold\) => '<td width="22" valign="middle"/);
   assert.doesNotMatch(body, /faceP\(id\) \+ esc\(fullName/);
 });
+
+test('dans le mail, les cadeaux entre collègues sans message ne sont pas listés', () => {
+  const at = SCRIPT.indexOf('function mail(){');
+  const body = SCRIPT.slice(at, SCRIPT.indexOf('\n}\n', at));
+  assert.match(body, /const thanksMsg = rc\.thanks\.filter\(x => x\.msg\);/);
+  assert.match(body, /if \(thanksMsg\.length\)\{ h3\('Les cadeaux entre collègues 🎁'\); li\(thanksMsg\.map\(/);
+});

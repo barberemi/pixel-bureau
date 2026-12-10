@@ -1734,7 +1734,9 @@ function mail(){
   if (rc.coffee) fun.push({ h: 'Dernier arrivé, donc café offert par : ' + esc(fullName(rc.coffee)) + ' ☕', p: 'Café offert par : ' + fullName(rc.coffee) });
   fun.push({ h: 'Score de la partie : <b>' + rc.score + '</b>', p: 'Score de la partie : ' + rc.score });
   if (rc.words.length){ h3('Le mot de la fin'); li(rc.words.map(x => ({ f: faceP(x.id), h: '<b>' + esc(fullName(x.id)) + '</b> : « ' + esc(x.w) + ' »', p: fullName(x.id) + ' : « ' + x.w + ' »' }))); }
-  if (rc.thanks.length){ h3('Les cadeaux entre collègues 🎁'); li(rc.thanks.map(x => ({ h: tbl('<tr>' + who1(x.from, txt) + '<td valign="middle" style="padding:2px 12px 2px 0;' + txt + '">→</td>' + who1(x.to, txt, true) + '</tr>') + (x.msg ? '<div style="' + txt + '">' + esc(x.msg) + '</div>' : ''), p: fullName(x.from) + ' → ' + fullName(x.to) + (x.msg ? ' : ' + x.msg : '') }))); }
+  // les cadeaux sans message ne disent rien dans un mail : on ne garde que ceux qui ont un mot
+  const thanksMsg = rc.thanks.filter(x => x.msg);
+  if (thanksMsg.length){ h3('Les cadeaux entre collègues 🎁'); li(thanksMsg.map(x => ({ h: tbl('<tr>' + who1(x.from, txt) + '<td valign="middle" style="padding:2px 12px 2px 0;' + txt + '">→</td>' + who1(x.to, txt, true) + '</tr>') + (x.msg ? '<div style="' + txt + '">' + esc(x.msg) + '</div>' : ''), p: fullName(x.from) + ' → ' + fullName(x.to) + (x.msg ? ' : ' + x.msg : '') }))); }
   h3('Pour le plaisir'); li(fun);
   row('<div style="font:13px/1.6 ' + MF.px + ';color:' + MC.gold + ';text-shadow:2px 2px 0 #000">BONNES FÊTES À TOUS !</div>', '30px 28px 10px;text-align:center'); P.push('', 'Bonnes fêtes à tous !');
   row('<img src="' + mailDuck() + '" width="54" height="60" alt="Le canard de Noël" style="width:54px;height:60px;border:0">', '0 28px 24px;text-align:center');
