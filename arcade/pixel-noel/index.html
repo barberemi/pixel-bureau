@@ -77,10 +77,8 @@ ul.list li small{display:block;color:var(--muted)}
 .pts{white-space:nowrap;font-variant-numeric:tabular-nums}
 .badge.crown{display:inline-block;margin-top:6px}
 .b0{background:#3f9e5c}.b1{background:#c8433d}.b2{background:#3a6fc4}
-.mail{background:#f6f3ea;color:#2a2533;padding:14px;max-height:460px;overflow:auto;font-size:14px;box-shadow:inset 0 0 0 2px var(--line)}
-.mail h3{margin:12px 0 6px;font-size:15px}
-.mail h3:first-child{margin-top:0}
-.mail ul{margin:0;padding-left:18px}
+.mail{max-height:70vh;overflow:auto;box-shadow:var(--frame)}
+.mail>table{table-layout:fixed}
 .note{font-size:13px;color:var(--muted);margin:0}
 .warn{background:#3a2a14;color:#ffd99a;padding:10px 12px;font-size:14px}
 .testbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#14324a;box-shadow:var(--frame);padding:10px 14px;margin-bottom:20px}
@@ -1262,13 +1260,13 @@ SC.trophies = t => {
 };
 
 // le mail : l'année en chiffres, les boss, les cadeaux, les trophées
-function yearMail(sp, h3, li){
+function yearMail(sp, h3, li, tiles){
   if (sp.ex) return;
   const A = sp.ai || {};
-  if (A.stats && A.stats.length){ h3("L'année en chiffres"); li(A.stats.map(([v, l]) => ({ h: '<b>' + esc(v) + '</b> ' + esc(l), p: v + ' ' + l }))); }
-  if (sp.bosses && sp.bosses.length){ h3("Les boss de l'année"); li(sp.bosses.map(b => ({ h: '<b>' + esc(memberName(b.who)) + '</b> a vaincu ' + esc(b.n.toLowerCase()) + ' : ' + esc(b.s.toLowerCase()), p: memberName(b.who) + ' a vaincu ' + b.n.toLowerCase() + ' : ' + b.s.toLowerCase() }))); }
+  if (A.stats && A.stats.length){ h3("L'année en chiffres"); tiles(A.stats); }
+  if (sp.bosses && sp.bosses.length){ h3("Les boss de l'année"); li(sp.bosses.map(b => ({ f: faceK(b.who), h: '<b>' + esc(memberName(b.who)) + '</b> a vaincu ' + esc(b.n.toLowerCase()) + ' : ' + esc(b.s.toLowerCase()), p: memberName(b.who) + ' a vaincu ' + b.n.toLowerCase() + ' : ' + b.s.toLowerCase() }))); }
   if (sp.gifts && sp.gifts.length){ h3('Les cadeaux impossibles'); li(sp.gifts.map((x, i) => { const v = giftVotes(i), r = GIFT_VOTES.map(([e, , l], k) => v[k] ? e + ' ' + l.toLowerCase() + ' : ' + v[k] : '').filter(Boolean).join(', ') || 'pas de vote'; return { h: '<b>' + esc(x.n) + '</b>' + (x.s ? ' (' + esc(x.s) + ')' : '') + ' · ' + esc(r), p: x.n + ' · ' + r }; })); }
-  const tl = trophyList(); if (tl.length){ h3('Les trophées'); li(tl.map(x => ({ h: '<b>' + esc(x.name) + '</b> : ' + esc(x.t), p: x.name + ' : ' + x.t }))); }
+  const tl = trophyList(); if (tl.length){ h3('Les trophées'); li(tl.map(x => ({ f: faceK(x.k), h: '<b>' + esc(x.name) + '</b> : ' + esc(x.t), p: x.name + ' : ' + x.t }))); }
 }
 function miniGift(x, y){ x = Math.round(x); y = Math.round(y); R(x - 3, y - 3, 7, 6, '#e0433b'); R(x, y - 3, 1, 6, '#ffcf4a'); R(x - 3, y - 1, 7, 1, '#ffcf4a'); R(x - 2, y - 5, 2, 2, '#ffcf4a'); R(x + 1, y - 5, 2, 2, '#ffcf4a'); }
 
@@ -1651,44 +1649,101 @@ function recap(){
   return { players, words, thanks, cards, nCards, quests, votes, quizGood, quizBest: quizBest ? quizBest[0] : null, coffee, wStart: wx('wStart'), wEnd: wx('wEnd'), score: nCards * 500 + votes * 100 + quests.length * 1000 + quizGood * 300 };
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// le mail reprend le thème du jeu (nuit, or, houx) en HTML de mail : tableaux, styles en ligne et bgcolor, que Outlook garde au collage
+const MC = { bg: '#13111c', card: '#1e1a2c', tile: '#2a2440', line: '#41395c', ink: '#f1ecdf', muted: '#aea7c6', gold: '#ffcf4a', holly: '#e0433b' };
+const MF = { px: "'Press Start 2P','Courier New',Courier,monospace", body: "'Atkinson Hyperlegible',Arial,Helvetica,sans-serif" };
+// les images du mail : dessinées avec les sprites du jeu, agrandies sans lissage (PNG en data:, que Mail et Outlook joignent au message)
+function mailPic(w, h, k, draw){
+  const c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+  const keep = g; g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(k, k);
+  try { draw(); } finally { g = keep; }
+  return c.toDataURL('image/png');
+}
+const MAILPICS = {};
+function mailFace(L){
+  const key = 'f' + JSON.stringify(L || DEFAULT_LOOK);
+  if (!MAILPICS[key]) MAILPICS[key] = mailPic(12, 22, 3, () => perso(6, 33, 0, 0, L || DEFAULT_LOOK));
+  return '<img src="' + MAILPICS[key] + '" width="18" height="33" alt="" style="width:18px;height:33px;border:0;vertical-align:middle;margin:0 4px 0 0">';
+}
+const faceK = k => mailFace(memberLook(k));
+const faceP = id => mailFace(id === (uid || 'moi') ? myLook() : playerLook(id, (PL[id] || {}).k));
+function mailSleigh(){
+  return MAILPICS.sleigh || (MAILPICS.sleigh = mailPic(150, 40, 4, () => {
+    R(0, 0, 150, 40, MC.card);
+    for (let i = 0; i < 26; i++) R(Math.floor(hash(i) * 150), Math.floor(hash(i + 50) * 34), 1, 1, hash(i + 9) > .6 ? '#ffcf4a' : '#cfe8ff');
+    R(129, 4, 6, 8, '#f4f1ea'); R(128, 5, 8, 6, '#f4f1ea'); R(130, 6, 2, 2, '#d8d2c0'); R(133, 9, 1, 1, '#d8d2c0');
+    sledge(40, 26, 0);
+    for (let x = 0; x < 150; x += 3) R(x, 37 + (x % 6 ? 0 : -1), 3, 3, '#f4f6fb');
+  }));
+}
+function mailDuck(){ return MAILPICS.duck || (MAILPICS.duck = mailPic(18, 20, 3, () => duck(2, 19, 0))); }
+function mailGarland(){
+  const cs = ['#e0433b', '#ffcf4a', '#3f9e5c', '#3a6fc4'];
+  return '<tr><td style="padding:0;font-size:0;line-height:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>' +
+    Array.from({ length: 24 }, (_, i) => '<td height="6" bgcolor="' + cs[i % 4] + '" style="height:6px;background:' + cs[i % 4] + ';font-size:0;line-height:0">&nbsp;</td>').join('') + '</tr></table></td></tr>';
+}
+const thanksLine = n => n > 1 ? 'Merci aux ' + n + " joueurs d'avoir rejoint la partie." : "Merci d'avoir rejoint la partie.";
 function mail(){
   const rc = recap(), sp = SP(), date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const fullName = id => nameOf(id);
   const wLine = c => WEATHERS.map((w, i) => c[i] ? w[0] + ' ' + c[i] : '').filter(Boolean).join('  ') || 'non renseignée';
   const subject = 'Rétro de Noël ' + (sp.company ? sp.company + ' ' : '') + (sp.ex ? '' : sp.name + ' ') + '· Pixel Noël du ' + date;
   const H = [], P = [];
-  const h3 = s => { H.push('<h3 style="font:700 16px Arial,sans-serif;margin:20px 0 8px;color:#1b1626">' + esc(s) + '</h3>'); P.push('', s.toUpperCase()); };
-  const li = (items) => { H.push('<ul style="margin:0;padding-left:20px;font:14px/1.5 Arial,sans-serif;color:#333">' + items.map(i => '<li>' + i.h + '</li>').join('') + '</ul>'); items.forEach(i => P.push('- ' + i.p)); };
-  H.push('<p style="font:14px/1.5 Arial,sans-serif;color:#333">Bonjour à tous,<br>voici le récap de notre rétro de Noël du ' + esc(date) + '. Merci à ' + rc.players.length + ' joueurs d\'avoir rejoint la partie.</p>');
-  P.push('Bonjour à tous,', 'voici le récap de notre rétro de Noël du ' + date + '. Merci à ' + rc.players.length + " joueurs d'avoir rejoint la partie.");
+  const txt = 'font:15px/1.55 ' + MF.body + ';color:' + MC.ink;
+  const row = (html, pad) => H.push('<tr><td style="padding:' + (pad || '0 28px') + '">' + html + '</td></tr>');
+  const h3 = s => { row('<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="10" height="10" bgcolor="' + MC.holly + '" style="width:10px;height:10px;background:' + MC.holly + ';font-size:0;line-height:0">&nbsp;</td><td style="padding-left:10px;font:12px/1.5 ' + MF.px + ';color:' + MC.gold + ';text-transform:uppercase;letter-spacing:1px">' + esc(s) + '</td></tr></table>', '26px 28px 10px'); P.push('', s.toUpperCase()); };
+  // une tête a sa propre colonne : elle reste centrée sur le texte même quand il passe à la ligne
+  const li = items => { row('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + items.map(i => { const va = i.f ? 'middle' : 'top'; return '<tr><td width="18" valign="' + va + '" style="width:18px;padding:0 0 8px;font:12px/1.9 ' + MF.px + ';color:' + MC.gold + '">&gt;</td>' + (i.f ? '<td width="26" valign="middle" style="width:26px;padding:0 0 8px">' + i.f + '</td>' : '') + '<td valign="' + va + '" style="padding:0 0 8px;' + txt + '">' + i.h + '</td></tr>'; }).join('') + '</table>'); items.forEach(i => P.push('- ' + i.p)); };
+  const tiles = list => {
+    const cell = ([v, l]) => '<td width="50%" valign="top" style="width:50%;padding:5px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="' + MC.tile + '" style="background:' + MC.tile + ';border:2px solid ' + MC.line + ';padding:14px 14px 12px"><div style="font:16px/1.4 ' + MF.px + ';color:' + MC.gold + '">' + esc(v) + '</div><div style="margin-top:8px;font:13px/1.45 ' + MF.body + ';color:' + MC.muted + '">' + esc(l) + '</div></td></tr></table></td>';
+    let t = '';
+    for (let i = 0; i < list.length; i += 2) t += '<tr>' + cell(list[i]) + (list[i + 1] ? cell(list[i + 1]) : '<td width="50%" style="width:50%;padding:5px">&nbsp;</td>') + '</tr>';
+    row('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + t + '</table>', '0 23px');
+    list.forEach(([v, l]) => P.push('- ' + v + ' ' + l));
+  };
+  const head = 'RÉTRO DE NOËL' + (sp.company ? ' · ' + sp.company : '') + (sp.ex ? '' : ' ' + sp.name);
+  row('<img src="' + mailSleigh() + '" width="600" alt="Le traîneau du Père Noël" style="display:block;width:100%;max-width:600px;height:auto;border:0">', '0');
+  row('<div style="font:22px/1.4 ' + MF.px + ';color:' + MC.gold + ';text-shadow:3px 3px 0 #000;letter-spacing:2px">PIXEL NOËL</div><div style="margin-top:12px;font:10px/1.6 ' + MF.px + ';color:' + MC.muted + ';letter-spacing:1px">' + esc(head.toUpperCase()) + '</div>', '14px 28px 6px;text-align:center');
+  row('<p style="margin:18px 0 0;' + txt + '">Bonjour à tous,<br>voici le récap de notre rétro de Noël du ' + esc(date) + '. ' + esc(thanksLine(rc.players.length)) + '</p>');
+  P.push('Bonjour à tous,', 'voici le récap de notre rétro de Noël du ' + date + '. ' + thanksLine(rc.players.length));
   h3('Météo de l\'équipe');
   li([{ h: 'Notre année 2026 : ' + esc(wLine(rc.wStart)), p: 'Notre année 2026 : ' + wLine(rc.wStart) }, { h: 'Pour 2027 : ' + esc(wLine(rc.wEnd)), p: 'Pour 2027 : ' + wLine(rc.wEnd) }]);
-  yearMail(sp, h3, li);
+  yearMail(sp, h3, li, tiles);
 
+  const soft = 'color:' + MC.muted;
+  const tbl = rows => '<table role="presentation" cellpadding="0" cellspacing="0" border="0">' + rows + '</table>';
+  const who1 = (id, style, bold) => '<td width="22" valign="middle" style="width:22px;padding:2px 0">' + faceP(id) + '</td><td valign="middle" style="padding:2px 12px 2px 0;' + style + '">' + (bold ? '<b>' + esc(fullName(id)) + '</b>' : esc(fullName(id))) + '</td>';
   BOARDS.forEach((B, i) => {
     const cs = rc.cards.filter(c => c.b === i); if (!cs.length) return;
     h3(B.name + ' (' + cs.length + ')');
     li(cs.map(c => {
-      const who = [...new Set(c.members.map(x => fullName(x.by)))].join(', '), votes = VOTABLE.includes(c.b) && c.n ? ' · ' + c.n + ' vote' + (c.n > 1 ? 's' : '') : '';
+      const ids = [...new Set(c.members.map(x => x.by))], who = ids.map(fullName).join(', '), votes = VOTABLE.includes(c.b) && c.n ? ' · ' + c.n + ' vote' + (c.n > 1 ? 's' : '') : '';
       const more = c.members.slice(1).map(x => x.text);
-      return { h: esc(c.text) + (more.length ? '<br><span style="color:#666">' + more.map(esc).join('<br>') + '</span>' : '') + ' <span style="color:#888">· ' + esc(who) + votes + '</span>', p: c.text + (more.length ? ' / ' + more.join(' / ') : '') + ' (' + who + votes.replace(' · ', ', ') + ')' };
+      return { h: esc(c.text) + (more.length ? '<br><span style="' + soft + '">' + more.map(esc).join('<br>') + '</span>' : '') + tbl('<tr>' + ids.map(id => who1(id, 'font:14px/1.4 ' + MF.body + ';' + soft)).join('') + (votes ? '<td valign="middle" style="padding:2px 0;white-space:nowrap;font:14px/1.4 ' + MF.body + ';' + soft + '">' + esc(votes.replace(' · ', '')) + '</td>' : '') + '</tr>'), p: c.text + (more.length ? ' / ' + more.join(' / ') : '') + ' (' + who + votes.replace(' · ', ', ') + ')' };
     }));
   });
   if (rc.quests.length){
     h3('Nos vœux pour 2027, et qui les porte');
-    H.push('<table style="border-collapse:collapse;font:14px/1.4 Arial,sans-serif;color:#333"><tr><th style="text-align:left;padding:6px 12px 6px 0;border-bottom:2px solid #ffcf4a">Quête</th><th style="text-align:left;padding:6px 0;border-bottom:2px solid #ffcf4a">Porteur</th></tr>' +
-      rc.quests.map(q => '<tr><td style="padding:6px 12px 6px 0;border-bottom:1px solid #eee">' + esc(q.text) + '</td><td style="padding:6px 0;border-bottom:1px solid #eee">' + (q.takers.length ? esc(q.takers.map(fullName).join(', ')) : '<i>personne pour l\'instant</i>') + '</td></tr>').join('') + '</table>');
+    const th = 'text-align:left;padding:8px 12px 8px 0;border-bottom:2px solid ' + MC.gold + ';font:10px/1.5 ' + MF.px + ';color:' + MC.gold, td = 'padding:8px 12px 8px 0;border-bottom:1px solid ' + MC.line + ';' + txt;
+    row('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><th style="' + th + '">QUÊTE</th><th style="' + th + '">PORTEUR</th></tr>' +
+      rc.quests.map(q => '<tr><td style="' + td + '">' + esc(q.text) + '</td><td style="' + td + '">' + (q.takers.length ? tbl(q.takers.map(id => '<tr>' + who1(id, txt) + '</tr>').join('')) : '<i style="' + soft + '">personne pour l\'instant</i>') + '</td></tr>').join('') + '</table>');
     rc.quests.forEach(q => P.push('- ' + q.text + ' → ' + (q.takers.length ? q.takers.map(fullName).join(', ') : "personne pour l'instant")));
   }
   const fun = [];
   if (rc.quizBest){ const dbl = lookOf((PL[rc.quizBest] || {}).k).crown ? ' (double couronne 👑👑)' : ' 👑'; fun.push({ h: 'Champion du quiz : ' + esc(fullName(rc.quizBest)) + dbl, p: 'Champion du quiz : ' + fullName(rc.quizBest) + dbl }); }
   if (rc.coffee) fun.push({ h: 'Dernier arrivé, donc café offert par : ' + esc(fullName(rc.coffee)) + ' ☕', p: 'Café offert par : ' + fullName(rc.coffee) });
   fun.push({ h: 'Score de la partie : <b>' + rc.score + '</b>', p: 'Score de la partie : ' + rc.score });
-  if (rc.words.length){ h3('Le mot de la fin'); li(rc.words.map(x => ({ h: '<b>' + esc(fullName(x.id)) + '</b> : « ' + esc(x.w) + ' »', p: fullName(x.id) + ' : « ' + x.w + ' »' }))); }
-  if (rc.thanks.length){ h3('Les cadeaux entre collègues 🎁'); li(rc.thanks.map(x => ({ h: esc(fullName(x.from)) + ' → <b>' + esc(fullName(x.to)) + '</b>' + (x.msg ? ' : ' + esc(x.msg) : ''), p: fullName(x.from) + ' → ' + fullName(x.to) + (x.msg ? ' : ' + x.msg : '') }))); }
+  if (rc.words.length){ h3('Le mot de la fin'); li(rc.words.map(x => ({ f: faceP(x.id), h: '<b>' + esc(fullName(x.id)) + '</b> : « ' + esc(x.w) + ' »', p: fullName(x.id) + ' : « ' + x.w + ' »' }))); }
+  // les cadeaux entre collègues (et leurs mots) restent privés : ils ne vont pas dans le mail du récap
   h3('Pour le plaisir'); li(fun);
-  H.push('<p style="font:14px/1.5 Arial,sans-serif;color:#333;margin-top:20px">Bonnes fêtes à tous !</p>'); P.push('', 'Bonnes fêtes à tous !');
-  return { subject, html: '<div>' + H.join('') + '</div>', text: P.join('\n') };
+  row('<div style="font:13px/1.6 ' + MF.px + ';color:' + MC.gold + ';text-shadow:2px 2px 0 #000">BONNES FÊTES À TOUS !</div>', '30px 28px 10px;text-align:center'); P.push('', 'Bonnes fêtes à tous !');
+  row('<img src="' + mailDuck() + '" width="54" height="60" alt="Le canard de Noël" style="width:54px;height:60px;border:0">', '0 28px 24px;text-align:center');
+  // le fond va sur chaque cellule : au collage, Apple Mail (texte enrichi de macOS) ne garde que les fonds des cellules, pas celui d'un tableau
+  const body = H.join('').replace(/<b>/g, '<b style="color:' + MC.gold + ';font-weight:700">').replace(/<(td|th)(?![^>]*bgcolor)([^>]*?)(?: style="([^"]*)")?>/g, (_, tag, attrs, st) => '<' + tag + attrs + ' bgcolor="' + MC.card + '" style="background:' + MC.card + (st ? ';' + st : '') + '">');
+  const html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' + MC.bg + '" style="background:' + MC.bg + ';border-collapse:collapse"><tr><td align="center" bgcolor="' + MC.bg + '" style="background:' + MC.bg + ';padding:20px 10px">' +
+    '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="' + MC.card + '" style="width:100%;max-width:600px;background:' + MC.card + ';border:3px solid ' + MC.line + ';border-collapse:collapse">' +
+    mailGarland() + body + mailGarland() + '</table></td></tr></table>';
+  return { subject, html, text: P.join('\n') };
 }
 
 // ---------- canvas ----------
