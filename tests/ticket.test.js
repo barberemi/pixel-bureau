@@ -160,12 +160,13 @@ test('#56 fiche du ticket : sa PR d\'un autre dépôt, ses boutons liés au bon 
     ['dunder-mifflin/site-web#3', 'a/b#3', '#3', 'b#3']);
 });
 
-test('« 🚀 Mise en prod » d\'une PR (#58) : dépôt de mep_repos, ni brouillon ni changements demandés, gelée le vendredi', () => {
+test('« 🚀 Mise en prod » d\'une PR (#58) : dépôt de mep_repos, pas un brouillon, gelée le vendredi', () => {
   run("var MR0 = CFG.mep_repos, MA0 = ACTIONS.mep_pr; CFG.mep_repos = ['dunder-mifflin/site-web']; ACTIONS.mep_pr = true;");
   try {
     // #86 : le ticket DM-2 est To Review : grisé avec la raison, et pas de second « Mettre en prod » grisé côté ticket
     assert.deepEqual(buttons('DM-2'), [['bureau-review', ID(12), false], ['bureau-meppr', ID(12), true]]);
-    assert.ok(!buttons('DM-4').some(b => b[0] === 'bureau-meppr'), 'changements demandés (#13) ou brouillon (#14) : pas de MEP');
+    // changements demandés (#13) : proposée quand même (levés pendant la gate de la CI) ; brouillon (#14) : pas de MEP
+    assert.deepEqual(buttons('DM-4').filter(b => b[0] === 'bureau-meppr'), [['bureau-meppr', ID(13), true]]);
     run("CFG.mep_repos = ['dunder-mifflin/intranet'];");
     assert.ok(!buttons('DM-2').some(b => b[0] === 'bureau-meppr'), 'dépôt sans réglages de MEP');
   } finally { run('CFG.mep_repos = MR0; ACTIONS.mep_pr = MA0;'); }
@@ -243,6 +244,18 @@ test('#86 « Mise en prod » d\'une PR : seulement si un de ses tickets est To D
   assert.deepEqual(mep('deploy', ['DM-9']).map(c => c[1] === null || /Gel/.test(c[1])), [true]); // prêt (grisé seulement les jours de gel)
   assert.deepEqual(mep('review', ['DM-9']), [['bureau-meppr', 'Quand le ticket sera en To Deploy (aujourd\'hui : To Review)']]);
   assert.match(mep('review', [])[0][1], /^Pas de ticket Jira : pas de mise en prod sans ticket en To Deploy$/);
+});
+
+test('« Mise en prod » d\'une PR en changements demandés, ticket To Deploy : proposée, active, la sous-ligne renvoie à la gate de la CI', () => {
+  const got = WITH(`CFG.mep_repos = [CFG.github_repo]; ACTS = {tickets: [{key: 'DM-9'}], prs: [{id: CFG.github_repo + '#7', n: '7'}]};
+      TEAM = {people: [{name: 'Pam', tickets: [{key: 'DM-9', cat: 'deploy', status: 'To Deploy', summary: 'x'}], prs: []}], unassigned: [], other_prs: []}`,
+    `(() => { const calls = [], lb = launchBlock, sc = stageClosed; launchBlock = (box, o) => calls.push([o.action, o.off || null, o.sub]);
+      stageClosed = () => false;
+      try { prLaunch({appendChild() {}}, {n: 7, repo: CFG.github_repo, review: 'changes', keys: ['DM-9']}); } finally { launchBlock = lb; stageClosed = sc; }
+      return calls.filter(c => c[0] === 'bureau-meppr'); })()`);
+  assert.equal(got.length, 1);
+  assert.equal(got[0][1], null, 'cliquable');
+  assert.match(got[0][2], /^Changements demandés : .*gate de la CI/);
 });
 
 test('fiche du ticket, « Ses PR ouvertes » : sur deux lignes (n° et état, puis le titre entier sans « feat: » ni la clé), pastilles dessous', () => {
