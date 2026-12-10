@@ -414,8 +414,6 @@ def values(cfg):
         "jira.project": j.get("project") or "",
         "jira.board": str(j.get("board") or ""),
         "jira.sprint_field": j.get("sprint_field") or "",
-        # traductions : l'adresse de Tools, son env laissé à la variable de lancement ({{env}}, rendu par Kronn)
-        "traductions.url": str((cfg.get("traductions") or {}).get("url") or "").replace("{env}", "{{env}}"),
         "jira.review_version_field": j.get("review_version_field") or "",  # n° de version des corrections de PR (fix) ; vide : étapes retirées
         "jira.points_fields": ",".join(j.get("points_fields") or []),
         # temps gagné par l'IA (#79) : le champ des points « avec l'IA », lu avec le ticket (« ,customfield_… » ou rien)

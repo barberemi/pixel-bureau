@@ -1,7 +1,7 @@
 """Les fichiers de traduction exportés par Tools, posés dans le dépôt du site et livrés en PR (modèle traductions).
 
   python3 -c <ce script> prepare <ticket> <env> [oui]   # copie à jour de la base, Tools ouvert dans Chrome, carte de la gate
-  python3 -c <ce script> pose <ticket>            # (stdin : JSON de l'agent qui a cliqué « Load ») téléchargements posés
+  python3 -c <ce script> pose <ticket>            # (après « Load », cliqué par toi à la gate) téléchargements posés
   python3 -c <ce script> pr <ticket>              # commit, push, PR prête, assignée, relecteurs demandés
 
 Simulation (« oui » en 3e argument de prepare, gardé pour la suite) : tout tourne jusqu'à la pose des fichiers dans la
@@ -121,25 +121,17 @@ def cmd_prepare(ticket, env, simulation=False):
                    "clone": src, "copie": copie, "debut": time.time(), "simulation": simulation})
     chrome = ouvre(url)
     print(carte("regarder", ticket + (" · SIMULATION" if simulation else ""),
-                f"Tools {env.upper()} {'ouvert dans ton Chrome' if chrome else 'à ouvrir dans ton Chrome'} : allume le VPN et connecte-toi, puis valide.",
-                "Connecté à Tools ?",
-                [("✅", "Approuver", "un agent clique sur « Load latest translation files » dans ton Chrome, puis chaque "
-                  "langue est téléchargée et posée sur la branche ; "
+                f"Tools {env.upper()} {'ouvert dans ton Chrome' if chrome else 'à ouvrir dans ton Chrome'} : 1. allume le VPN, "
+                "2. connecte-toi à Tools, 3. clique sur « Load latest translation files » et attends que « Last import » "
+                "change, puis valide.",
+                "VPN + connexion + « Load » faits ?",
+                [("✅", "Approuver", "chaque langue est téléchargée dans ton Chrome et posée sur la branche ; "
                   + ("simulation : rien n'est poussé, la description de la PR est montrée à la fin" if simulation
                      else "la PR part ensuite, prête à relire")),
                  ("⛔", "Rejeter", "rien n'est chargé ni poussé")],
                 essentiel=[f"🌐 {url}", f"🌿 {branche} depuis origin/{base} à jour ({r['repo']})"],
                 alertes=(() if chrome else ("⚠ Chrome ne s'est pas ouvert : ouvre l'adresse toi-même.",))
                 + (("⚠ La branche existe déjà sur GitHub : sans la simulation, ce ticket serait refusé.",) if existe else ())))
-
-
-def entrees(texte):
-    """Le JSON de l'agent : {ok, import, fichiers, erreur}."""
-    try:
-        d = json.loads(texte or "{}")
-    except ValueError:
-        d = None
-    return d if isinstance(d, dict) else {}
 
 
 def arrive(dl, nom, depuis, fin):
@@ -179,16 +171,13 @@ def ecarts(avant, apres):
             {k for k in avant if k not in apres})
 
 
-def cmd_pose(ticket, stdin):
+def cmd_pose(ticket):
     e, r = etat(ticket), reglage()
-    a = entrees(stdin)
-    if not a.get("ok"):
-        fail(4, f"L'agent n'a pas chargé les traductions : {a.get('erreur') or 'aucune réponse lisible'}. Rien n'est posé.")
     dest = os.path.join(e["copie"], r["dossier"])
-    noms = sorted({n for n in a.get("fichiers") or [] if isinstance(n, str) and FICHIER.fullmatch(n)}
-                  or {os.path.basename(p) for p in glob.glob(os.path.join(dest, "messages.*.xlf")) if FICHIER.fullmatch(os.path.basename(p))})
+    noms = sorted(os.path.basename(p) for p in glob.glob(os.path.join(dest, "messages.*.xlf"))
+                  if FICHIER.fullmatch(os.path.basename(p)))  # les langues du dépôt : celles que Tools exporte
     if not noms:
-        fail(4, "Aucune langue à télécharger (ni dans Tools, ni dans le dépôt) : rien n'est posé.")
+        fail(4, f"Aucun messages.<langue>.xlf dans {r['dossier']} : aucune langue à télécharger, rien n'est posé.")
     dl, depuis = os.path.expanduser(r["downloads"]), time.time() - 1
     for n in noms:
         ouvre(f"{e['url']}/files/{n}")
@@ -226,9 +215,9 @@ def cmd_pose(ticket, stdin):
     for p in recus:  # les copies posées dans le dépôt : le dossier de téléchargements reste propre pour la prochaine fois
         os.remove(p)
     change = bool(run("git", "status", "--porcelain", "--", r["dossier"], cwd=e["copie"]).stdout.strip())
-    e.update(langues=lignes, import_tools=str(a.get("import") or ""), change=change)
+    e.update(langues=lignes, change=change)
     garde(ticket, e)
-    print(f"{len(lignes)} langue(s) posée(s) dans {r['dossier']} ({e['branche']}), import Tools : {e['import_tools'] or '?'}.")
+    print(f"{len(lignes)} langue(s) posée(s) dans {r['dossier']} ({e['branche']}).")
     for x in lignes:
         print(f"- {x['fichier']} : +{len(x['ajoutees'])} ~{len(x['modifiees'])} -{len(x['supprimees'])}" + (" (nouvelle langue)" if x["nouveau"] else ""))
     if not change:
@@ -245,8 +234,7 @@ def corps(e):
     ls = e.get("langues") or []
     touchees = [x for x in ls if x["ajoutees"] or x["modifiees"] or x["supprimees"]]
     out = ["## De quoi on parle ?",
-           f"Du ticket {t} : les fichiers de traduction mis à jour depuis l'export Tools ({e['env'].upper()}"
-           + (f", import du {e['import_tools']}" if e.get("import_tools") else "") + ").", "",
+           f"Du ticket {t} : les fichiers de traduction mis à jour depuis l'export Tools ({e['env'].upper()}).", "",
            "## Comment j'ai réglé le problème ?",
            f"- [x] Remplacé les {len(ls)} `{reglage()['dossier']}/messages.*.xlf` par l'export Tools, sur la base de `{e['base']}` à jour.",
            "- [x] Tests : rien à couvrir, ce sont des fichiers générés.", "",
@@ -305,7 +293,7 @@ def main(argv):
     if cmd == "prepare":
         return cmd_prepare(args[0].upper(), args[1].lower(), args[2].lower() == "oui")
     if cmd == "pose":
-        return cmd_pose(args[0].upper(), sys.stdin.read())
+        return cmd_pose(args[0].upper())
     if cmd == "pr":
         return cmd_pr(args[0].upper())
     fail(3, f"sous-commande inconnue : {cmd!r}")
