@@ -643,8 +643,8 @@ exit 0
         shutil.rmtree(tmp)
 
     def test_traductions_model_offers_the_tools_envs(self):
-        """Modèle traductions : ticket et env de Tools (réglage traductions.envs, stg par défaut) au lancement ; l'adresse
-        de Tools dans le prompt de l'agent, son env laissé à Kronn ; rien sans adresse réglée."""
+        """Modèle traductions : ticket et env de Tools (réglage traductions.envs, stg par défaut) au lancement ; une gate
+        pour le VPN, la connexion et « Load » (cliqué par toi), aucun agent : 0 token ; rien sans adresse réglée."""
         url = "https://tools.{env}.frigo.test/frigo/news/translation"
         c = cfg(models={"traductions": "ffff2222-0000-4000-8000-000000000000"}, traductions={"url": url, "envs": ["dev", "stg", "prd"]})
         d = templates.render(TPL["traductions"], c)
@@ -654,11 +654,10 @@ exit 0
         self.assertEqual([o["value"] for o in v["env"]["control"]["options"]], ["dev", "stg", "prd"])
         self.assertEqual(v["env"]["control"]["default_value"], "stg")
         st = steps("traductions", c)
-        self.assertEqual(list(st), ["prepare", "gate", "charge", "pose", "pr"])
+        self.assertEqual(list(st), ["prepare", "vpn_connexion_load", "pose", "pr"])
         self.assertEqual(st["prepare"]["exec_args"][-4:], ["prepare", "{{jira_ticket_key}}", "{{env}}", "{{simulation}}"])
-        self.assertIn("https://tools.{{env}}.frigo.test/frigo/news/translation", st["charge"]["prompt_template"])
-        self.assertIn("mcp__claude-in-chrome", st["charge"]["prompt_template"])
-        self.assertEqual(st["pose"]["exec_stdin"], "{{steps.charge.data_json}}")
+        self.assertFalse([n for n, x in st.items() if x["step_type"]["type"] == "Agent"])
+        self.assertNotIn("exec_stdin", st["pose"])
         self.assertFalse(templates.skipped("traductions", c))
         self.assertTrue(templates.skipped("traductions", cfg()))  # aucune adresse de Tools réglée
 
@@ -678,7 +677,6 @@ exit 0
                     f'<file source-language="en" target-language="{lang}" datatype="plaintext" original="file.ext"><body>{units}</body></file></xliff>')
         Path(fix, "messages.fr.xlf").write_text(xlf("fr", hello="Bonjour", bye="Au revoir !", new="Nouveau"))
         Path(fix, "messages.nl.xlf").write_text(xlf("nl", hello="Hallo"))
-        Path(fix, "messages.de.xlf").write_text(xlf("fr", hello="Hallo"))  # langue cible fausse
         bin_ = os.path.join(tmp, "bin")
         os.makedirs(bin_)
         Path(bin_, "open").write_text(f"""#!/bin/sh
@@ -717,8 +715,8 @@ exit 0
         Path(path).write_text(json.dumps(c))
         env["BUREAU_CONFIG"] = path
 
-        def run(*a, stdin=""):
-            return subprocess.run([sys.executable, os.path.join(ROOT, "workflows", "traductions.py"), *a], input=stdin,
+        def run(*a):
+            return subprocess.run([sys.executable, os.path.join(ROOT, "workflows", "traductions.py"), *a], input="",
                                   capture_output=True, text=True, env=env)
         self.assertEqual(run("prepare", "pas-un-ticket", "stg").returncode, 3)
         self.assertEqual(run("prepare", "ABC-1", "dev").returncode, 3)  # env hors réglage
@@ -727,8 +725,8 @@ exit 0
         self.assertIn("🟠 À REGARDER · ABC-1", r.stdout)
         self.assertIn("feat/ABC-1-translations", r.stdout)
         self.assertIn("open -a Google Chrome https://tools.stg.frigo.test/frigo/news/translation", Path(log).read_text())
-        self.assertEqual(run("pose", "ABC-1", stdin='{"ok": false, "fichiers": [], "erreur": "pas connecté à Tools"}').returncode, 4)
-        r = run("pose", "ABC-1", stdin='{"ok": true, "import": "2026-12-10 11:36:55", "fichiers": ["messages.fr.xlf", "messages.nl.xlf", "../x.xlf"]}')
+        self.assertIn("VPN + connexion + « Load » faits ?", r.stdout)
+        r = run("pose", "ABC-1")  # les langues du dépôt, téléchargées après ton « Load »
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("messages.fr.xlf : +1 ~1 -1", r.stdout)
         self.assertIn("messages.nl.xlf : +0 ~0 -0", r.stdout)
@@ -750,7 +748,7 @@ exit 0
         r = run("prepare", "ABC-1", "stg", "oui")  # simulation : la branche poussée ne bloque pas, rien ne sera poussé
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("ABC-1 · SIMULATION", r.stdout)
-        self.assertEqual(run("pose", "ABC-1", stdin='{"ok": true, "fichiers": ["messages.fr.xlf"]}').returncode, 0)
+        self.assertEqual(run("pose", "ABC-1").returncode, 0)
         r = run("pr", "ABC-1")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Simulation : rien n'est commité, poussé ni créé", r.stdout)
@@ -759,7 +757,8 @@ exit 0
         self.assertEqual(Path(log).read_text().count("gh pr create"), 1)  # la seule PR : celle d'avant la simulation
         self.assertEqual(subprocess.run(["git", "rev-list", "--count", "feat/ABC-1-translations"], cwd=bare, capture_output=True, text=True).stdout.strip(), "2")
         self.assertEqual(run("prepare", "ABC-2", "stg").returncode, 0)
-        self.assertEqual(run("pose", "ABC-2", stdin='{"ok": true, "fichiers": ["messages.de.xlf"]}').returncode, 4)  # langue cible fr
+        Path(fix, "messages.nl.xlf").write_text(xlf("fr", hello="Hallo"))  # langue cible fausse
+        self.assertEqual(run("pose", "ABC-2").returncode, 4)
         shutil.rmtree(tmp)
 
     def test_fastly_purge_script_is_always_soft_and_never_all(self):

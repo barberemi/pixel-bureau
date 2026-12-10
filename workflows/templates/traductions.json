@@ -81,11 +81,11 @@
     "exec_timeout_secs": 300
    },
    {
-    "name": "gate",
+    "name": "vpn_connexion_load",
     "step_type": {
      "type": "Gate"
     },
-    "description": "Le temps d'allumer le VPN et de te connecter à Tools dans ton Chrome.",
+    "description": "Toi, dans ton Chrome : le VPN, la connexion à Tools, puis le bouton « Load latest translation files » ; valide une fois « Last import » à jour.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -97,54 +97,11 @@
     "gate_message": "{{steps.prepare.data.stdout}}"
    },
    {
-    "name": "charge",
-    "step_type": {
-     "type": "Agent"
-    },
-    "description": "Dans ton Chrome (Claude in Chrome), recharge la page de Tools et clique sur « Load latest translation files » ; rend la date d'import et les fichiers proposés.",
-    "agent": "ClaudeCode",
-    "prompt_template": "Tu pilotes le Chrome de la personne avec les outils mcp__claude-in-chrome__* uniquement : pas de Bash, pas de fichier, pas d'autre site.\n\n1. Appelle tabs_context_mcp (createIfEmpty: true), puis ouvre un onglet neuf (tabs_create_mcp) et navigue vers : @@traductions.url@@\n2. Si la page est celle de connexion (adresse en /login, bouton « Sign in with Microsoft ») : ne te connecte pas, ferme l'onglet et réponds ok=false, erreur « pas connecté à Tools ».\n3. Clique une seule fois sur le bouton « Load latest translation files » (id js-trad-button).\n4. Attends que le bouton redevienne cliquable avec son texte d'origine (il affiche « Loading translations… » pendant le chargement ; jusqu'à 3 minutes, par pauses de 10 s).\n5. Lis la page avec read_page ou find, jamais avec javascript_tool : le message d'erreur (id js-translate-error) s'il est visible, le texte « Last import: … » et le nom de chaque fichier des cartes (messages.<langue>.xlf).\n6. Ne clique sur aucun « Download » : les téléchargements sont faits après toi. Ferme l'onglet que tu as ouvert.\n\nRéponds par le JSON demandé, sans texte autour : ok=true seulement si le chargement est fini sans message d'erreur ; import = la date lue après « Last import: » ; fichiers = les noms lus ; erreur = ce qui a empêché le chargement (vide si ok).",
-    "mode": {
-     "type": "Normal"
-    },
-    "output_format": {
-     "type": "TypedSchema",
-     "schema": {
-      "type": "object",
-      "properties": {
-       "ok": {
-        "type": "boolean"
-       },
-       "import": {
-        "type": "string"
-       },
-       "fichiers": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       },
-       "erreur": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "ok",
-       "fichiers"
-      ]
-     },
-     "on_invalid": "Fail"
-    },
-    "agent_settings": {
-     "tier": "economy"
-    }
-   },
-   {
     "name": "pose",
     "step_type": {
      "type": "Exec"
     },
-    "description": "Chaque messages.<langue>.xlf ouvert dans ton Chrome (téléchargé avec ta session), relu (XLIFF, langue cible) puis copié sur l'existant dans la branche ; clés ajoutées, modifiées, supprimées par langue. 0 token.",
+    "description": "Chaque messages.<langue>.xlf du dépôt ouvert dans ton Chrome (téléchargé avec ta session, après ton « Load »), relu (XLIFF, langue cible) puis copié sur l'existant dans la branche ; clés ajoutées, modifiées, supprimées par langue. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -160,7 +117,6 @@
      "pose",
      "{{jira_ticket_key}}"
     ],
-    "exec_stdin": "{{steps.charge.data_json}}",
     "exec_timeout_secs": 300
    },
    {
