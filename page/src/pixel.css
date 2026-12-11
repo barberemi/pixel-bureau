@@ -82,6 +82,22 @@
 }
 :root[data-skin] body:not(.tv) button[data-px].on{box-shadow:var(--btn-frame),var(--btn-drop)}
 :root[data-skin] body:not(.tv) button[data-px]:active{transform:translate(var(--px),var(--px));box-shadow:var(--btn-frame)}
+/* titres courts en Silkscreen, comme les boutons (lot A du tour UI) : barres de section, titres des cartes de chiffres,
+   étages de « Qui fait quoi ». Les phrases et les noms restent en texte normal. */
+:root[data-skin] body:not(.tv) :is(.side h2,.feed h2,.whoboard h2,.whoboard h3.who-sub,section.dash h3){
+  font-family:'BureauLabel',ui-monospace,monospace;font-weight:400;text-transform:uppercase;letter-spacing:1px;font-variant-ligatures:none;
+}
+:root[data-skin] body:not(.tv) :is(.side h2,.feed h2,.whoboard h2){font-size:var(--fs-panel)}
+:root[data-skin] body:not(.tv) section.dash h3{font-size:var(--fs-btn);letter-spacing:.5px}
+/* pastilles (J-1, « 1 panne », apprenti, compteurs, étiquettes d'état) : un seul gabarit pixel, bord noir de 2 px comme les
+   pastilles des enveloppes, texte Silkscreen ; 4 px entre deux pastilles qui se suivent */
+:root[data-skin] body:not(.tv) :is(.j,.im-tag,.cnt,.appr,.tag,.tk-tag,.kb-rot,.kb-age,.kbv-tag,.bp-tag,.prchip,.sp-tag,.at-tag,.mt-fl){
+  font:400 10px/1.35 'BureauLabel',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.5px;font-variant-ligatures:none;
+  border:2px solid var(--btn-line);box-shadow:none;padding:1px 5px;vertical-align:middle;
+}
+:root[data-skin] body:not(.tv) :is(.j,.im-tag,.cnt,.appr,.tag,.tk-tag,.bp-tag,.prchip,.sp-tag,.at-tag,.mt-fl)+:is(.j,.im-tag,.cnt,.appr,.tag,.tk-tag,.bp-tag,.prchip,.sp-tag,.at-tag,.mt-fl){margin-left:4px}
+/* icônes pixel dans le texte (46-icones.js, pixHtml) : à la taille du texte, nettes */
+img.pxi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;image-rendering:pixelated;image-rendering:crisp-edges}
 /* choix segmentés (« Sur le plan » : Tous, Équipe, Agents, Visiteurs) : Silkscreen est plus large, la rangée passe à la
    ligne plutôt que de déborder du panneau */
 :root[data-skin] body:not(.tv) .seg{flex-wrap:wrap}

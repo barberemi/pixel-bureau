@@ -3,7 +3,7 @@
 // emoji de PIX_ICONS est dessiné en icône de 12 × 12 (1 px d'icône = 1 px de toile ; ×2 à partir d'une police de 24 px, ×½ sous 9 px).
 // fillText et measureText de CanvasRenderingContext2D sont enveloppés une fois : une chaîne sans ces emojis passe telle quelle ;
 // avec, l'icône prend la place de l'emoji, centrée dans sa largeur d'origine (la mise en page ne bouge pas). emo() (46-themes.js)
-// en profite aussi. Le panneau (HTML) garde ses emojis. ✓ ✗ et les flèches restent du texte : la police les rend nettement.
+// en profite aussi. Le texte de la page (HTML) les reçoit aussi, en <img> (pixHtml, plus bas). ✓ ✗ et les flèches restent du texte : la police les rend nettement.
 const PIX_PAL={"k":"#1c1f26","w":"#f4efe4","W":"#ffffff","g":"#a7adb8","G":"#5f6672","r":ST_VIF.err,"R":ST_FONCE.err,"y":"#f2c94c","o":ST_VIF.warn,"O":"#a8701a","b":ST_VIF.info,"B":"#2f4f9a","n":ST_VIF.ok,"N":ST_FONCE.ok,"t":"#d6a868","T":"#8a5a30","s":"#f2c9a0","S":"#c98f62","c":"#8fdcf0","p":"#f2a0b4","P":"#c86a86","q":"#ffd6e0"};
 const PIX_ICONS={
   '✋':[ // t'attend, ta décision : quatre doigts fins de hauteurs différentes et un pouce écarté (plus de moufle)
@@ -82,7 +82,55 @@ const PIX_ICONS={
     '............','..kkkk.kkk..','.kqppkkppqk.','kqpPppkpPppk','kpPpPpkpPpPk','kppPppkppPpk','kpPpPpkpPppk','.kppPpkpPpk.','..kkppkppkk.','....kkkkk...','......kPk...','......kk....'],
   '🧻':[ // toilettes
     '............','...kkkkkk...','..kwwwwwwk..','.kwwkkwwwwk.','.kwkggkwwwk.','.kwkggkwwwk.','.kwwkkwwwwk.','.kwwwwwwwwk.','.kwwwwwwwwk.','.kwwwwwwwwwk','..kkkkkkkkkk','............'],
+  // tour UI de décembre (lot A) : les émojis les plus fréquents du panneau et du fil, aussi dessinés dans le texte (pixHtml)
+  '🦆':[ // canard (jeu du canard, mascotte)
+    '............','....kkk.....','...kyyyk....','..kyykyk....','..kyyyyykk..','...kyyykook.','....kyykkk..','.kkkyyyyk...','kyyyyyyyyk..','kyyyyyyyyyk.','.kyyyyyyyk..','..kkkkkkk...'],
+  '✅':[ // fait, validé
+    'kkkkkkkkkkkk','knnnnnnnnnnk','knnnnnnnnWnk','knnnnnnnWWnk','knnnnnnWWnnk','knWnnnWWnnnk','knWWnWWnnnnk','knnWWWnnnnnk','knnnWnnnnnnk','knnnnnnnnnnk','kNNNNNNNNNNk','kkkkkkkkkkkk'],
+  '🚀':[ // mise en prod
+    '.....kk.....','....kwwk....','...kwwwwk...','...kwbbwk...','...kwbbwk...','...kwwwwk...','..kkwwwwkk..','.krkwwwwkrk.','.krkkkkkkrk.','.kk.koOk.kk.','....kook....','.....kk.....'],
+  '⏳':[ // en attente, durée
+    '.kkkkkkkkkk.','.kTTTTTTTTk.','..kwyyyywk..','..kwyyyywk..','...kwyywk...','....kwyk....','....kwyk....','...kwwywk...','..kwwyywwk..','..kwyyyyyk..','.kTTTTTTTTk.','.kkkkkkkkkk.'],
+  '🚒':[ // caserne Support (-1)
+    '............','............','..gggggg....','.kkkkkkkkk..','.krrrrrrkcck','.krrrrrrkcck','.krWWrrrrrrk','.kRRRRRRRRRk','.kkkkkkkkkkk','..kGGk..kGGk','..kGGk..kGGk','...kk....kk.'],
+  '☕':[ // pause
+    '............','...g..g.....','...g..g.....','....g..g....','............','.kkkkkkkk...','.kwwwwwwkkk.','.kTTTTTTk.k.','.kTTTTTTkkk.','.kTTTTTTk...','..kkkkkk....','.kkkkkkkkk..'],
+  '🧹':[ // ménage, nettoyage
+    '.........kk.','........kTk.','.......kTk..','......kTk...','.....kTk....','....kTk.....','..kkkkkk....','.kyyOyyk....','kyyOyyOyk...','kyOyyOyyk...','kyyOyyOk....','.kkkkkk.....'],
+  '⚙':[ // réglages, agents
+    '....kkkk....','.kk.kggk.kk.','.kgkggggkgk.','..kggkkggk..','kkggk..kggkk','kgggk..kgggk','kgggk..kgggk','kkggk..kggkk','..kggkkggk..','.kgkggggkgk.','.kk.kggk.kk.','....kkkk....'],
+  '⚠':[ // attention
+    '.....kk.....','....kyyk....','....kyyk....','...kyyyyk...','...kykkyk...','..kyykkyyk..','..kyykkyyk..','.kyyyyyyyyk.','.kyyykkyyyk.','kyyyyyyyyyyk','kyyyyyyyyyyk','kkkkkkkkkkkk'],
+  '🎉':[ // fête, réussite
+    '.r....b..y..','....y.....r.','.b.....kk...','......kpk.n.','..y..kppk...','....kpppk.b.','...kppqpk...','..kppqppk.r.','.kpqpppk....','kpppppk..y..','kppppk......','kkkkk.......'],
+  '⛔':[ // refusé, arrêt
+    '...kkkkkk...','..krrrrrrk..','.krrrrrrrrk.','krrrrrrrrrrk','krrrrrrrrrrk','krWWWWWWWWrk','krWWWWWWWWrk','krrrrrrrrrrk','krrrrrrrrrrk','.krrrrrrrrk.','..krrrrrrk..','...kkkkkk...'],
+  '🔥':[ // incident, chaud
+    '.....k......','....kok.....','...kook..k..','...koook.kk.','..koooookok.','..kooyyoook.','.kooyyyyook.','.koyyWWyyok.','.koyWWWWyok.','.koyWWWWyok.','..koyyyyok..','...kkkkkk...'],
+  '☀':[ // récap du matin, beau temps
+    '.....yy.....','.y...yy...y.','..y......y..','....kkkk....','...kyyyyk...','yy.kyyyyk.yy','yy.kyyyyk.yy','...kyyyyk...','....kkkk....','..y......y..','.y...yy...y.','.....yy.....'],
+  '📝':[ // notes, rédaction
+    '.kkkkkkkk...','.kwwwwwwk.k.','.kwggggwkkyk','.kwwwwwkkyk.','.kwggggkyk..','.kwwwwkyk...','.kwggkTk....','.kwwwwwwk...','.kwggggwk...','.kwwwwwwk...','.kkkkkkkk...','............'],
+  '🏆':[ // trophée, meilleur
+    '..kkkkkkkk..','kkkyyyyyykkk','k.kyWyyyyk.k','k.kyyyyyyk.k','.kkyyyyyykk.','...kyyyyk...','....kyyk....','.....kk.....','....kyyk....','...kOOOOk...','..kOOOOOOk..','..kkkkkkkk..'],
+  '🏭':[ // implémentation (1er)
+    '.kk.........','.kGk........','.kGk........','.kGk..k...k.','.kGk.kgk.kgk','.kGkkggkkggk','kggggggggggk','kgcckgcckggk','kgcckgcckggk','kggggggggTTk','kggggggggTTk','kkkkkkkkkkkk'],
+  '🏁':[ // fini, arrivée
+    '.T..........','.kWWkkWWkk..','.kWWkkWWkk..','.kkkWWkkWW..','.kkkWWkkWW..','.kWWkkWWkk..','.kWWkkWWkk..','.T..........','.T..........','.T..........','.T..........','TTT.........'],
+  '📊':[ // chiffres, bilan
+    '............','........kkk.','........kbk.','....kkk.kbk.','....knk.kbk.','....knk.kbk.','kkk.knk.kbk.','kok.knk.kbk.','kok.knk.kbk.','kok.knk.kbk.','kkkkkkkkkkkk','............'],
+  '🎓':[ // apprenti
+    '............','............','.....kk.....','...kkGGkk...','.kkGGGGGGkk.','kGGGGGGGGGGk','.kkGGGGGGkky','..kGkkkkGk.y','..kGGGGGGk.y','...kkkkkk..y','...........y','............'],
+  '⏰':[ // programmé, réveil
+    '.kk......kk.','kyyk....kyyk','kyykkkkkkyyk','.kkwwwwwwkk.','.kwwwkwwwwk.','kwwwwkwwwwwk','kwwwwkkkwwwk','kwwwwwwwwwwk','.kwwwwwwwwk.','.kkwwwwwwkk.','..kkkkkkkk..','.kk......kk.'],
+  '📮':[ // courrier, règles du tri
+    '..kkkkkkkk..','.krrrrrrrrk.','.krrrrrrrrk.','.krkkkkkkrk.','.krrrrrrrrk.','.krrrWWrrrk.','.krrrrrrrrk.','.krrrrrrrrk.','.kRRRRRRRRk.','..kkkkkkkk..','....kGGk....','...kkkkkk...'],
+  '🏠':[ // perso, maison
+    '.....kk.....','....krrk....','...krrrrk...','..krrrrrrk..','.krrrrrrrrk.','kkkkkkkkkkkk','.kwwwwwwwwk.','.kwccwwTTwk.','.kwccwwTTwk.','.kwwwwwTTwk.','.kwwwwwTTwk.','.kkkkkkkkkk.'],
+  '📅':[ // calendrier
+    '..k....k....','.kkkkkkkkkk.','.krrrrrrrrk.','.kkkkkkkkkk.','.kwwwwwwwwk.','.kwgwgwgwgk.','.kwwwwwwwwk.','.kwgwgwgwgk.','.kwwwwwwwwk.','.kwgwgwgwgk.','.kwwwwwwwwk.','.kkkkkkkkkk.'],
 };
+PIX_ICONS['🗓']=PIX_ICONS['📅']; // même calendrier
 const PIX_IMG={};
 function pixIcon(k){
   if(PIX_IMG[k])return PIX_IMG[k];
@@ -98,6 +146,41 @@ function pixParts(s){const out=[];let last=0;PIX_RX.lastIndex=0;
   if(last<s.length)out.push(s.slice(last));return out;}
 const pixFont=g=>{const m=/(\d+(?:\.\d+)?)px/.exec(g.font);return m?+m[1]:12;};
 const pixSize=px=>px<9?6:px>=24?24:12;
+// ---------- les mêmes icônes dans le texte de la page (lot A du tour UI, 2026-12) ----------
+// Le panneau, « Qui fait quoi », le fil et les cartes du haut écrivent leurs émojis en texte : chaque émoji de PIX_ICONS y
+// devient une <img class="pxi"> (pixel.css : à la taille du texte, nette), alt = l'émoji (copier-coller et lecteurs d'écran).
+// Les émojis sans icône restent des émojis. Pas dans l'écran mural (#tv*), les champs, les toiles, ni les boutons d'action
+// (data-px, 46-boutons.js : sans émoji). Au démarrage puis à chaque ajout ou changement de texte.
+const PIX_URL={};
+function pixUrl(k){return PIX_URL[k]||(PIX_URL[k]=pixIcon(k).toDataURL());}
+const PIX_HTML_SKIP='script,style,textarea,input,select,canvas,svg,code,pre,[contenteditable],button[data-px],[id^="tv"]';
+function pixHtml(root){
+  if(!root||typeof document==='undefined'||!document.createTreeWalker)return;
+  const nodes=[];
+  if(root.nodeType===3)nodes.push(root);
+  else if(root.nodeType===1){const w=document.createTreeWalker(root,4);let n;while((n=w.nextNode()))nodes.push(n);}
+  for(const n of nodes){
+    const el=n.parentElement;
+    if(!el||!pixHas(n.nodeValue)||(el.closest&&el.closest(PIX_HTML_SKIP)))continue;
+    const f=document.createDocumentFragment();
+    for(const p of pixParts(n.nodeValue)){
+      if(typeof p==='string'){f.appendChild(document.createTextNode(p));continue;}
+      const i=document.createElement('img');i.className='pxi';i.src=pixUrl(p.ic);i.alt=p.src;i.draggable=false;f.appendChild(i);
+    }
+    n.parentNode.replaceChild(f,n);
+  }
+}
+function pixHtmlWatch(){
+  if(typeof MutationObserver==='undefined'||!document.body)return;
+  pixHtml(document.body);
+  new MutationObserver(ms=>{for(const m of ms){
+    if(m.type==='characterData')pixHtml(m.target);
+    for(const n of m.addedNodes||[])pixHtml(n);
+  }}).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+if(typeof document!=='undefined'&&document.addEventListener&&typeof CanvasRenderingContext2D!=='undefined'){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pixHtmlWatch);else pixHtmlWatch();
+}
 (()=>{
   if(typeof CanvasRenderingContext2D==='undefined')return; // tests sans navigateur
   const P=CanvasRenderingContext2D.prototype, ft=P.fillText, mt=P.measureText;
