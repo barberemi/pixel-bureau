@@ -10,7 +10,7 @@ Relançable : les réponses et les ids déjà dans la config sont repris, ce qui
 L'installateur ne crée jamais de connexion Jira ni ne se connecte à GitHub à ta place : il dit comment faire.
 Python 3 seul, sans dépendance (Pillow seulement pour un sprite fourni).
 """
-import argparse, getpass, imaplib, json, os, re, shutil, ssl, subprocess, sys, unicodedata, urllib.error, urllib.request
+import argparse, getpass, imaplib, json, os, re, secrets, shutil, ssl, subprocess, sys, unicodedata, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -715,6 +715,38 @@ def mac_notify(ask, previous):
     return ask.yes("notify_mac", "Te prévenir par une notification du Mac quand une validation ou une question t'attend ?", previous is not False)
 
 
+def app_url():
+    """Adresse de l'appli Bureau de poche : GitHub Pages du dépôt d'origine (poche/, publiée par .github/workflows/poche.yml)."""
+    try:
+        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        url = ""
+    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?$", url)
+    return f"https://{m.group(1).lower()}.github.io/{m.group(2)}/poche/" if m else ""
+
+
+def poche(ask, previous):
+    """Bureau de poche (workflows/poche.py) : le Bureau sur le téléphone par ntfy. Oui : sujet et secret tirés au sort
+    une fois puis gardés (le lien d'appairage du téléphone reste bon) ; non : None, la clé disparaît de la config."""
+    previous = previous if isinstance(previous, dict) else {}
+    if not ask.yes("poche", "Recevoir le Bureau sur ton téléphone (Bureau de poche : notifications et appli, par ntfy) ?",
+                   bool(previous.get("topic"))):
+        return None
+    out = {"ntfy": previous.get("ntfy") or "https://ntfy.sh", "topic": previous.get("topic") or "bureau-" + secrets.token_urlsafe(18),
+           "secret": previous.get("secret") or secrets.token_urlsafe(32), "app": previous.get("app") or app_url()}
+    if "delay" in previous:
+        out["delay"] = previous["delay"]
+    return out
+
+
+def poche_link(p):
+    """Le lien d'appairage : l'appli lit sujet et secret dans l'ancre, jamais envoyée au serveur, puis les garde."""
+    if not (p and p.get("app")):
+        return ""
+    other = p.get("ntfy") and p["ntfy"] != "https://ntfy.sh"
+    return f"{p['app']}#t={p['topic']}&k={p['secret']}" + (f"&n={p['ntfy']}" if other else "")
+
+
 def mac_mail_accounts():
     """Comptes de l'appli Mail du Mac (osascript), [] sans Mail ni osascript."""
     if not shutil.which("osascript"):
@@ -1186,6 +1218,7 @@ def main(argv=None):
     screens = boss_pages(ask, k, old.get("boss_pages"), old.get("page_id"))
     courrier = mail(ask, old.get("mail"), defaults)
     notify = mac_notify(ask, old.get("notify_mac"))
+    pocket = poche(ask, old.get("poche"))
     me =next(p for p in roster_doc["people"] + people if p["key"] == owner)
     sprite_before = me.get("sprite")
     music = avatar(ask, owner, me, a.dry_run)
@@ -1193,11 +1226,11 @@ def main(argv=None):
     cfg = {"_doc": "Propre à cette installation, jamais partagé. Créé par tools/install.py (relançable).",
            "owner": owner, "team": team_id, "people": people, "layout": layout_file, "kronn": kronn, "page_id": old.get("page_id"), "workflows": {}, "actions": {},
            "own": sorted(own), "jira": j, "github": g, **rhythm_of(old, defaults, team_settings),
-           **({"branchements": branches} if branches else {}), "mep_workflow": mep, "agents": agents, "boss_pages": screens, **({"mail": courrier} if courrier else {}), **({"notify_mac": notify} if notify is not None else {}), "ui": ui, "music": old.get("music") or {},
+           **({"branchements": branches} if branches else {}), "mep_workflow": mep, "agents": agents, "boss_pages": screens, **({"mail": courrier} if courrier else {}), **({"notify_mac": notify} if notify is not None else {}), **({"poche": pocket} if pocket else {}), "ui": ui, "music": old.get("music") or {},
            **({"microsoft": ms} if ms else {}), "_ai_agent": ai, **({"protect": True} if old.get("protect") else {})}
     # réglages posés à la main dans la config (gitfut, wiki_posters, chrome…) : gardés tels quels à la relance
     # (sauf rhythm quand le pack le porte : seule la surcharge calculée par rhythm_of reste, #32)
-    cfg = {**{k_: v for k_, v in old.items() if not k_.startswith("_") and k_ not in cfg and k_ != "mail"
+    cfg = {**{k_: v for k_, v in old.items() if not k_.startswith("_") and k_ not in cfg and k_ not in ("mail", "poche")
               and not (k_ == "rhythm" and "rhythm" in team_settings)}, **cfg}
     for key, (_, (sec, field), _) in templates.TEMPLATES.items():
         if tpl_ids.get(key):
@@ -1213,6 +1246,9 @@ def main(argv=None):
         say("  Calendrier de l'équipe : " + ("oui" if ms.get("config_id") else "non (pas de connexion Microsoft 365)"))
     if notify is not None:
         say("  Notification du Mac quand une décision t'attend : " + ("oui" if notify else "non"))
+    if pocket:
+        say("  Bureau de poche : oui. Sur ton téléphone, installe l'appli ntfy, abonne-toi au sujet " + pocket["topic"]
+            + (", puis ouvre ce lien et ajoute la page à l'écran d'accueil :\n    " + poche_link(pocket) if pocket.get("app") else ""))
     say("  Courrier : " + (", ".join(f"{a['label']} ({'appli Mail' if a['provider'] == 'mac-mail' else 'IMAP'})" for a in courrier["accounts"]) if courrier else "non"))
     say(f"  Agents : {len(agents)} personnage(s) · page : {'existante' if cfg['page_id'] else 'à créer'} · crons : "
         + ("désactivés" if a.disabled else "actifs"))

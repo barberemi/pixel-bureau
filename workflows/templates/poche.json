@@ -1,0 +1,49 @@
+{
+ "kind": "workflow",
+ "key": "poche",
+ "definition": {
+  "name": "Le Bureau · poche (1 min)",
+  "project_id": "@@kronn.project_id@@",
+  "trigger": {
+   "type": "Cron",
+   "schedule": "* @@cron_veille@@ * * *"
+  },
+  "steps": [
+   {
+    "name": "tick",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Bureau de poche : lit les réponses du téléphone (ntfy), notifie les gates, questions et échecs, exécute les décisions après 30 s, publie l'état pour l'appli (0 token).",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/poche.py@@"
+    ],
+    "exec_timeout_secs": 58
+   }
+  ],
+  "actions": [],
+  "safety": {
+   "sandbox": false,
+   "require_approval": false
+  },
+  "workspace_config": {
+   "hooks": {},
+   "require_isolation": false,
+   "main_tree_read_only": true
+  },
+  "concurrency_limit": 1,
+  "exec_allowlist": [
+   "python3"
+  ]
+ }
+}

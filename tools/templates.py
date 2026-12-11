@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL_DIR = os.path.join(ROOT, "workflows", "templates")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import assemble  # noqa: E402  (roster du profil d'équipe)
+import poche_icone  # noqa: E402  (icône du Bureau de poche, sans Pillow)
 # postes de la chaîne d'implémentation (#76) appelés par le parent ou par le poste des contrôles, dans l'ordre de création
 # (impl_cadrage est le poste 📋 Plan : la clé garde son nom pour les installations ; schéma, patterns et revue croisée y
 # ont été fondus ou retirés, leurs modèles ne sont plus rendus)
@@ -50,6 +51,8 @@ SIDE_PAGES = {"bilan_page_id": ("Chaîne · bilan", ["bilan"], "bilan.html"),
 # modèle -> (type, où trouver l'id dans la config, scripts par étape)
 TEMPLATES = {
     "office": ("workflow", ("workflows", "office"), {"snapshot": "workflows/office_snapshot.py", "statuts": "workflows/statuts_snapshot.py", "oeil": "workflows/oeil_snapshot.py"}),
+    # Bureau de poche : le Bureau sur le téléphone par ntfy (notifications, réponses, état pour l'appli) ; sans poche : pas créé
+    "poche": ("workflow", ("workflows", "poche"), {"tick": "workflows/poche.py"}),
     "live": ("workflow", ("workflows", "live"), {"snapshot": "workflows/live_snapshot.py", "gates": "workflows/gates_snapshot.py",
                                                     "todos": "workflows/todos.py", "atelier": "workflows/atelier_snapshot.py",
                                                     "retours": "workflows/retours_snapshot.py", "redaction": "workflows/redaction_snapshot.py"}),
@@ -302,7 +305,7 @@ def review_version():
 _RV_VERSION = {}
 
 
-LIB_IMPORT = re.compile(r"^from (_lib|_cfg|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro) import [\w, *]+(?:  #.*)?$", re.M)
+LIB_IMPORT = re.compile(r"^from (_lib|_cfg|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro|_poche) import [\w, *]+(?:  #.*)?$", re.M)
 # la chaîne d'implémentation : trois scripts et leur commun (_chaine.py, recopié dans chacun). Kronn passe un script en un
 # seul argument « python3 -c » : sous Linux, 128 Kio au plus (MAX_ARG_STRLEN) ; ils ne reçoivent que leur part de la config
 CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py", "workflows/chaine_repro.py")
@@ -364,6 +367,8 @@ def script_code(path, cfg):
         c["team_github"] = sorted({str(p["github"]) for p in assemble.roster(cfg) if p.get("github")})
     if path == "workflows/sprintquest.py":  # l'équipe de Sprint Quest (sprintquest.json du pack), seulement pour ce script
         c["sprintquest_team"] = assemble.sprintquest_team(cfg)
+    if path == "workflows/poche.py":  # icône de l'appli : l'enseigne de l'équipe et le boss (planches du pack, que le cron ne lit pas)
+        c["poche_icon"] = poche_icon(cfg)
     if path == "workflows/review.py":  # version de la revue gardée avec chaque revue (historique, page de récap)
         c["review_version"] = review_version()
     if path in CHAINE_SCRIPTS + ("workflows/rejeu_bilan.py",):  # version de la chaîne : dans le bilan de chaque run, et en service (bilan du rejeu)
@@ -371,6 +376,16 @@ def script_code(path, cfg):
     blob = json.dumps(c, ensure_ascii=False)
     assert '"""' not in blob and "__BUREAU_CONFIG__" in code, path
     return code.replace("__BUREAU_CONFIG__", blob, 1)
+
+
+def poche_icon(cfg):
+    """Icône de l'écran d'accueil du Bureau de poche (tools/poche_icone.py), en base64 : l'enseigne (réglage enseigne,
+    « LE BUREAU » sans réglage) et le boss, c'est-à-dire la planche fournie du propriétaire (boss_sprite du roster, sinon
+    son sprite ou sa clé). Un personnage fait d'une recette seulement (composé par le navigateur) : l'enseigne seule."""
+    me = next((p for p in assemble.roster(cfg) if p.get("key") == cfg.get("owner")), {})
+    sheets = assemble.sprites(cfg)
+    sheet = next((b for b in (poche_icone.data_png(sheets.get(n)) for n in (me.get("boss_sprite"), me.get("sprite"), cfg.get("owner")) if n) if b), None)
+    return base64.b64encode(poche_icone.icon(assemble.enseigne(cfg).get("text"), sheet)).decode()
 
 
 ROLES = ("po", "sm", "qa")
@@ -584,6 +599,8 @@ def skipped(key, cfg):
     if key == "absences":
         m = cfg.get("microsoft") or {}
         return not (m.get("config_id") and (m.get("planning") or {}).get("site") and (m.get("planning") or {}).get("item"))
+    if key == "poche":
+        return not ((cfg.get("poche") or {}).get("topic") and (cfg.get("poche") or {}).get("secret"))
     if key in ("courrier", "regles"):
         return not (cfg.get("mail") or {}).get("accounts")
     if key == "mep":  # aucun projet avec une clé mep (github ou github.deploys)

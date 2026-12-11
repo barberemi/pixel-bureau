@@ -1,0 +1,329 @@
+"""Bureau de poche (python3 -m unittest tests/test_poche.py) : commandes signées, haut de carte des gates, état et
+catalogue sous la limite de ntfy, puis workflows/poche.py lancé comme dans Kronn contre un faux Kronn et un faux ntfy."""
+import json, os, shutil, subprocess, sys, tempfile, threading, unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "workflows"))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+os.environ.setdefault("BUREAU_CONFIG", os.path.join(ROOT, "tests", "fixtures", "bureau.config.json"))
+import _poche  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import poche_icone  # noqa: E402
+from test_scripts import CLOCK, FIXTURE, FakeKronn, iso, serve  # noqa: E402
+
+SECRET = "s3cr3t-de-test"
+DWIGHT_WF = "0c20b83e-0000-4000-8000-000000000001"  # préfixe d'un workflow de Dwight (fixture)
+RUN = "11111111-2222-4333-8444-555555555555"
+GREEN = """🟢 PRÊT · PR #412
+Approuve : 0 bloquant, 2 remarques facultatives.
+◦ ✓ CI verte · ⚠ 1 fichier sans test
+
+▶ Poster la revue ?
+  ✅ Approuver : postée sous ton nom
+
+── L'essentiel ──
+💬 header.js : nom de variable
+💬 styles.css : couleur en dur
+💬 page.js : test manquant
+💬 api.js : timeout
++ 2 autre(s), dans les détails
+
+── Détails ──
+du texte"""
+
+
+class CommandTest(unittest.TestCase):
+    def test_signed_command_is_accepted_once(self):
+        cmd = _poche.command(SECRET, "gate", {"run": RUN, "d": "approve"}, 1000, 600)
+        self.assertIsNone(_poche.verify(SECRET, cmd, 1000, {}))
+        self.assertEqual(_poche.verify(SECRET, cmd, 1000, {cmd["n"]: cmd["exp"]}), "déjà reçue")
+
+    def test_forged_expired_or_unknown_commands_are_refused(self):
+        cmd = _poche.command(SECRET, "gate", {"run": RUN, "d": "approve"}, 1000, 600)
+        self.assertEqual(_poche.verify("autre-secret", cmd, 1000, {}), "signature fausse")
+        self.assertEqual(_poche.verify(SECRET, dict(cmd, a={"run": RUN, "d": "reject"}), 1000, {}), "signature fausse")
+        self.assertEqual(_poche.verify(SECRET, cmd, 1700, {}), "expirée")
+        far = _poche.command(SECRET, "gate", {}, 1000, 30 * 86400)
+        self.assertEqual(_poche.verify(SECRET, far, 1000, {}), "expiration trop lointaine")
+        odd = _poche.command(SECRET, "rm", {}, 1000, 60)
+        self.assertEqual(_poche.verify(SECRET, odd, 1000, {}), "commande inconnue")
+        self.assertEqual(_poche.verify(SECRET, "texte", 1000, {}), "pas une commande signée")
+
+    def test_canonical_text_matches_the_app(self):
+        """L'appli signe JSON.stringify des clés triées, sans échapper l'unicode : même texte ici."""
+        self.assertEqual(_poche.canon({"b": 1, "a": {"é": "✅", "c": [1, "x"]}}), '{"a":{"c":[1,"x"],"é":"✅"},"b":1}')
+        # même signature recalculée par l'appli (tests/poche.test.js) : les deux côtés s'entendent
+        self.assertEqual(_poche.signature("k", {"c": "stop", "a": {"run": "r", "m": "é✅"}, "exp": 5, "n": "abcdefgh"}),
+                         "1ed7a68fd58a80401ccb0666f9007a1c631f2cc3ee4efc5241c907535a36d99f")
+
+
+class CardTest(unittest.TestCase):
+    def test_card_top(self):
+        c = _poche.card(GREEN)
+        self.assertEqual((c["p"], c["ref"]), ("vert", "PR #412"))
+        self.assertEqual(c["ver"], "Approuve : 0 bloquant, 2 remarques facultatives.")
+        self.assertEqual(c["ess"], ["💬 header.js : nom de variable", "💬 styles.css : couleur en dur", "💬 page.js : test manquant"])
+
+    def test_free_text_gate_has_no_light(self):
+        c = _poche.card("## Valider le plan ?\nDétails…")
+        self.assertIsNone(c["p"])
+        self.assertEqual(c["ver"], "Valider le plan ?")
+        self.assertEqual(_poche.light("🔴 RISQUÉ · MEP"), "rouge")
+
+
+class StateTest(unittest.TestCase):
+    def ags(self):
+        return _poche.agents(FIXTURE["agents"], {"a_tom": {"name": "Tom", "wf": ["deadbeef"], "sprite": "../x"}, "pirate": {"wf": ["x"]}})
+
+    def test_agents_from_config_and_page(self):
+        ags = self.ags()
+        self.assertEqual(ags[0]["k"], "dwight")
+        self.assertEqual(next(a for a in ags if a["k"] == "palpatine")["s"], "palpatine")
+        tom = ags[-1]
+        self.assertEqual((tom["k"], tom["s"]), ("a_tom", "temp"))  # un dessin au nom douteux ne devient pas un chemin
+        self.assertNotIn("pirate", [a["k"] for a in ags])
+
+    def test_statuses(self):
+        ags = self.ags()
+        wfs = [{"id": DWIGHT_WF, "name": "Revue", "last_run": {"id": "r1", "status": "Running", "started_at": iso(3)}},
+               {"id": "9d26248e-0000", "name": "Veille", "last_run": {"status": "Failed", "started_at": iso(9), "finished_at": iso(8)}},
+               {"id": "181cf6e5-0000", "name": "Perf", "last_run": {"status": "Success", "started_at": iso(9)}}]
+        st = {s["k"]: s for s in _poche.statuses(ags, wfs, [{"wf": "ea46f49f-0000"}])}
+        self.assertEqual(st["dwight"]["st"], "run")
+        self.assertEqual(st["dwight"]["run"]["id"], "r1")
+        self.assertEqual(st["jim"]["st"], "fail")
+        self.assertEqual(st["stanley"]["st"], "idle")
+        self.assertEqual(st["phyllis"]["st"], "wait")
+
+    def test_catalogue_by_agent(self):
+        gd = {"workflows": [{"wf": DWIGHT_WF, "name": "Revue"}, {"wf": "622338c5-x", "name": "office", "bureau": "office"}],
+              "launchable": [{"wf": "9d26248e-0001", "name": "Veille ciblée", "vars": [{"name": "sujet", "label": "Sujet", "required": True}]}]}
+        cat = {a["k"]: a for a in _poche.catalogue(self.ags(), gd)["agents"]}
+        self.assertEqual(cat["dwight"]["w"], [{"id": DWIGHT_WF, "n": "Revue"}])
+        self.assertEqual(cat["jim"]["w"][0]["v"], [{"name": "sujet", "label": "Sujet", "req": 1}])
+
+    def test_big_state_fits_in_one_ntfy_message(self):
+        gd = {"gates": [{"run": f"r{i}", "wf": DWIGHT_WF, "gate": "g", "wf_name": "Revue " + "x" * 50, "message": GREEN} for i in range(40)],
+              "questions": [{"id": f"q{i}", "title": "t" * 60, "question": "q" * 300, "options": [{"id": "a", "label": "A"}]} for i in range(20)]}
+        st = _poche.fit(_poche.state(self.ags(), [], gd, False))
+        self.assertLessEqual(len(_poche.canon(st).encode()), _poche.MAX_BYTES)
+        self.assertEqual(st.get("cut"), 1)
+        self.assertGreaterEqual(len(st["gates"]), 1)
+
+
+class AvatarsTest(unittest.TestCase):
+    def test_every_common_recipe_has_its_head(self):
+        """Une tête par recette de sprites/cast.json (tools/poche_avatars.py) et les deux icônes de l'appli."""
+        with open(os.path.join(ROOT, "sprites", "cast.json"), encoding="utf-8") as f:
+            keys = list(json.load(f))
+        missing = [k for k in keys if not os.path.isfile(os.path.join(ROOT, "poche", "avatars", k + ".png"))]
+        self.assertEqual(missing, [], "à refaire : .venv/bin/python tools/poche_avatars.py")
+        for size in (192, 512):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "poche", f"icon-{size}.png")))
+
+
+class IconeTest(unittest.TestCase):
+    """Icône de l'écran d'accueil (tools/poche_icone.py) : composée sans Pillow, à chaque publication du cron."""
+    RED = (200, 30, 30, 255)
+
+    def sheet(self):
+        clear = (0, 0, 0, 0)
+        rows = [[clear] * 64 for _ in range(192)]
+        for y in range(128 + 8, 128 + 60):  # le personnage de face : rangée 2, image 0
+            for x in range(26, 38):
+                rows[y][x] = self.RED
+        return poche_icone.encode(rows)
+
+    def test_label_fits_the_top(self):
+        self.assertEqual(poche_icone.label("Équipe Web"), "EQUIPE WEB")
+        self.assertEqual(poche_icone.label(None), "LE BUREAU")
+        self.assertEqual(poche_icone.label("Atelier Lumière & Fils 2026"), "ATELIER")
+        self.assertEqual(poche_icone.label("Anticonstitutionnellement"), "ANTICONSTITUTI")
+
+    def test_boss_bust_outlined_in_white(self):
+        png = poche_icone.icon("Équipe", self.sheet())
+        w, h, rows = poche_icone.decode(png)
+        flat = {p for r in rows for p in r}
+        self.assertEqual((w, h), (64, 64))
+        self.assertIn(self.RED, flat)
+        self.assertIn(poche_icone.WHITE, flat)
+        self.assertLess(len(png), 1500)  # un message ntfy, en base64, avec le reste de l'état
+        red = [y for y, r in enumerate(rows) for p in r if p == self.RED]
+        self.assertEqual(max(red) - min(red) + 1, poche_icone.BUST)  # le buste, pas le corps entier
+
+    def test_without_a_readable_sheet_the_name_alone(self):
+        for sheet in (None, b"pas un png", poche_icone.encode([[(0, 0, 0, 0)] * 64] * 64)):
+            _, _, rows = poche_icone.decode(poche_icone.icon("Équipe", sheet))
+            self.assertNotIn(poche_icone.WHITE, {p for r in rows for p in r})
+
+    def test_the_cron_script_carries_the_icon(self):
+        import templates
+        code = templates.script_code("workflows/poche.py", dict(FIXTURE, poche={"topic": "t", "secret": "s"}))
+        self.assertIn('"poche_icon": "iVBOR', code)
+
+
+class FakeNtfy:
+    def __init__(self):
+        self.posts, self.replies, self.polls = [], [], []
+
+    def serve(self):
+        fake = self
+
+        class H(BaseHTTPRequestHandler):
+            def do_POST(self):
+                fake.posts.append(json.loads(self.rfile.read(int(self.headers.get("content-length") or 0))))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"id":"x"}')
+
+            def do_GET(self):
+                u = urlparse(self.path)
+                fake.polls.append((u.path, parse_qs(u.query)))
+                lines = [json.dumps({"id": f"m{i}", "event": "message", "message": m}) for i, m in enumerate(fake.replies)]
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(("\n".join(lines) + "\n").encode())
+
+            def log_message(self, *a):
+                pass
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv
+
+
+class Kronn(FakeKronn):
+    def post(self, path, body):
+        p = urlparse(path).path.removeprefix("/api")
+        if p.endswith("/decide") or p.endswith("/cancel"):
+            self.posts.append((p, body))
+            return {"new_status": "Running"}
+        return super().post(path, body)
+
+
+class PocheScriptTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.kr, self.nt = Kronn(), FakeNtfy()
+        self.ksrv, self.nsrv = serve(self.kr), self.nt.serve()
+        self.base = f"http://127.0.0.1:{self.nsrv.server_address[1]}"
+
+    def tearDown(self):
+        for s in (self.ksrv, self.nsrv):
+            s.shutdown()
+            s.server_close()
+        shutil.rmtree(self.tmp)
+
+    def gates(self, message=GREEN):
+        self.kr.datasets = [{"name": "gates", "current": {"gates": [{"run": RUN, "wf": DWIGHT_WF, "wf_name": "Revue de PR", "gate": "gate",
+                                                                    "message": message, "since": iso(4)}],
+                                                         "questions": [], "qrows": [], "workflows": [], "launchable": []}}]
+
+    def run_poche(self, poche=True, delay=0, icon=None):
+        cfg = dict(FIXTURE, kronn=dict(FIXTURE["kronn"], api=f"http://127.0.0.1:{self.ksrv.server_address[1]}/api"))
+        if icon:
+            cfg["poche_icon"] = icon
+        if poche:
+            cfg["poche"] = {"ntfy": self.base, "topic": "bureau-test", "secret": SECRET, "app": "https://ex.github.io/b/poche/", "delay": delay}
+        path = os.path.join(self.tmp, "bureau.config.json")
+        with open(path, "w") as fh:
+            json.dump(cfg, fh)
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "workflows", "poche.py")], capture_output=True, text=True, timeout=60,
+                           env={"BUREAU_CONFIG": path, "HOME": self.tmp, "PATH": os.environ.get("PATH", ""), **CLOCK})
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.stderr = r.stderr
+        return json.loads(r.stdout)
+
+    def notifs(self):
+        return [m for m in self.nt.posts if m["topic"] == "bureau-test"]
+
+    def test_without_settings_nothing_happens(self):
+        self.assertIn("skipped", self.run_poche(poche=False))
+        self.assertEqual(self.nt.posts, [])
+
+    def test_green_gate_rings_once_with_yes_and_no_then_yes_is_applied(self):
+        self.gates()
+        self.run_poche()
+        n = self.notifs()
+        self.assertEqual(len(n), 1)
+        self.assertEqual(n[0]["title"], "Dwight : 🟢 PR #412")
+        self.assertEqual(n[0]["icon"], "https://ex.github.io/b/poche/avatars/dwight.png")
+        self.assertEqual([a["label"] for a in n[0]["actions"]], ["✅ Oui", "⛔ Non", "Ouvrir"])
+        etat = [json.loads(m["message"]) for m in self.nt.posts if m["topic"] == "bureau-test-etat"]
+        self.assertEqual({e["t"] for e in etat}, {"etat", "catalogue"})
+        self.assertEqual(next(e for e in etat if e["t"] == "etat")["gates"][0]["ref"], "PR #412")
+        # le téléphone appuie sur Oui : ntfy reçoit le corps du bouton, le Mac le lit au passage suivant
+        self.nt.replies.append(n[0]["actions"][0]["body"])
+        self.nt.posts.clear()
+        out = self.run_poche()
+        self.assertEqual(out["done"], ["gate"])
+        self.assertIn((f"/workflows/{DWIGHT_WF}/runs/{RUN}/decide", {"decision": "approve", "gate_step": "gate", "comment": None}), self.kr.posts)
+        self.assertEqual([m["title"] for m in self.notifs()], ["✓ ✅ Oui · PR #412"])  # pas de seconde sonnerie pour la même gate
+        # rejouer le même bouton ne refait rien
+        self.kr.posts.clear()
+        self.nt.replies.append(self.nt.replies[0])
+        self.run_poche()
+        self.assertEqual(self.kr.posts, [])
+        self.assertIn("déjà reçue", self.stderr)
+
+    def test_icon_is_published_for_the_app(self):
+        self.gates()
+        cfg_icon = poche_icone.icon("Équipe")
+        import base64
+        self.run_poche(icon=base64.b64encode(cfg_icon).decode())
+        icons = [json.loads(m["message"]) for m in self.nt.posts if m["topic"] == "bureau-test-etat" and m["title"] == "icone"]
+        self.assertEqual(len(icons), 1)
+        self.assertEqual(base64.b64decode(icons[0]["png"]), cfg_icon)
+        self.run_poche(icon=base64.b64encode(cfg_icon).decode())  # inchangée : pas republiée
+        self.assertEqual(len([m for m in self.nt.posts if m["title"] == "icone"]), 1)
+
+    def test_red_gate_only_opens_the_card(self):
+        self.gates("🔴 RISQUÉ · MEP\nCI rouge sur 1 test.")
+        self.run_poche()
+        self.assertEqual([a["label"] for a in self.notifs()[0]["actions"]], ["Ouvrir la carte"])
+        self.assertEqual(self.notifs()[0]["actions"][0]["url"], f"https://ex.github.io/b/poche/#gate-{RUN}")
+
+    def test_forged_answer_is_ignored(self):
+        self.gates()
+        self.nt.replies.append(json.dumps({"c": "gate", "a": {"run": RUN, "d": "approve"}, "exp": 9999999999, "n": "abcdefghij", "s": "0" * 64}))
+        out = self.run_poche()
+        self.assertEqual(out["done"], [])
+        self.assertFalse([p for p in self.kr.posts if p[0].endswith("/decide")])
+        self.assertIn("signature fausse", self.stderr)
+
+    def test_delay_then_undo(self):
+        self.gates()
+        self.run_poche(delay=100)
+        yes = self.notifs()[0]["actions"][0]["body"]
+        self.nt.replies.append(yes)
+        self.nt.posts.clear()
+        out = self.run_poche(delay=100)
+        self.assertEqual(out["pending"], 1)
+        ack = self.notifs()[0]
+        self.assertEqual(ack["title"], "⏳ ✅ Oui · PR #412")
+        etat = next(json.loads(m["message"]) for m in self.nt.posts if m["topic"] == "bureau-test-etat" and m["title"] == "etat")
+        self.assertEqual(etat["busy"][0]["run"], RUN)
+        self.nt.replies.append(ack["actions"][0]["body"])  # ↩️ Annuler
+        out = self.run_poche(delay=100)
+        self.assertEqual((out["pending"], out["done"]), (0, ["annulé"]))
+        self.assertFalse([p for p in self.kr.posts if p[0].endswith("/decide")])
+
+    def test_stop_only_for_a_running_agent_run(self):
+        self.gates()
+        self.kr.runs[DWIGHT_WF] = [{"id": "run-1", "status": "Running"}]
+        self.nt.replies = [_poche.canon(_poche.command(SECRET, "stop", {"wf": DWIGHT_WF, "run": "run-1"}, _now(), 60)),
+                           _poche.canon(_poche.command(SECRET, "stop", {"wf": FIXTURE["workflows"]["office"], "run": "x"}, _now(), 60))]
+        out = self.run_poche()
+        self.assertEqual(out["done"], ["stop"])
+        self.assertIn((f"/workflows/{DWIGHT_WF}/runs/run-1/cancel", {}), self.kr.posts)
+        self.assertIn("seuls les runs des agents", self.stderr)
+
+
+def _now():
+    from datetime import datetime
+    return datetime.fromisoformat(CLOCK["BUREAU_TEST_NOW"]).timestamp()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -60,6 +60,7 @@ Sources : [src: file: guide/developpement.md:5] [src: file: .gitignore:2].
 | Fichier | Rôle |
 |---|---|
 | `tools/assemble.py` | Assemble la page (modèle + CSS + JS + calques + recettes + plan + démo) dans `dist/office.html` ; `page_config()`, `roster()`, `guests()`, `defaults()` = seuls points d'accès à la config pour la page [src: file: tools/assemble.py:1] [src: file: tools/assemble.py:316] |
+| `poche/` (`app.js`, `index.html`) · `workflows/poche.py` + `workflows/_poche.py` | Bureau de poche : l'appli du téléphone (GitHub Pages, `.github/workflows/poche.yml`, hors de la page Kronn) et son cron « Le Bureau · poche » qui parle par ntfy (commandes signées HMAC, vérifiées par `_poche.verify`) ; têtes par `tools/poche_avatars.py`, icône de chacun par `tools/poche_icone.py` (Python pur, appelé par `tools/templates.py`) [src: file: workflows/poche.py:1] [src: file: poche/app.js:1] |
 | `page/office_template.html` | Squelette HTML de la page et blocs `kronn-action` des boutons [src: file: guide/developpement.md:7] |
 | `page/src/00-config.js` / `page/src/90-boot.js` | Premier script (plan embarqué `__LAYOUT__`, `readLayout`) et dernier (boucle `loop` et démarrage) [src: file: page/src/00-config.js:1] [src: file: page/src/90-boot.js:1] |
 | `page/src/00-prefs.js` | Préférences du navigateur (`pref`, `prefStr`, `setPref`, `dropPref`, clé `bureau:<k>`) : le seul accès à `localStorage` (#16) [src: file: page/src/00-prefs.js:1] |

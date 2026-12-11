@@ -542,6 +542,26 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(self.run_install(ANSWERS), 0)
             self.assertNotIn("notify_mac", json.loads(Path(self.cfg_path).read_text()))
 
+    def test_poche_draws_its_topic_once_and_forgets_it_on_no(self):
+        """Bureau de poche : non par défaut ; oui tire un sujet et un secret, gardés à la relance (le téléphone reste
+        appairé) ; non retire la clé, même posée avant."""
+        self.assertEqual(self.run_install(ANSWERS), 0)
+        self.assertNotIn("poche", json.loads(Path(self.cfg_path).read_text()))
+        with mock.patch.object(install, "Kronn", return_value=self.fakes[-1]):
+            self.assertEqual(self.run_install({**ANSWERS, "poche": "o"}), 0)
+        first = json.loads(Path(self.cfg_path).read_text())["poche"]
+        self.assertRegex(first["topic"], r"^bureau-[\w-]{20,}$")
+        self.assertGreaterEqual(len(first["secret"]), 40)
+        self.assertEqual(first["ntfy"], "https://ntfy.sh")
+        with mock.patch.object(install, "Kronn", return_value=self.fakes[-1]):
+            self.assertEqual(self.run_install(ANSWERS), 0)  # relance sans réponse : oui gardé, même sujet
+        self.assertEqual(json.loads(Path(self.cfg_path).read_text())["poche"], first)
+        with mock.patch.object(install, "Kronn", return_value=self.fakes[-1]):
+            self.assertEqual(self.run_install({**ANSWERS, "poche": "n"}), 0)
+        self.assertNotIn("poche", json.loads(Path(self.cfg_path).read_text()))
+        self.assertEqual(install.poche_link({"app": "https://x.github.io/b/poche/", "topic": "t", "secret": "k"}),
+                         "https://x.github.io/b/poche/#t=t&k=k")
+
     def test_new_team_by_default_with_the_type_plan(self):
         answers = {k: v for k, v in ANSWERS.items() if k not in ("team", "owner")}
         answers.update(owner="__new__", new_name="Pam", new_person="Pam Beesly", new_role="dev", github_repo="")
