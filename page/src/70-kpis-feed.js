@@ -28,6 +28,7 @@ function dashData(t){
     };
     const l=mepsAt(t), done=l.filter(x=>x.phase==='done');
     prod={
+      all:l,
       done:done.length,
       live:l.filter(x=>['released','staging','staged','prod'].includes(x.phase)),
       failed:l.filter(x=>x.phase==='failed'),
@@ -49,6 +50,28 @@ function dashData(t){
   return {sprint,prod,agents};
 }
 const plural=(n,a,b)=>n+' '+(n>1?b:a);
+// mini-frise de la journée (tour UI, lot B) : remplit le bas des tuiles Prod et Agents. De 7 h à 21 h, élargie si un run ou
+// une MEP tombe en dehors ; repères en Silkscreen dessous
+const DAY_H0=7, DAY_H1=21;
+function dayRange(hs){return [Math.min(DAY_H0,...hs),Math.max(DAY_H1,...hs.map(h=>h+1))];}
+const dayHours=(lo,hi)=>`<div class="mfh" aria-hidden="true"><span>${lo}h</span><span>${Math.round((lo+hi)/2)}h</span><span>${hi}h</span></div>`;
+// les runs lancés à t, par heure ; rouge : une heure avec au moins un échec
+function agentDay(t){
+  if(!DATA||!DATA.runs)return '';
+  const n={}, ko={};
+  for(const r of DATA.runs){if(!(r._s<=t))continue;const h=parisHM(r._s).h;n[h]=(n[h]||0)+1;if(r.status==='Failed'&&(r._e||0)<=t)ko[h]=1;}
+  const hs=Object.keys(n).map(Number);if(!hs.length)return '';
+  const [lo,hi]=dayRange(hs), mx=Math.max(...Object.values(n));let b='';
+  for(let h=lo;h<hi;h++)b+=n[h]?`<i class="${ko[h]?'ko':''}" style="height:${Math.max(12,Math.round(n[h]/mx*100))}%" title="${h} h : ${plural(n[h],'run','runs')}${ko[h]?', au moins un échec':''}"></i>`:'<i class="z"></i>';
+  return `<div class="mf">${b}</div>${dayHours(lo,hi)}`;
+}
+// les MEP du jour posées sur la journée (fin de la prod, sinon son début) ; vert en prod, rouge échec, bleu en cours
+function prodDay(l){
+  const pts=l.map(x=>{const p=x.m.prod||{}, tm=ms(p.end||p.start);return tm?{x,h:parisHM(tm).h+parisHM(tm).m/60}:null;}).filter(Boolean);
+  if(!pts.length)return '';
+  const [lo,hi]=dayRange(pts.map(p=>Math.floor(p.h)));
+  return `<div class="mp">${pts.map(({x,h})=>`<b class="${x.phase==='done'?'ok':x.phase==='failed'?'ko':''}" style="left:${((h-lo)/(hi-lo)*100).toFixed(1)}%" title="${esc(x.m.tag||'')} · ${esc(MEP_TXT[x.phase]||x.phase)}"></b>`).join('')}</div>${dayHours(lo,hi)}`;
+}
 let KPI_SIG='', KPI_FIG=[]; // html complet ; chiffres de chaque tuile (une tuile dont un chiffre change clignote)
 function renderKpis(){
   if(!DATA)return;
@@ -76,12 +99,12 @@ function renderKpis(){
       p.closed?`<div class="cap">Plateau fermé : pas de MEP ${esc(freezeTxt())}</div>`:''
     ].filter(Boolean);
     fig.push([p.done,p.failed.length,p.live.length].join());
-    out.push(`<section class="dash prod click${p.failed.length?' err':''}" data-open="tv" tabindex="0" role="button"><h3>La prod aujourd'hui</h3><div class="row"><div class="big">${p.done}</div><div class="grow">${plural(p.done,'mise en prod','mises en prod')}</div></div>${lines.join('')}</section>`);
+    out.push(`<section class="dash prod click${p.failed.length?' err':''}" data-open="tv" tabindex="0" role="button"><h3>La prod aujourd'hui</h3><div class="row"><div class="big">${p.done}</div><div class="grow">${plural(p.done,'mise en prod','mises en prod')}</div></div>${lines.join('')}${TV?'':prodDay(p.all)}</section>`);
   }
   if(d.agents){ // 3. Agents (suivi, pas alerte)
     const a=d.agents, down=chars.some(c=>!c.person&&!c.visitor&&c._st&&c._st.st==='error');
     fig.push([a.runs,a.ok,a.ko,down].join());
-    out.push(`<section class="dash agents click${down?' err':a.ko?' warn':''}" data-open="paie" tabindex="0" role="button" title="Voir la fiche de paie"><h3>Les agents</h3><div class="cap">${a.runs} runs · <span style="color:var(--ok)">${a.ok} ✓</span> · <span style="color:${a.ko?'var(--err)':'inherit'}">${a.ko} ✗</span></div><div class="cap">${fmtTok(a.tok)} jetons · fiche de paie ›</div></section>`);
+    out.push(`<section class="dash agents click${down?' err':a.ko?' warn':''}" data-open="paie" tabindex="0" role="button" title="Voir la fiche de paie"><h3>Les agents</h3><div class="cap">${a.runs} runs · <span style="color:var(--ok)">${a.ok} ✓</span> · <span style="color:${a.ko?'var(--err)':'inherit'}">${a.ko} ✗</span></div><div class="cap">${fmtTok(a.tok)} jetons · fiche de paie ›</div>${TV?'':agentDay(T)}</section>`);
   }
   if(floorsOn().length>1){const r=imRows(T);fig.push(JSON.stringify(r));out.push(imKpiHtml(r));} // 4. les étages (69-immeuble.js)
   const html=out.join('');
@@ -433,8 +456,20 @@ function feedView(ev,mode){
 // « ⏪ revoir » d'une ligne du fil (visible au survol ou au focus de la ligne) (replayAt, 80-input.js) : seulement dans la journée rejouable, pas en mode TV
 // fl : l'étage où se joue le moment (1 : le 1er, 69-atelier-rdc.js) ; revoir y monte d'abord
 const rvBtn=(t,fl)=>!TV&&t>=RSTART&&t<=REND?`<button class="rv" data-rv="${t}"${fl?` data-fl="${fl}"`:''} title="Revoir ce moment sur le plan : 20 s avant, en ×1" aria-label="Revoir ${hm(t)} sur le plan">⏪</button>`:'';
+// tête de la ligne du fil (tour UI, lot B), comme le journal de l'appli de poche : le portrait de qui agit ; sans personnage,
+// l'icône qui ouvre la ligne passe dans le cadre. Un portrait pas encore prêt (sprite en chargement) : le cadre attend, et le
+// fil se redessine un peu plus tard (FEED_WAIT)
+let FEED_WAIT=false, FEED_RETRY=0;
+const FEED_LEAD=/^\s*((?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\uFE0F?|[^\s<\p{L}\p{N}&«("'])\s*/u; // un émoji, ou un signe (⇡ → ✓)
+function feedAv(e){
+  const u=e.c?portraitUrl(e.c):'';
+  if(u)return {av:`<img class="fav" src="${u}" alt="${esc(e.c.name||'')}">`,txt:e.txt};
+  if(e.c)FEED_WAIT=true;
+  const m=FEED_LEAD.exec(e.txt||'')||/^\s*(<(?:span|i)\b[^>]*>[^<]{1,2}<\/(?:span|i)>)\s*/.exec(e.txt||''); // ou un signe coloré (<span>⇡</span>)
+  return m?{av:`<span class="fav ic" aria-hidden="true">${m[1]}</span>`,txt:e.txt.slice(m[0].length)}:{av:'<span class="fav ic" aria-hidden="true"></span>',txt:e.txt};
+}
 function renderFeedList(view,all=FEED_ALL){
-  FEED_VIEW=view;FEED_ALL=all;
+  FEED_VIEW=view;FEED_ALL=all;FEED_WAIT=false;
   const box=document.getElementById('feed');
   let html=FEED_PIN.length?`<div class="feedpin${FEED_PIN.some(e=>e.t)?' attn':''}"><div class="pinh">En ce moment</div>${FEED_PIN.map((e,i)=>
     `<div class="ev" data-pin="${i}"${e.duck||e.sel||e.c||e.at?' tabindex="0" role="button"':''}><span class="tm">${e.t?hm(e.t):'auj.'}</span><span class="x">${e.txt}</span></div>`).join('')}</div>`:'';
@@ -443,9 +478,12 @@ function renderFeedList(view,all=FEED_ALL){
   view.slice(0,FEED_N).forEach((e,i)=>{
     const h=parisHM(e.t).h;
     if(h!==lastH){html+=`<div class="evh">${h} h</div>`;lastH=h;}
-    html+=`<div class="ev${e.c?' fam-'+famOf(e.c):''}" data-i="${i}"${e.tv||e.duck||e.sel||e.c||e.at||e.rt||e.rd?' tabindex="0" role="button"':''}><span class="tm">${hm(e.t)}</span>${rvBtn(e.t,e.fl)}<span class="x">${e.txt}</span></div>`;
+    const f=feedAv(e);
+    html+=`<div class="ev${e.c?' fam-'+famOf(e.c):''}" data-i="${i}"${e.tv||e.duck||e.sel||e.c||e.at||e.rt||e.rd?' tabindex="0" role="button"':''}><span class="tm">${hm(e.t)}</span>${f.av}${rvBtn(e.t,e.fl)}<span class="x">${f.txt}</span></div>`;
   });
   if(view.length>FEED_N)html+=`<button class="feedmore" data-feed-more>Voir plus (${view.length-FEED_N})</button>`;
+  if(FEED_WAIT&&FEED_RETRY<30&&typeof document!=='undefined'&&document.readyState){FEED_RETRY++;setTimeout(()=>renderFeedList(FEED_VIEW),400);}
+  else if(!FEED_WAIT)FEED_RETRY=0;
   const ttl=document.getElementById('feedtitle'), w=dataDayWord();
   if(ttl)ttl.textContent=w==="aujourd'hui"?'Fil de la journée':'Fil de la journée · '+w;
   const seg=document.getElementById('feedmode');

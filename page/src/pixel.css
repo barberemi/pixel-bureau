@@ -96,6 +96,28 @@
   border:2px solid var(--btn-line);box-shadow:none;padding:1px 5px;vertical-align:middle;
 }
 :root[data-skin] body:not(.tv) :is(.j,.im-tag,.cnt,.appr,.tag,.tk-tag,.bp-tag,.prchip,.sp-tag,.at-tag,.mt-fl)+:is(.j,.im-tag,.cnt,.appr,.tag,.tk-tag,.bp-tag,.prchip,.sp-tag,.at-tag,.mt-fl){margin-left:4px}
+/* bouton désactivé (une décision pas encore possible) : hachures claires et texte gris, sans ombre, au lieu de la demi-teinte
+   (tour UI, lot B) ; il reste lisible dans une enveloppe comme sur le panneau */
+:root[data-skin] body:not(.tv) button[data-px]:disabled,:root[data-skin] body:not(.tv) .gatecard .gq>.qslot>button[data-px]:disabled{
+  opacity:1;color:var(--muted);transform:none;box-shadow:var(--btn-frame);
+  background:repeating-linear-gradient(135deg,var(--chip) 0 5px,color-mix(in srgb,var(--chip) 88%,#000) 5px 10px);
+}
+:root[data-skin] body:not(.tv) :is(.sp-act,.gatecard .gq)>*{text-align:center}
+/* frise du temps : piste cadrée de noir qui se remplit jusqu'à l'heure lue (--p, 80-input.js), curseur carré pixel à ombre
+   collée ; l'heure en texte pixel (ce n'est pas un bouton) ; la bulle garde de l'air avant ×480 */
+:root[data-skin] body:not(.tv) #slider{-webkit-appearance:none;appearance:none;height:8px;border-radius:0;box-shadow:0 0 0 2px var(--btn-line);
+  background:linear-gradient(90deg,var(--brand) var(--p,0%),var(--chip) var(--p,0%))}
+:root[data-skin] body:not(.tv) #slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:22px;border-radius:0;
+  background:var(--brand);border:3px solid var(--btn-line);box-shadow:3px 3px 0 var(--btn-line);cursor:pointer}
+:root[data-skin] body:not(.tv) #slider::-moz-range-thumb{width:8px;height:16px;border-radius:0;background:var(--brand);border:3px solid var(--btn-line);box-shadow:3px 3px 0 var(--btn-line)}
+:root[data-skin] body:not(.tv) .tl{padding-right:18px}
+:root[data-skin] body:not(.tv) .tbub{font-family:'BureauLabel',var(--font-mono);font-weight:400;letter-spacing:.5px;box-shadow:0 0 0 2px var(--btn-line)}
+:root[data-skin] body:not(.tv) #tgo{background:transparent;box-shadow:none;border:0;font:400 18px/1 'BureauLabel',var(--font-mono);color:var(--ink);width:86px;padding:0 4px}
+:root[data-skin] body:not(.tv) #tgo:focus{box-shadow:0 0 0 2px var(--brand)} /* on peut toujours y taper une heure */
+/* panneau de droite : « Replier » en petit bouton à droite (une action secondaire), portraits cadrés de noir comme les têtes
+   du fil */
+:root[data-skin] body:not(.tv) button.sidefold-btn{width:auto;display:block;padding-left:12px;padding-right:12px}
+:root[data-skin] .who canvas{box-shadow:0 0 0 2px var(--btn-line);margin:2px}
 /* icônes pixel dans le texte (46-icones.js, pixHtml) : à la taille du texte, nettes */
 img.pxi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;image-rendering:pixelated;image-rendering:crisp-edges}
 /* choix segmentés (« Sur le plan » : Tous, Équipe, Agents, Visiteurs) : Silkscreen est plus large, la rangée passe à la
@@ -133,8 +155,8 @@ img.pxi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;ima
 :root[data-skin] .prev{background:var(--line)}
 :root[data-skin] h2 .cnt.attn{background:var(--warn);color:var(--on-warn)}
 /* panneau de droite : « Replier », « ← Toute l'équipe » et la fiche gardent leur espace (la règle des boutons
-   ci-dessus remplace les marges de styles.css) ; « Replier » garde sa pleine largeur, cadre compris */
-:root[data-skin] body:not(.tv) button.sidefold-btn{width:calc(100% - 3*var(--px));margin:var(--px) calc(2*var(--px)) 17px var(--px)}
+   ci-dessus remplace les marges de styles.css) */
+:root[data-skin] body:not(.tv) button.sidefold-btn{margin:var(--px) calc(2*var(--px)) 17px auto} /* petit bouton calé à droite */
 :root[data-skin] body:not(.tv) button.back{margin:var(--px) calc(2*var(--px)) 20px var(--px)}
 /* boutons d'étage : 14 px entre leur ombre et le plan (6 px avant : l'ombre en mangeait la moitié) */
 :root[data-skin] body:not(.tv) .floorbar{margin-bottom:14px}
