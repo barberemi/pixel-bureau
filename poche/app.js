@@ -219,11 +219,8 @@ function accueil(){
     return `<button type="button" class="mini" data-goto="gate-${esc(g.run)}"><span class="hd">${headOf(g.a)}<span><b>${esc(nameOf(g.a).toUpperCase())}</b><small>${esc(g.ref||shortN(g.n))}</small></span><span class="tag ${c}">${t}</span></span>
       <p>${esc(g.ver||shortN(g.n))}</p></button>`;}).concat(qs.map(q=>`<button type="button" class="mini" data-goto="q-${esc(q.id)}"><span class="hd"><span><b>QUESTION</b><small>${esc(q.t)}</small></span><span class="tag q">?</span></span><p>${esc(q.q)}</p></button>`)).join('');
   const seats=ags.map((a,i)=>{
-    const b=badge(a), on=view.sel===a.k, col=i%4;
-    const r=a.run||{}, d=decor(a.st);
-    const pop=on?`<div class="pop" style="${col===0?'left:0':col===3?'right:0':'left:50%;transform:translateX(-50%)'}"><b>${esc(a.n)}</b><span>${esc(d.t)}${a.st==='run'&&r.n?` : ${esc(shortN(r.n))}`:''}</span>
-      ${r.x&&r.of?`<span>étape ${r.x} sur ${r.of}${r.sn?` · ${esc(r.sn)}`:''}</span>`:''}<button type="button" class="bt ch" data-agent="${esc(a.k)}">FICHE ›</button></div>`:'';
-    return `<div class="seatw">${pop}<button type="button" class="seat ${esc(a.st)}${on?' on':''}" data-sel="${esc(a.k)}" aria-expanded="${on}">${b?`<span class="bdg ${esc(a.st)}">${esc(b)}</span>`:''}${avatar(a)}<span class="dk"></span><span class="nm">${esc(a.n)}</span></button></div>`;
+    const b=badge(a);
+    return `<button type="button" class="seat ${esc(a.st)}" data-sel="${esc(a.k)}" aria-haspopup="dialog">${b?`<span class="bdg ${esc(a.st)}">${esc(b)}</span>`:''}${avatar(a)}<span class="dk"></span><span class="nm">${esc(a.n)}</span></button>`;
   }).join('');
   const live=(j&&j.ev||[]).slice(0,3);
   return signBar()+balrog()+tiles
@@ -281,26 +278,49 @@ function field(w,v,last){
   return lab+(v.multi?`<textarea id="${esc(id)}" data-var="${esc(v.name)}" rows="3" placeholder="${esc(v.placeholder||'')}">${esc(val)}</textarea>`
     :`<input id="${esc(id)}" data-var="${esc(v.name)}" value="${esc(val)}" placeholder="${esc(v.placeholder||'')}" ${v.req?'required':''}>`);
 }
-function agentView(k){
-  const a=agentsList().find(x=>x.k===k);
-  if(!a){view.agent=null;return lancer();}
+// ce que dit l'agent dans sa bulle, d'après son état (comme la bulle de pensée de la page)
+// « depuis 1 h », « depuis 12 min », « à l'instant »
+function since(iso){const t=ago(iso);return t.startsWith('il y a ')?'depuis '+t.slice(7):t;}
+function say(a){
+  const r=a.run||{};
+  if(a.st==='run')return `Je travaille sur ${r.tk||shortN(r.n)||'un run'}${r.x&&r.of?` : étape ${r.x} sur ${r.of}${r.sn?`, ${r.sn.charAt(0).toLowerCase()+r.sn.slice(1)}`:''}`:''}.`;
+  if(a.st==='wait')return 'Une gate t\'attend : je ne bouge plus sans toi.';
+  if(a.st==='fail')return 'Mon dernier run du jour a échoué. Relance-moi quand tu veux.';
+  return (a.w||[]).length?'Au repos. Dis-moi quoi lancer.':'Je me lance depuis le Bureau, pas d\'ici.';
+}
+// le corps d'un agent : sa tête, sa bulle, son run en cours, ce qu'il sait faire, sa journée ; dans la feuille (appui
+// sur le plateau) comme dans l'onglet Lancer
+function agentBody(a){
   const d=decor(a.st), run=a.run, mem=store.get('last')||{};
   const segs=run&&run.x&&run.of?`<div class="segs" role="img" aria-label="étape ${run.x} sur ${run.of}">${Array.from({length:Math.min(run.of,40)},(_,i)=>`<i class="${i<run.x-1?'d':i===run.x-1?'c':''}"></i>`).join('')}</div>`:'';
   const cur=run?`<div class="box wf"><div class="row"><b>${esc(shortN(run.n))}</b><span class="px" style="font-size:11px;color:var(--gold)">${run.x&&run.of?`${run.x} / ${run.of}`:''}</span></div>${segs}
-    <div class="row"><small>${esc([run.tk,run.sn,`depuis ${ago(run.at)}`].filter(Boolean).join(' · '))}</small>
+    <div class="row"><small>${esc([run.tk,run.sn,since(run.at)].filter(Boolean).join(' · '))}</small>
     ${pending(run.id)?'<span class="bt gh">…</span>':`<button type="button" class="bt stop" data-stop="${esc(run.wf)}|${esc(run.id)}">ARRÊTER</button>`}</div></div>`:'';
   const ws=a.w||[];
   const wfs=ws.map(w=>{
-    const busy=pending(w.id);
+    const busy=pending(w.id), on=run&&run.wf===w.id; // déjà en cours : relaunch.py refuserait un second run
     if(w.v==='trop')return `<div class="box wf"><b>${esc(shortN(w.n))}</b><small>trop de champs pour l'appli : lance-le du Bureau</small></div>`;
+    if(on)return `<div class="box wf"><div class="row"><b>${esc(shortN(w.n))}</b><span class="px" style="font-size:10px;color:var(--mute)">OCCUPÉ</span></div><small>Il pourra repartir quand ce run sera fini.</small></div>`;
     const fields=(w.v||[]).map(v=>field(w,v,mem[w.id]||{})).join('');
-    return `<details class="box wf" ${ws.length===1?'open':''}><summary><b>${esc(shortN(w.n))}</b></summary><form class="wf launch" data-wf="${esc(w.id)}">${fields}
+    return `<details class="box wf" ${ws.length<=2?'open':''}><summary><b>${esc(shortN(w.n))}</b></summary><form class="wf launch" data-wf="${esc(w.id)}">${fields}
       <div class="row"><small>${mem[w.id]?'dernier choix repris':fields?'':'sans paramètre'}</small>${busy?'<span class="bt gh">…</span>':'<button class="bt" type="submit">LANCER</button>'}</div></form></details>`;
   }).join('')||'<p class="hint">Rien à lancer d\'ici pour cet agent.</p>';
-  const mine=((data.journal||{}).ev||[]).filter(e=>e.a===k);
-  return `<header class="top"><button type="button" class="back" data-tab="lancer">‹ AGENTS</button></header>
-    <section class="hero">${avatar(a)}<div><h2>${esc(a.n.toUpperCase())}</h2><p>${esc(a.r)}</p><span class="st ${esc(a.st)}">${esc(d.t.toUpperCase())}</span>${a.last&&a.st!=='run'?`<p>fini ${esc(ago(a.last))}</p>`:''}</div></section>
-    ${cur}<div class="lab">LANCER</div>${wfs}${mine.length?`<div class="lab">AUJOURD'HUI</div>${events(mine)}`:''}`;
+  const mine=((data.journal||{}).ev||[]).filter(e=>e.a===a.k);
+  return `<section class="hero">${avatar(a)}<div><h2>${esc(a.n.toUpperCase())}</h2><p>${esc(a.r)}</p><span class="st ${esc(a.st)}">${esc(d.t.toUpperCase())}</span>${a.last&&a.st!=='run'?`<p>fini ${esc(ago(a.last))}</p>`:''}</div></section>
+    <div class="say">${esc(say(a))}${a.st==='wait'?' <button type="button" class="back" data-tab="gates">VOIR LA GATE ›</button>':''}</div>
+    ${cur}<div class="lab">CE QU'IL SAIT FAIRE</div>${wfs}${mine.length?`<div class="lab">AUJOURD'HUI</div>${events(mine)}`:''}`;
+}
+function agentView(k){
+  const a=agentsList().find(x=>x.k===k);
+  if(!a){view.agent=null;return lancer();}
+  return `<header class="top"><button type="button" class="back" data-tab="lancer">‹ AGENTS</button></header>${agentBody(a)}`;
+}
+// la feuille d'un agent : elle monte du bas par-dessus le plateau, au premier appui sur sa tête
+function sheet(k){
+  const a=agentsList().find(x=>x.k===k);
+  if(!a){view.sheet=null;return '';}
+  return `<div class="sheet-bg" data-close></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(a.n)}">
+    <div class="sheet-top"><span class="grip"></span><button type="button" class="x" data-close aria-label="Fermer">✕</button></div>${agentBody(a)}</section>`;
 }
 function journalView(){
   const j=data.journal, n=j&&j.n||{}, ev=j&&j.ev||[];
@@ -320,17 +340,20 @@ function unpaired(){
 function render(){
   if(!pair){app.innerHTML=`<main class="scr">${unpaired()}</main>`;return;}
   const body=view.tab==='gates'?gates():view.tab==='journal'?journalView():view.tab==='lancer'?(view.agent?agentView(view.agent):lancer()):accueil();
-  app.innerHTML=`<main class="scr">${body}</main>${nav()}`;
+  app.innerHTML=`<main class="scr">${body}</main>${nav()}${view.sheet?sheet(view.sheet):''}`;
+  document.body.classList.toggle('locked',!!view.sheet);
   const target=view.gate?document.getElementById('gate-'+view.gate):view.q?document.getElementById('q-'+view.q):null;
   if(target){target.scrollIntoView({block:'start'});view.gate=view.q=null;}
 }
 function go(v){view=v;render();window.scrollTo(0,0);}
 app.addEventListener('click',e=>{
+  if(e.target.classList&&e.target.classList.contains('sheet-bg')){view.sheet=null;render();return;}
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset;
   if(d.tab)go({tab:d.tab});
   else if(d.agent)go({tab:'lancer',agent:d.agent});
-  else if(d.sel){if(view.sel===d.sel)go({tab:'lancer',agent:d.sel});else{view.sel=d.sel;render();}} // 1er appui : sa bulle ; 2e : sa fiche
+  else if(d.sel){view.sheet=d.sel;render();const f=document.querySelector('.sheet .x');if(f)f.focus();} // sa feuille, d'un appui
+  else if('close' in d){view.sheet=null;render();}
   else if(d.goto){const [k,...r]=d.goto.split('-'), id=r.join('-');go(k==='gate'?{tab:'gates',gate:id}:{tab:'gates',q:id});}
   else if(d.change){const c=document.getElementById('ch-'+d.change);c.hidden=!c.hidden;if(!c.hidden)c.querySelector('textarea').focus();}
   else if(d.gate)decide(...d.gate.split('|'));
@@ -361,6 +384,7 @@ app.addEventListener('submit',e=>{
   send('launch',{wf:w.id,params:(w.v||[]).length?params(w.v,values):''},'▶ '+w.n);
 });
 window.addEventListener('hashchange',()=>{readHash();render();refresh();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view.sheet){view.sheet=null;render();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
 readHash();setIcon();render();refresh();
 timer=setInterval(refresh,15000);

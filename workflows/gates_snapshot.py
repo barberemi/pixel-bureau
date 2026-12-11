@@ -87,6 +87,11 @@ for key, wid in (CFG.get("workflows") or {}).items():
 # revérifie (même règle que l'exclusion de « Relancer » ci-dessus)
 
 
+# les dépôts suivis (github.repo, github.deploys) : la variable « repo » d'un workflow se choisit parmi eux
+_G = CFG.get("github") or {}
+REPOS = list(dict.fromkeys(r for r in [_G.get("repo")] + [d.get("repo") for d in _G.get("deploys") or [] if isinstance(d, dict)] if isinstance(r, str) and "/" in r))
+
+
 def field(v):
     out = {"name": v["name"], "label": v.get("label") or v["name"], "required": bool(v.get("required", True))}
     ctl = v.get("control") or {}
@@ -100,12 +105,26 @@ def field(v):
         out["options"] = [{"value": o["value"], "label": o.get("label") or o["value"]} for o in ctl.get("options") or [] if o.get("enabled", True)]
         if ctl.get("default_value"):
             out["default"] = ctl["default_value"]
+    elif v["name"] == "repo" and out["required"] and REPOS:  # un dépôt obligatoire (owner/name) : la liste des dépôts suivis, le principal d'abord
+        out["options"] = [{"value": r, "label": r.split("/", 1)[1]} for r in REPOS]
+        out["default"] = REPOS[0]
+        out.pop("pattern", None)
     return out
+
+
+# les workflows d'un agent que la page lance aussi par un bouton (actions : remettre une PR à jour, corriger les
+# commentaires) : à saisir depuis la fiche de l'agent et le Bureau de poche, comme ses autres workflows
+_AGENT_WF = tuple(str(p) for a in CFG.get("agents") or [] if isinstance(a, dict) for p in a.get("wf") or [] if p)
+_ACTION_IDS = {w for w in (CFG.get("actions") or {}).values() if w}
+
+
+def agent_action(wid):
+    return bool(_AGENT_WF) and wid in _ACTION_IDS and str(wid).startswith(_AGENT_WF)
 
 
 launchable = []
 for wid, (wf, full) in defs.items():
-    if is_bureau(wf) or wid in children or not full:
+    if (is_bureau(wf) and not agent_action(wid)) or wid in children or not full:
         continue
     asked = [v for v in full.get("variables") or [] if v.get("name") and v.get("source") in (None, "", "user_input")]
     if any(v.get("required", True) for v in asked):
