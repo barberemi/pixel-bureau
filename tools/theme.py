@@ -15,6 +15,7 @@ TEXT = ("ink", "muted", "accent", "ok", "warn", "err")  # couleurs de texte
 GROUNDS = ("panel", "chip", "bg")                      # fonds sur lesquels elles s'affichent
 FILLS = ("line", "err", "warn", "brand", "b-ok", "b-warn", "b-err")  # aplats qui portent du texte (--on-<aplat>, blanc par défaut) ; brand et
 # les aplats des boutons (b-ok, b-warn, b-err, style A : vert oui, jaune modifier, rouge refuser) facultatifs
+BARS = ("bar", "line-hover")  # barres de titre (--bar, défaut --line, pixel.css) et leur survol : texte --on-line
 STATES = ("ok", "warn", "err", "info", "idle")         # fonds d'état des badges et étiquettes, texte en --on-accent
 DEEP = tuple(s + "-deep" for s in STATES)            # tons foncés des états (02-etats.js, ST_FONCE), texte blanc
 # mode TV (bloc :root[data-skin="<id>"] body.tv, facultatif) : textes sur les fonds de l'écran mural, et texte des aplats
@@ -83,7 +84,8 @@ def check(path):
     if not v:
         errors.append(f':root[data-skin="{theme_id(path)}"] : aucune couleur #rrggbb')
     else:
-        errors += _pairs(v, TEXT, GROUNDS, [("on-" + f, f) for f in FILLS] + [("on-accent", f) for f in STATES] + [("on-deep", f) for f in DEEP])
+        errors += _pairs(v, TEXT, GROUNDS, [("on-" + f, f) for f in FILLS] + [("on-accent", f) for f in STATES] + [("on-deep", f) for f in DEEP]
+                         + [("on-line", f) for f in BARS])
         missing = [k for k in TEXT + GROUNDS if k not in v]
         if missing:
             warnings.append("non redéfinies (restent celles du Darkmode, sombre) : " + ", ".join("--" + k for k in missing))

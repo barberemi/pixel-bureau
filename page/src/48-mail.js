@@ -12,7 +12,6 @@ function readMails(src){
     return d&&Array.isArray(d.accounts)?d:null;
   }catch(e){return null;}
 }
-const MAIL_ICON={'mac-mail':'💼',imap:'🏠'};
 const mailAccounts=()=>(MAILS&&MAILS.accounts||[]);
 // badge d'un compte : nombre de mails utiles, « ? » sans règles (le nombre ne veut rien dire), « ! » compte en erreur
 function mailBadge(a){return !a.ok?'!':MAILS.sorted?String(mailCount(a)):'?';}
@@ -126,7 +125,7 @@ function mailWhen(iso){
 function mailRow(m,a){
   const href=safeMailUrl(m.open);
   return `<div class="ml-row" style="--c:${esc(a.color||'var(--accent)')}"><div class="ml-top"><b>${esc(m.name||m.addr||'?')}</b><span class="ml-t">${esc(mailWhen(m.at))}</span></div>`+
-    `<div class="ml-s">${esc(m.subject||'(sans objet)')}</div><div class="ml-tags"><span class="ml-tag">${m.direct?'à toi':'en copie'}</span>`+
+    `<div class="ml-s">${esc(m.subject||'(sans objet)')}</div><div class="ml-tags"><span class="ml-tag${m.direct?' ml-to':''}">${m.direct?'à toi':'en copie'}</span>`+
     (m.flagged?'<span class="ml-tag">🚩 suivi</span>':'')+(href?`<a class="ml-open" href="${esc(href)}" target="_blank" rel="noopener">Ouvrir ↗</a>`:'')+`</div></div>`;
 }
 // mails remis en personne (avec leur compte) déjà arrivés à t, d'un porteur (clé) ou de tous
@@ -153,7 +152,7 @@ function renderMail(side,first){
   let html=`<p class="sub">${MAILS.sorted?plural(n,'mail utile','mails utiles'):'Pas encore trié : le facteur viendra proposer tes règles'} · relevé à ${hm(ms(MAILS.generated_at))}${MAILS.demo?' (démo)':''}</p>`;
   html+=carriedMails(Infinity).map(handHtml).join(''); // remis en personne : en tête
   for(const a of acc){
-    html+=`<section class="ml-acc" style="--c:${esc(a.color||'var(--accent)')}"><div class="ml-head"><b>${MAIL_ICON[a.provider]||'📬'} ${esc(a.label)}${a.ok?' · '+(MAILS.sorted?a.useful_n:'?'):''}</b>`+
+    html+=`<section class="ml-acc" style="--c:${esc(a.color||'var(--accent)')}"><div class="ml-head"><b>${esc(a.label)}${a.ok?' · '+(MAILS.sorted?a.useful_n:'?'):''}</b>`+
       `<small>${a.provider==='imap'?'IMAP':'appli Mail'} · ${a.unread||0} non lus</small></div>`;
     if(!a.ok)html+=`<p class="ml-err">Lecture en échec : ${esc(a.error||'erreur inconnue')}</p>`;
     else if(a.show==='count')html+=`<p class="ml-hid">${plural(a.useful_n||0,'mail utile','mails utiles')}. Expéditeurs et objets masqués sur la page (compte en « nombre seul »).</p>`;

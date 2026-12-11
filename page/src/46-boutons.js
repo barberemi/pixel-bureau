@@ -22,14 +22,44 @@ const TONE_SKIP='h2 button,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.in-chip,.feedtype
 function toneButton(b){
   if(b.dataset.tone&&!b.dataset.toneAuto)return; // posé à la main
   if(b.matches&&b.matches(TONE_SKIP)){if(b.dataset.toneAuto){delete b.dataset.tone;delete b.dataset.toneAuto;}return;}
-  const t=toneOf(b.textContent);
+  // libellé dont pxButton a retiré les émojis : le sens se lit encore sur l'icône d'origine (✅ ⛔ ✏️), tant que le texte
+  // n'a pas été réécrit depuis
+  const ico=b.dataset.pxIco&&b.textContent===b.dataset.pxText?b.dataset.pxIco+' ':'';
+  const t=toneOf(ico+b.textContent);
   if(t){if(b.dataset.tone!==t){b.dataset.tone=t;b.dataset.toneAuto='1';}}
   else if(b.dataset.toneAuto){delete b.dataset.tone;delete b.dataset.toneAuto;}
 }
+// boutons de l'appli de poche (2026-12) : un bouton d'action au libellé court (data-px) prend Silkscreen en majuscules
+// (pixel.css), sans émoji ni pictogramme (☀ 🛠 ⚙ ✍ compris) ; un bouton fait d'une seule icône (×, ⏪) la garde. Les flèches
+// et signes de sens restent (PX_KEEP : ← ↗ ↩ ▶ ; ▸ ✓ ⟩ ne sont pas des pictogrammes). Cartes, lignes, personnes et titres
+// repliables gardent leur texte normal.
+const PX_SKIP='h2 button,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.mt-a';
+const PX_MAX=26;
+const EMOJI=/(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator})\p{Emoji_Modifier}?\uFE0F?(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\p{Emoji_Modifier}?\uFE0F?)*/gu;
+const PX_KEEP=new Set([...'↔↕↖↗↘↙↩↪▶◀']);
+const pxStrip=s=>String(s||'').replace(EMOJI,m=>PX_KEEP.has(m)?m:'');
+function pxLabel(s){return pxStrip(s).replace(/\s+/g,' ').trim();}
+function pxButton(b){
+  if(b.matches&&b.matches(PX_SKIP)){delete b.dataset.px;return;}
+  if(b.querySelector&&b.querySelector('div,p,br,img,canvas')){delete b.dataset.px;return;}
+  const lab=pxLabel(b.textContent);
+  if(!lab||lab.length>PX_MAX){delete b.dataset.px;return;}
+  if(!b.dataset.px)b.dataset.px='1';
+  // émojis retirés des nœuds de texte (le libellé peut mêler texte et <span class="cnt">)
+  const w=document.createTreeWalker(b,4);let n,first=true,ico='';
+  while((n=w.nextNode())){
+    if(!ico){const m=(n.nodeValue.match(EMOJI)||[]).find(x=>!PX_KEEP.has(x));if(m)ico=m;}
+    let v=pxStrip(n.nodeValue);
+    if(first&&v.trim())v=v.replace(/^\s+/,'');
+    if(v.trim())first=false;
+    if(v!==n.nodeValue)n.nodeValue=v;
+  }
+  if(ico){b.dataset.pxIco=ico;b.dataset.pxText=b.textContent;}
+}
 function toneAll(root){
   if(!root||!root.querySelectorAll)return;
-  if(root.tagName==='BUTTON')toneButton(root);
-  for(const b of root.querySelectorAll('button'))toneButton(b);
+  if(root.tagName==='BUTTON'){toneButton(root);pxButton(root);}
+  for(const b of root.querySelectorAll('button')){toneButton(b);pxButton(b);}
 }
 // au démarrage puis à chaque ajout ou changement de libellé (MutationObserver : un panneau redessiné, un bouton renommé)
 function toneWatch(){
@@ -38,7 +68,7 @@ function toneWatch(){
   new MutationObserver(ms=>{
     for(const m of ms){
       const t=m.target, host=t&&(t.nodeType===1?t:t.parentElement), b=host&&host.closest&&host.closest('button');
-      if(b)toneButton(b);
+      if(b){toneButton(b);pxButton(b);}
       for(const n of m.addedNodes||[])if(n.nodeType===1)toneAll(n);
     }
   }).observe(document.body,{childList:true,subtree:true,characterData:true});
