@@ -77,10 +77,25 @@ class ThemeTest(unittest.TestCase):
                                '--ink:#ffffff;--ok-deep:#4cc27c}\n')
         self.assertIn("--on-deep sur --ok-deep : 2.25:1 (minimum 4.5:1)", theme.check(clair)[0])
 
+    def test_title_bars_carry_their_text(self):
+        """Barres de titre (--bar, Darkmode : bleu enseigne de l'appli) et leur survol : texte --on-line >= 4,5:1 ;
+        en Newsroom, le survol ne passe plus le titre en --ink (bleu sur bleu)."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        clair = os.path.join(tmp, "theme-clair.css")
+        Path(clair).write_text('/* @nom: Clair */\n:root[data-skin="clair"]{--bg:#000000;--panel:#000000;--chip:#000000;'
+                               '--ink:#ffffff;--bar:#0b2350;--on-line:#0a1420;--line-hover:#14316b}\n')
+        errors = theme.check(clair)[0]
+        self.assertTrue(any(e.startswith("--on-line sur --bar") for e in errors), errors)
+        self.assertTrue(any(e.startswith("--on-line sur --line-hover") for e in errors), errors)
+        css = Path(ROOT, "page", "src", "pixel.css").read_text()
+        self.assertNotIn("h2>button.grp-b:hover{color:var(--ink)}", css)
+
     def test_fonts_are_embedded(self):
         html = assemble.page_html()
         self.assertNotIn("@@font:", html)
         self.assertIn("font/woff2;base64,d09GMg", html)  # signature wOF2
+        self.assertEqual(html.count("font/woff2;base64,d09GMg"), 2, "Press Start 2P (titres) et Silkscreen (boutons)")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 :root{--font-ui:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   --fs-meta:11px;--fs-sec:12px;--fs-panel:13px;--fs-body:14px;--fs-card:15px;--fs-name:18px;--fs-pix:24px; /* toujours sombre : chaque thème (theme-*.css) pose aussi ses couleurs, celles-ci sont le socle */
+  /* enveloppes (mails du Courrier, demandes Support) : papier crème, texte encre, liens bleu foncé (>= 4,5:1 sur le papier),
+     bande « par avion », pastilles et liserés aux couleurs de l'appli de poche ; les mêmes dans tous les thèmes */
+  --paper:#f3efe0;--paper-2:#e4dcc4;--paper-ink:#1a1a26;--paper-mute:#55556a;--paper-link:#0b4fa0;
+  --env-red:#ff5d5d;--env-gold:#ffd166;--env-green:#57cc6b;--env-blue:#9cc7ff;--env-grey:#9a9cb4;--env-amber:#e0a800;
+  --tag-cc:#c9cce0;--tag-wait:#ff9f43;
   color-scheme:dark;
   --bg:#17181c; --panel:#202228; --ink:#ece8df; --muted:#a29c90; --line:#2f323a; --chip:#2a2d34;
   --accent:#6b9cf0; --ok:#4cc27c; --warn:#f0b03a; --err:#f06a5f; --info:#7aa2f2; --idle:#9a9284; --on-accent:#0d1b33;
@@ -583,17 +588,30 @@ button.wc.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:
 .wc .wsub{font-size:var(--fs-sec);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .wc.abs{background:transparent}.wc.abs .wp img{filter:grayscale(1)}.wc.abs .wn,.wc.abs .ww{color:var(--muted)} /* absence (36-absences.js) */
 /* fiche « Calendrier de l'équipe » (36-absences.js) : ● bureau, 🏠 télétravail, — absence ; case coupée = demi-journée */
-/* fiche Courrier (48-mail.js) : une section par compte, liseré de la couleur du compte */
+/* fiche Courrier (48-mail.js) : une section par compte, bandeau plein de la couleur du compte ; chaque mail est une enveloppe */
 .mailbox .sub{font-size:var(--fs-sec);color:var(--muted);margin:4px 0}
-.ml-acc{margin:12px 0 4px}
-.ml-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:3px;margin-bottom:4px;border-bottom:1px solid var(--muted)}
-.ml-head small{color:var(--muted);white-space:nowrap}
-.ml-row{background:var(--chip);padding:6px 8px;margin:5px 0;border-left:3px solid var(--c)}
-.ml-top{display:flex;justify-content:space-between;gap:8px}.ml-t{color:var(--muted);font-size:var(--fs-sec);white-space:nowrap}
-.ml-s{margin:2px 0 4px;overflow-wrap:anywhere}
-.ml-tags{display:flex;gap:6px;align-items:center;font-size:var(--fs-sec)}.ml-tag{padding:0 5px;border:1px solid var(--muted);color:var(--muted)}
-.ml-open{margin-left:auto}
-.ml-hand{background:var(--chip);padding:6px 8px;margin:8px 0 12px;border:2px solid var(--warn)}.ml-wait{border-color:var(--warn)!important;color:var(--warn)!important}.ml-ign,.ml-hid{color:var(--muted);font-size:var(--fs-sec);margin:4px 0}.ml-err{color:var(--err);font-size:var(--fs-sec);margin:4px 0}
+.ml-acc{margin:18px 0 6px}
+.ml-head{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--c);color:#fff;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 10px;margin:0 3px 12px 0}
+.ml-head b{font:400 var(--fs-sec)/1.2 'BureauLabel',ui-monospace,monospace;text-transform:uppercase;letter-spacing:1px;text-shadow:2px 2px 0 #000}
+.ml-head small{color:#fff;white-space:nowrap}
+/* enveloppe : papier crème (--paper*, pixel.css), cadre et ombre noirs comme la bulle de l'appli, bande « par avion » en
+   haut à la couleur (--c) du compte ; dedans, les couleurs de texte sont celles du papier, quel que soit le thème */
+.ml-row,.ml-hand,.sp-card{
+  --ink:var(--paper-ink);--muted:var(--paper-mute);--chip:var(--paper-2);--accent:var(--paper-link);--line:#000;
+  position:relative;background:var(--paper);color:var(--ink);border:3px solid #000;box-shadow:3px 3px 0 #000;padding:14px 12px 10px;margin:0 3px 12px 0;
+}
+.ml-row::before,.ml-hand::before,.sp-card::before{content:'';position:absolute;left:0;right:0;top:0;height:5px;
+  background:repeating-linear-gradient(90deg,var(--c) 0 12px,var(--paper) 12px 16px,var(--env-red) 16px 28px,var(--paper) 28px 32px)}
+.ml-hand{--c:var(--env-gold)}.ml-hand::before{background:repeating-linear-gradient(90deg,var(--env-gold) 0 12px,var(--paper) 12px 16px,#000 16px 28px,var(--paper) 28px 32px)}
+.ml-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ml-top b{font-size:var(--fs-card)}
+.ml-t{font:400 10px/1.2 'BureauLabel',ui-monospace,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap} /* l'heure, en tampon */
+.ml-s{margin:4px 0 8px;line-height:1.35;overflow-wrap:anywhere}
+.ml-tags{display:flex;gap:6px;align-items:center}
+.ml-tag{font:400 10px/1.2 'BureauLabel',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.5px;border:2px solid #000;padding:2px 6px;color:#000;background:var(--tag-cc)}
+.ml-tag.ml-to{background:var(--env-gold)}
+.ml-open{margin-left:auto;font:400 10px/1.2 'BureauLabel',ui-monospace,monospace;text-transform:uppercase;background:var(--c);color:#fff;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:3px 8px;text-decoration:none}
+.ml-open:hover{filter:brightness(1.1)}
+.ml-wait{background:var(--tag-wait)!important;color:#000!important;border-color:#000!important}.ml-ign,.ml-hid{color:var(--muted);font-size:var(--fs-sec);margin:4px 0}.ml-err{color:var(--err);font-size:var(--fs-sec);margin:4px 0}
 .calbox h3{font-size:var(--fs-sec);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 6px}
 .calbox .sub{font-size:var(--fs-sec);color:var(--muted);margin:4px 0}
 .calbox .calk{color:var(--ok)}
@@ -846,14 +864,15 @@ body.tv #tvkpi{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px
 .sp-host{display:block;width:100%}
 .sp-bar{display:flex;align-items:center;gap:10px;padding:0 0 12px;margin:0 0 14px;border-bottom:1px solid var(--line)}
 .sp-bar .sp-s{margin:0;flex:1}
-.sp-card{border:2px solid var(--line);padding:10px 12px;margin:0 0 12px}
-.sp-new,.sp-failed{border-color:var(--err)}.sp-gate{border-color:var(--warn)}.sp-answered,.sp-ignored{opacity:.75}
+/* demande Support : une enveloppe (règle commune avec les mails plus haut), bande à la couleur de l'état */
+.sp-card{--c:var(--env-grey)}
+.sp-new,.sp-failed{--c:var(--env-red)}.sp-gate{--c:var(--env-gold)}.sp-resolved{--c:var(--env-green)}.sp-run{--c:var(--env-blue)}.sp-answered,.sp-ignored{opacity:.75}
 .sp-top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.sp-t{color:var(--muted);font-size:var(--fs-sec)}
 .sp-tag{color:var(--on-accent)}
 .sp-subj{margin:6px 0 0;font-weight:700}.sp-txt{margin:6px 0 0;line-height:1.4}.sp-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.sp-r{font-size:var(--fs-sec);padding:1px 7px;background:var(--chip)}.sp-resolved{border-color:var(--ok)}.sp-txt a{color:var(--accent);overflow-wrap:anywhere}
+.sp-r{font-size:var(--fs-sec);padding:1px 7px;background:var(--chip)}.sp-txt a{color:var(--accent);overflow-wrap:anywhere}
 .sp-s{margin-top:8px;color:var(--muted);font-size:var(--fs-sec)}.sp-s a,.sp-l{color:var(--accent);font-size:var(--fs-sec)}
-.sp-rep{margin-top:10px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--chip);line-height:1.4}.sp-w{border-left-color:var(--warn)}
+.sp-rep{margin-top:10px;padding:8px 10px;border:2px solid #000;border-left-width:5px;border-left-color:var(--env-green);background:var(--chip);line-height:1.4}.sp-w{border-left-color:var(--env-amber)}
 .sp-rep small{color:var(--muted)}
 .sp-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 /* 🔕 fils ignorés : bouton discret, section repliée sous l'en-tête, une ligne par fil */
