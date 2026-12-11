@@ -124,7 +124,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Commit, push, PR prête à relire (ticket dans le titre, description calculée), assignée à toi, relecteurs du dépôt demandés, label de CI. Rien ne change : pas de PR. Simulation : rien sur GitHub, la description de la PR est montrée. 0 token.",
+    "description": "Commit, push, PR prête à relire (ticket dans le titre, description calculée), assignée à toi, relecteurs du dépôt demandés, label de CI. Rien ne change : pas de PR. Simulation : rien sur GitHub, la gate suivante montre la PR qu'il y aurait eu. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -140,7 +140,38 @@
      "pr",
      "{{jira_ticket_key}}"
     ],
-    "exec_timeout_secs": 180
+    "exec_timeout_secs": 180,
+    "on_result": [
+     {
+      "contains": "exit_6",
+      "action": {
+       "type": "Goto",
+       "step_name": "simulation"
+      }
+     },
+     {
+      "contains": "exit_0",
+      "action": {
+       "type": "Stop"
+      }
+     }
+    ]
+   },
+   {
+    "name": "simulation",
+    "step_type": {
+     "type": "Gate"
+    },
+    "description": "Simulation seulement : le titre, la branche, les relecteurs, les langues et la description de la PR qui serait partie (même sans changement). Rien n'est fait, quel que soit le bouton.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "gate_message": "{{steps.pr.data.stdout}}"
    }
   ],
   "actions": [],

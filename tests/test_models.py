@@ -654,7 +654,11 @@ exit 0
         self.assertEqual([o["value"] for o in v["env"]["control"]["options"]], ["dev", "stg", "prd"])
         self.assertEqual(v["env"]["control"]["default_value"], "stg")
         st = steps("traductions", c)
-        self.assertEqual(list(st), ["prepare", "vpn_connexion_load", "pose", "pr"])
+        self.assertEqual(list(st), ["prepare", "vpn_connexion_load", "pose", "pr", "simulation"])
+        self.assertEqual(st["pr"]["on_result"], [{"contains": "exit_6", "action": {"type": "Goto", "step_name": "simulation"}},
+                                                 {"contains": "exit_0", "action": {"type": "Stop"}}])  # un vrai run s'arrête après la PR
+        self.assertEqual(st["simulation"]["step_type"]["type"], "Gate")
+        self.assertEqual(st["simulation"]["gate_message"], "{{steps.pr.data.stdout}}")
         self.assertEqual(st["prepare"]["exec_args"][-4:], ["prepare", "{{jira_ticket_key}}", "{{env}}", "{{simulation}}"])
         self.assertFalse([n for n, x in st.items() if x["step_type"]["type"] == "Agent"])
         self.assertNotIn("exec_stdin", st["pose"])
@@ -750,12 +754,22 @@ exit 0
         self.assertIn("ABC-1 · SIMULATION", r.stdout)
         self.assertEqual(run("pose", "ABC-1").returncode, 0)
         r = run("pr", "ABC-1")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Simulation : rien n'est commité, poussé ni créé", r.stdout)
+        self.assertEqual(r.returncode, 6, r.stdout + r.stderr)  # vers la gate finale
+        self.assertIn("🟢 PRÊT · ABC-1 · SIMULATION", r.stdout)
+        self.assertIn("Rien n'est commité, poussé ni créé", r.stdout)
+        self.assertIn("▶ Simulation lue ?", r.stdout)
         self.assertIn("relecture demandée à @angela, @oscar, label ci-test", r.stdout)
-        self.assertIn("── Description ──\n## De quoi on parle ?", r.stdout)
+        self.assertIn("- messages.fr.xlf : +1 ~1 -1", r.stdout)
+        self.assertIn("── Description de la PR ──\n## De quoi on parle ?", r.stdout)
         self.assertEqual(Path(log).read_text().count("gh pr create"), 1)  # la seule PR : celle d'avant la simulation
         self.assertEqual(subprocess.run(["git", "rev-list", "--count", "feat/ABC-1-translations"], cwd=bare, capture_output=True, text=True).stdout.strip(), "2")
+        Path(fix, "messages.fr.xlf").write_text(xlf("fr", hello="Bonjour", bye="Au revoir", old="Ancien"))  # comme la base
+        self.assertEqual(run("prepare", "ABC-3", "stg", "oui").returncode, 0)
+        self.assertEqual(run("pose", "ABC-3").returncode, 0)
+        r = run("pr", "ABC-3")  # rien ne change : la simulation montre quand même la PR
+        self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+        self.assertIn("Aucune traduction ne change", r.stdout)
+        self.assertIn("── Description de la PR ──", r.stdout)
         self.assertEqual(run("prepare", "ABC-2", "stg").returncode, 0)
         Path(fix, "messages.nl.xlf").write_text(xlf("fr", hello="Hallo"))  # langue cible fausse
         self.assertEqual(run("pose", "ABC-2").returncode, 4)
