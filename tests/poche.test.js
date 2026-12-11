@@ -35,3 +35,12 @@ test('decor : une bulle par état, repos par défaut', () => {
   assert.strictEqual(decor('wait').b, '✋');
   assert.strictEqual(decor('inconnu').b, 'z');
 });
+
+test('readState recolle le catalogue en morceaux, quel que soit leur ordre', () => {
+  const line = (id, v) => JSON.stringify({id, event: 'message', title: 'catalogue', message: JSON.stringify(v)});
+  const part = (p, ks) => ({t: 'catalogue', id: 'c1', p, of: 2, at: 5, agents: ks.map(k => ({k}))});
+  const half = readState(line('a', part(1, ['c'])), null);
+  assert.strictEqual(half.catalogue, null);  // un morceau sur deux : pas encore
+  const st = readState(line('b', part(0, ['a', 'b'])), half);
+  assert.deepStrictEqual(st.catalogue.agents.map(a => a.k), ['a', 'b', 'c']);
+});

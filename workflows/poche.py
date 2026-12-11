@@ -18,7 +18,7 @@ Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur
 import json, os as _os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, send, write_json
-from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, label, owner, state, verify
+from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, label, owner, parts, state, verify
 
 P = CFG.get("poche") or {}
 if not (P.get("topic") and P.get("secret")):
@@ -302,7 +302,16 @@ def publish_state(obj, key):
         C[key] = {"h": h, "at": t, "ids": ids}
 
 
-publish_state(CAT, "catalogue")
+def publish_catalogue(cat):
+    """Le catalogue en morceaux (_poche.parts), republié s'il a changé et au moins toutes les REFRESH_S."""
+    h, t, last = canon(cat), now(), C.get("catalogue") or {}
+    if h == last.get("h") and t - last.get("at", 0) < REFRESH_S:
+        return
+    if all([publish({"topic": ETAT, "title": "catalogue", "message": canon(dict(b, at=int(t)))}, "etat") for b in parts(cat)]):
+        C["catalogue"] = {"h": h, "at": t}
+
+
+publish_catalogue(CAT)
 if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, poche_icon) : republiée avec le reste, ntfy.sh la garde 12 h
     publish_state({"t": "icone", "png": CFG["poche_icon"]}, "icone")
 ST = state(AG, WFS, G, bool(quota))

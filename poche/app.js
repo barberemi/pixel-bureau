@@ -19,13 +19,21 @@ async function sign(secret,cmd){
 function nonce(){const a=new Uint8Array(12);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 // les messages ntfy (une ligne JSON chacun) -> le dernier état et le dernier catalogue, avec l'id du dernier message lu
 function readState(text,prev){
-  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue||null,icone:prev&&prev.icone||null,last:prev&&prev.last||''};
+  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue||null,icone:prev&&prev.icone||null,last:prev&&prev.last||'',...(prev&&prev.parts?{parts:prev.parts}:{})};
   for(const line of String(text||'').split('\n')){
     let m;try{m=JSON.parse(line);}catch(e){continue;}
     if(!m||m.event!=='message')continue;
     out.last=m.id||out.last;
     if(m.title!=='etat'&&m.title!=='catalogue'&&m.title!=='icone')continue;
-    try{const v=JSON.parse(m.message);if(v&&v.t===m.title&&(!out[m.title]||(+v.at||0)>=(+out[m.title].at||0)))out[m.title]=v;}catch(e){}
+    try{const v=JSON.parse(m.message);if(!v||v.t!==m.title)continue;
+      if(v.t==='catalogue'&&v.id){ // en morceaux (_poche.parts) : recollé quand tous sont là
+        const bag=out.parts=out.parts&&out.parts.id===v.id?out.parts:{id:v.id,of:v.of,got:{}};
+        bag.got[v.p]=v;
+        if(Object.keys(bag.got).length<bag.of)continue;
+        const all=Object.keys(bag.got).sort((a,b)=>a-b).map(k=>bag.got[k]);
+        v.agents=[].concat(...all.map(x=>x.agents||[]));v.at=Math.max(...all.map(x=>+x.at||0));delete out.parts;
+      }
+      if(!out[m.title]||(+v.at||0)>=(+out[m.title].at||0))out[m.title]=v;}catch(e){}
   }
   return out;
 }

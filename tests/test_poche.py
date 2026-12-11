@@ -104,6 +104,17 @@ class StateTest(unittest.TestCase):
         self.assertEqual(cat["dwight"]["w"], [{"id": DWIGHT_WF, "n": "Revue"}])
         self.assertEqual(cat["jim"]["w"][0]["v"], [{"name": "sujet", "label": "Sujet", "req": 1}])
 
+    def test_big_catalogue_goes_in_parts_without_cutting_forms(self):
+        """Quatorze agents aux formulaires complets (listes de projets…) : plusieurs messages, aucun « trop »."""
+        form = [{"name": f"v{i}", "label": "Projet " * 5, "options": [{"value": f"o{j}", "label": "Option " * 4} for j in range(10)]} for i in range(3)]
+        cat = {"t": "catalogue", "agents": [{"k": f"a{i}", "n": "Agent", "r": "rôle", "s": "temp", "w": [{"id": f"wf{i}", "n": "Lancer", "v": form}]} for i in range(14)]}
+        ps = _poche.parts(cat)
+        self.assertGreater(len(ps), 1)
+        self.assertTrue(all(len(_poche.canon(p).encode()) <= _poche.MAX_BYTES - 40 for p in ps))
+        self.assertEqual([a for p in ps for a in p["agents"]], cat["agents"])
+        self.assertEqual({(p["id"], p["of"]) for p in ps}, {(ps[0]["id"], len(ps))})
+        self.assertEqual([p["p"] for p in ps], list(range(len(ps))))
+
     def test_big_state_fits_in_one_ntfy_message(self):
         gd = {"gates": [{"run": f"r{i}", "wf": DWIGHT_WF, "gate": "g", "wf_name": "Revue " + "x" * 50, "message": GREEN} for i in range(40)],
               "questions": [{"id": f"q{i}", "title": "t" * 60, "question": "q" * 300, "options": [{"id": "a", "label": "A"}]} for i in range(20)]}
