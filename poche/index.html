@@ -99,7 +99,7 @@ img.av{image-rendering:pixelated;display:block;width:44px;height:44px}
 .tonight img.av{width:40px;height:40px;background:var(--floor);border:2px solid #000}
 /* une gate : le personnage parle, la lettre, glisser pour valider */
 .gcard{display:flex;flex-direction:column;gap:14px;scroll-margin-top:12px}
-.stage{position:relative;height:128px;background:repeating-conic-gradient(var(--floor) 0 25%,var(--tile) 0 50%) 0 0/26px 26px;border:3px solid #000;box-shadow:3px 3px 0 #000;overflow:hidden}
+.stage{position:relative;height:128px;background:#2b2738 url(decor/sol.png) 0 0/39px 78px;image-rendering:pixelated;border:3px solid #000;box-shadow:3px 3px 0 #000,inset 0 0 24px #0009;overflow:hidden}
 .stage img.av{position:absolute;left:14px;bottom:0;width:96px;height:96px}
 .stage .who{position:absolute;left:10px;top:8px;font:400 10px var(--px);background:#000b;padding:2px 5px}
 .stage .say{position:absolute;left:122px;right:12px;top:50%;transform:translateY(-50%);background:#fff;color:#000;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 9px;font-size:14px}
@@ -131,7 +131,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .who-row img.av{background:var(--floor);border:2px solid #000}
 .who-row span{flex:1;min-width:0}.who-row b{display:block;font:400 12px var(--px)}.who-row small{display:block;font-size:13px;color:var(--mute)}
 .hero{display:flex;gap:14px;align-items:center;background:var(--sign);border:3px solid #000;box-shadow:4px 4px 0 #000;padding:12px}
-.hero img.av{width:84px;height:84px;background:repeating-conic-gradient(var(--floor) 0 25%,var(--tile) 0 50%) 0 0/21px 21px;border:3px solid #000}
+.hero img.av{width:84px;height:84px;background:#2b2738 url(decor/sol.png) 0 0/39px 78px;border:3px solid #000}
 .hero h2{font:400 20px var(--px);margin:0;text-shadow:2px 2px 0 #000}.hero p{margin:2px 0 0;font-size:13.5px;color:var(--sign-ink)}
 .st{display:inline-block;margin-top:6px;font:400 10px var(--px);border:2px solid #000;padding:2px 6px;color:#000;background:#c9cce0}
 .st.run{background:var(--ok)}.st.wait{background:var(--gold)}.st.fail{background:var(--bad);color:#fff}
