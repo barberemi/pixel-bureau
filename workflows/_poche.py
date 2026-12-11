@@ -142,6 +142,21 @@ def catalogue(ags, gates_data):
     return {"t": "catalogue", "agents": out}
 
 
+def parts(cat):
+    """Le catalogue en morceaux qui tiennent chacun dans un message ntfy (agents entiers, formulaires complets) : l'appli
+    les recolle par leur id. Un agent seul trop gros pour un message est rogné par fit, lui seul."""
+    cid = signature("catalogue", cat)[:12]
+    room = MAX_BYTES - 120  # t, id, p, of, at
+    chunks, cur = [], []
+    for a in cat.get("agents") or []:
+        if cur and len(canon(cur + [a]).encode()) > room:
+            chunks.append(cur)
+            cur = []
+        cur.append(a)
+    chunks.append(cur)
+    return [fit({"t": "catalogue", "id": cid, "p": i, "of": len(chunks), "agents": c}) for i, c in enumerate(chunks)]
+
+
 ACTIVE = ("Running", "WaitingApproval", "Pending", "WaitingQuota")
 
 

@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL_DIR = os.path.join(ROOT, "workflows", "templates")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import assemble  # noqa: E402  (roster du profil d'équipe)
-import poche_icone  # noqa: E402  (icône du Bureau de poche, sans Pillow)
+import poche_icone, poche_tetes  # noqa: E402  (icône et têtes du Bureau de poche)
 # postes de la chaîne d'implémentation (#76) appelés par le parent ou par le poste des contrôles, dans l'ordre de création
 # (impl_cadrage est le poste 📋 Plan : la clé garde son nom pour les installations ; schéma, patterns et revue croisée y
 # ont été fondus ou retirés, leurs modèles ne sont plus rendus)
@@ -369,6 +369,8 @@ def script_code(path, cfg):
         c["sprintquest_team"] = assemble.sprintquest_team(cfg)
     if path == "workflows/poche.py":  # icône de l'appli : l'enseigne de l'équipe et le boss (planches du pack, que le cron ne lit pas)
         c["poche_icon"] = poche_icon(cfg)
+        keys = {a.get("key") for a in cfg.get("agents") or [] if isinstance(a, dict)}
+        c["poche_heads"] = {k: v for k, v in poche_tetes.cached().items() if k in keys and len(v) < 2000}  # tools/poche_tetes.py
     if path == "workflows/review.py":  # version de la revue gardée avec chaque revue (historique, page de récap)
         c["review_version"] = review_version()
     if path in CHAINE_SCRIPTS + ("workflows/rejeu_bilan.py",):  # version de la chaîne : dans le bilan de chaque run, et en service (bilan du rejeu)

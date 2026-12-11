@@ -18,7 +18,7 @@ Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur
 import json, os as _os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, send, write_json
-from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, label, owner, state, verify
+from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, label, owner, parts, state, verify
 
 P = CFG.get("poche") or {}
 if not (P.get("topic") and P.get("secret")):
@@ -32,6 +32,7 @@ DELAY = int(P.get("delay", 30))
 CACHE = _os.path.join(_os.path.expanduser("~"), ".cache", "pixel-bureau", "poche.json")
 LIMIT_STATE, LIMIT_ALL = 180, 240  # messages par jour (ntfy.sh : 250)
 REFRESH_S = 8 * 3600  # l'état est republié au moins toutes les 8 h (ntfy.sh garde 12 h)
+BEAT_S = 1800  # l'état seul, même inchangé, toutes les 30 min : l'appli sait que le Mac tourne (orange au-delà de 45 min)
 MIN_GAP_S = 120  # un changement d'état seul (un run qui démarre) attend 2 min depuis la dernière publication
 START = time.monotonic()
 warnings, done, sent = [], [], []
@@ -122,6 +123,9 @@ except urllib.error.HTTPError as e:
 except (OSError, ValueError) as e:
     warn(f"quota non relu : {str(e)[:120]}")
 CAT = catalogue(AG, G)
+for _a in CAT["agents"]:  # têtes dessinées par la page (tools/poche_tetes.py, rangées par tools/templates.py)
+    if isinstance((CFG.get("poche_heads") or {}).get(_a["k"]), str):
+        _a["i"] = CFG["poche_heads"][_a["k"]]
 
 
 # ---------- 1. les réponses du téléphone ----------
@@ -294,7 +298,7 @@ def publish_state(obj, key):
     h, t, last = canon(body), now(), C.get(key) or {}
     ids = [g["run"] for g in body.get("gates") or []] + [q["id"] for q in body.get("qs") or []] + [b.get("run") for b in body.get("busy") or []]
     age = t - last.get("at", 0)
-    if h == last.get("h") and age < REFRESH_S:
+    if h == last.get("h") and age < (BEAT_S if key == "etat" else REFRESH_S):
         return
     if h != last.get("h") and ids == last.get("ids") and age < (MIN_GAP_S if key == "etat" else 0):
         return
@@ -302,7 +306,16 @@ def publish_state(obj, key):
         C[key] = {"h": h, "at": t, "ids": ids}
 
 
-publish_state(CAT, "catalogue")
+def publish_catalogue(cat):
+    """Le catalogue en morceaux (_poche.parts), republié s'il a changé et au moins toutes les REFRESH_S."""
+    h, t, last = canon(cat), now(), C.get("catalogue") or {}
+    if h == last.get("h") and t - last.get("at", 0) < REFRESH_S:
+        return
+    if all([publish({"topic": ETAT, "title": "catalogue", "message": canon(dict(b, at=int(t)))}, "etat") for b in parts(cat)]):
+        C["catalogue"] = {"h": h, "at": t}
+
+
+publish_catalogue(CAT)
 if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, poche_icon) : republiée avec le reste, ntfy.sh la garde 12 h
     publish_state({"t": "icone", "png": CFG["poche_icon"]}, "icone")
 ST = state(AG, WFS, G, bool(quota))

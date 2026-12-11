@@ -104,6 +104,17 @@ class StateTest(unittest.TestCase):
         self.assertEqual(cat["dwight"]["w"], [{"id": DWIGHT_WF, "n": "Revue"}])
         self.assertEqual(cat["jim"]["w"][0]["v"], [{"name": "sujet", "label": "Sujet", "req": 1}])
 
+    def test_big_catalogue_goes_in_parts_without_cutting_forms(self):
+        """Quatorze agents aux formulaires complets (listes de projets…) : plusieurs messages, aucun « trop »."""
+        form = [{"name": f"v{i}", "label": "Projet " * 5, "options": [{"value": f"o{j}", "label": "Option " * 4} for j in range(10)]} for i in range(3)]
+        cat = {"t": "catalogue", "agents": [{"k": f"a{i}", "n": "Agent", "r": "rôle", "s": "temp", "w": [{"id": f"wf{i}", "n": "Lancer", "v": form}]} for i in range(14)]}
+        ps = _poche.parts(cat)
+        self.assertGreater(len(ps), 1)
+        self.assertTrue(all(len(_poche.canon(p).encode()) <= _poche.MAX_BYTES - 40 for p in ps))
+        self.assertEqual([a for p in ps for a in p["agents"]], cat["agents"])
+        self.assertEqual({(p["id"], p["of"]) for p in ps}, {(ps[0]["id"], len(ps))})
+        self.assertEqual([p["p"] for p in ps], list(range(len(ps))))
+
     def test_big_state_fits_in_one_ntfy_message(self):
         gd = {"gates": [{"run": f"r{i}", "wf": DWIGHT_WF, "gate": "g", "wf_name": "Revue " + "x" * 50, "message": GREEN} for i in range(40)],
               "questions": [{"id": f"q{i}", "title": "t" * 60, "question": "q" * 300, "options": [{"id": "a", "label": "A"}]} for i in range(20)]}
@@ -157,6 +168,28 @@ class IconeTest(unittest.TestCase):
         for sheet in (None, b"pas un png", poche_icone.encode([[(0, 0, 0, 0)] * 64] * 64)):
             _, _, rows = poche_icone.decode(poche_icone.icon("Équipe", sheet))
             self.assertNotIn(poche_icone.WHITE, {p for r in rows for p in r})
+
+    def test_page_names_used_to_draw_the_heads_still_exist(self):
+        """tools/poche_tetes.py dessine chaque agent avec les fonctions de la page : un renommage la casserait sans bruit."""
+        import re
+        import poche_tetes
+        src = "".join(open(os.path.join(ROOT, "page", "src", f), encoding="utf-8").read() for f in sorted(os.listdir(os.path.join(ROOT, "page", "src"))) if f.endswith(".js"))
+        for name in ("spriteOf", "ready", "mtKit", "drawGear", "atIsLauncher", "METIERS", "byKey", "sel", "ctx", "CFG"):
+            self.assertIn(name, poche_tetes.JS)
+            self.assertTrue(re.search(r"function " + name + r"\b|\b" + name + r"\s*=[^=]", src), name + " : plus défini par la page")
+        self.assertTrue(re.search(r"let ctx\b", src), "ctx doit rester réassignable (let)")
+        self.assertTrue(re.search(r"let [^;]*\bsel\b|let sel\b", src), "sel doit rester réassignable (let)")
+
+    def test_the_cron_script_carries_the_heads_of_its_agents(self):
+        import templates
+        import poche_tetes
+        keep = poche_tetes.cached
+        poche_tetes.cached = lambda: {"dwight": "iVBORaaa", "inconnu": "iVBORbbb"}
+        try:
+            code = templates.script_code("workflows/poche.py", dict(FIXTURE, poche={"topic": "t", "secret": "s"}))
+        finally:
+            poche_tetes.cached = keep
+        self.assertIn('"poche_heads": {"dwight": "iVBORaaa"}', code)
 
     def test_the_cron_script_carries_the_icon(self):
         import templates
@@ -220,10 +253,12 @@ class PocheScriptTest(unittest.TestCase):
                                                                     "message": message, "since": iso(4)}],
                                                          "questions": [], "qrows": [], "workflows": [], "launchable": []}}]
 
-    def run_poche(self, poche=True, delay=0, icon=None):
+    def run_poche(self, poche=True, delay=0, icon=None, heads=None):
         cfg = dict(FIXTURE, kronn=dict(FIXTURE["kronn"], api=f"http://127.0.0.1:{self.ksrv.server_address[1]}/api"))
         if icon:
             cfg["poche_icon"] = icon
+        if heads:
+            cfg["poche_heads"] = heads
         if poche:
             cfg["poche"] = {"ntfy": self.base, "topic": "bureau-test", "secret": SECRET, "app": "https://ex.github.io/b/poche/", "delay": delay}
         path = os.path.join(self.tmp, "bureau.config.json")
@@ -266,6 +301,14 @@ class PocheScriptTest(unittest.TestCase):
         self.run_poche()
         self.assertEqual(self.kr.posts, [])
         self.assertIn("déjà reçue", self.stderr)
+
+    def test_heads_ride_with_the_catalogue(self):
+        self.gates()
+        self.run_poche(heads={"dwight": "iVBORw0KGgo"})
+        cats = [json.loads(m["message"]) for m in self.nt.posts if m["topic"] == "bureau-test-etat" and m["title"] == "catalogue"]
+        agents = {a["k"]: a for c in cats for a in c["agents"]}
+        self.assertEqual(agents["dwight"]["i"], "iVBORw0KGgo")
+        self.assertTrue(all("i" not in a for k, a in agents.items() if k != "dwight"))
 
     def test_icon_is_published_for_the_app(self):
         self.gates()

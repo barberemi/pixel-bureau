@@ -15,7 +15,7 @@ Rien n'entre sur ton Mac : il publie sur ntfy (un service de notifications gratu
 - **Gates** : le personnage qui la pose, le haut de la carte (pastille, référence, verdict, l'essentiel), et **Oui**, **Changer** (tu écris ce qu'il faut changer) ou **Non**.
 - **Questions** : les questions des agents, une réponse par bouton, ou en quelques mots. Une question à plusieurs réponses se décide depuis le Bureau.
 
-En haut, l'heure du dernier état publié par le Mac. Au-delà de 15 minutes, elle passe en orange : le Mac dort, ou le cron ne tourne plus. L'appli garde alors le dernier état connu.
+En haut, l'heure du dernier état publié par le Mac. Le Mac la republie au moins toutes les 30 minutes ; au-delà de 45 minutes, elle passe en orange : le Mac dort, ou le cron ne tourne plus. L'appli garde alors le dernier état connu.
 
 ## Les notifications
 
@@ -49,7 +49,7 @@ Le lien contient la clé qui signe tes décisions : ne le partage pas. Il reste 
 
 - ntfy.sh accepte 250 messages par jour. Au-delà de 180, l'état de l'appli n'est plus republié ; les notifications gardent la réserve.
 - Le cron tourne aux heures de veille du Bureau (jusqu'à minuit par défaut), comme « Le Bureau · live ».
-- Les têtes viennent des recettes communes (`sprites/cast.json`). Un agent sans recette commune montre la tête de l'intérimaire.
+- Les têtes sont celles que dessine ta page : tenue du métier, planche fournie (Palpatine…), retouches, pack d'équipe. À chaque publication, le Mac ouvre sa page dans Chrome sans écran et les découpe (`tools/poche_tetes.py`, avec le venv du dépôt). Sans Chrome, l'appli prend les têtes communes du dépôt. Les notifications, elles, montrent toujours les têtes communes : ntfy ne prend qu'une image en ligne.
 
 ## Régler
 
