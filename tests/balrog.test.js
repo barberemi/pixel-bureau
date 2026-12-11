@@ -209,3 +209,17 @@ test('panneau : une ligne dans « Et aussi » tant qu\'il est sorti, une fiche (
   run(`T = DAY0 + 10.5 * 36e5`);
   assert.doesNotThrow(() => run(`sel = 'balrog'; renderSide(true); sel = null; FILTER = null; renderSide(true); true`));
 });
+
+test('galerie : les données qui arrivent pendant la scène (le cron live, chaque minute) ne la coupent plus ; elles passent à sa fin', () => {
+  const on = {};
+  const {run} = load({globals: {addEventListener: (n, f) => { on[n] = f; }}});
+  const J = c => JSON.parse(run('JSON.stringify(' + c + ')'));
+  run(`demoStart(galleryScenes().find(x => x.n === 'Le Balrog · plus de jetons'));`);
+  assert.equal(J('SCENE_DEMO && SCENE_DEMO.flag'), 'balrog');
+  on['kronn:page-data']({detail: {datasets: {}}});
+  assert.equal(J('SCENE_DEMO && SCENE_DEMO.flag'), 'balrog', 'avant : la scène s\'arrêtait à la première publication');
+  assert.equal(J('DATA_LATER !== null'), true, 'les données attendent');
+  run('demoEnd();');
+  assert.equal(J('SCENE_DEMO'), null);
+  assert.equal(J('DATA_LATER'), null, 'appliquées à la fin de la scène');
+});

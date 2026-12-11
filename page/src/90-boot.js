@@ -181,8 +181,11 @@ function refreshAll(){TEAM=mergedTeam();const o=mergedOffice();if(o)setData(o,OF
   atelierTabs();
   if(FLOOR&&(floorsOn().includes(FLOOR)||FLOOR===4&&comblesOn()))setFloor(FLOOR);else FLOOR=0;
 }
-window.addEventListener('kronn:page-data',e=>{
-  if(SCENE_DEMO)demoEnd(); // nouvelles données : la démonstration s'arrête, la journée reprend
+// nouvelles données (le cron live publie chaque minute) : pendant une démonstration de la galerie, elles attendent sa
+// fin (demoEnd, 46-gallery.js) au lieu de la couper ; la dernière arrivée suffit, chaque lecture retombe sur KronnPageData
+let DATA_LATER=null;
+function onPageData(e){
+  if(SCENE_DEMO){DATA_LATER=e;return;}
   const k=e.detail||window.KronnPageData;
   applyViewParams(k);
   const d=readData(k)||readData(window.KronnPageData);
@@ -257,7 +260,8 @@ window.addEventListener('kronn:page-data',e=>{
   const lay=readLayout(k);
   if(lay!==undefined&&applyLayout(lay||EMBEDDED_LAYOUT)){if(FLOOR)setFloor(FLOOR);wideRefresh();return;} // applyLayout a déjà tout rafraîchi (la toile reprend la taille de l'étage)
   refreshAll();wideRefresh(); // 47-fenetre.js : la fenêtre large ouverte suit
-  });
+}
+window.addEventListener('kronn:page-data',onPageData);
 if(TV){document.body.classList.add('tv');NAMES_BEFORE_TV=NAMES;NAMES='all';}
 applyViewParams(window.KronnPageData); // /standalone/pages/<id>?tv=1 : l'écran mural démarre en mode TV
 requestAnimationFrame(loop);

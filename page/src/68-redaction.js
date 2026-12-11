@@ -374,7 +374,8 @@ function rdRevue(now,people){
   // le canapé, en bas à droite : les relecteurs libres (celui de la file le quitte pour son bureau)
   rdBench(people,RVF.bench.x,RVF.bench.y,file&&F.M.rel?[96]:[96,97],'visiere');
   // le couloir : le distributeur sous l'entrepôt (68-revue.js), deux plantes, l'escalier en bas
-  const sx=(RD_X1+RD_VX)/2*T;atCoffee(sx,7.7*T);atPlant(sx-60,17.6*T);atPlant(sx+60,17.6*T);
+  const sx=(RD_X1+RD_VX)/2*T;atCoffee(sx,9.4*T); // la fontaine sous l'entrepôt, hors de son ruban
+  atPlant(sx-60,17.6*T);atPlant(sx+60,17.6*T);
   rdLate(people,()=>atPill('⇅ escalier · RDC',sx,RD_HH-30,'#5a4636','#fff',`bold 12px ${FONT_MONO}`),RD_HH-40); // au sol : ceux qui sortent de la porte passent devant
 }
 // ---------- la nuit, comme au RDC (floorNight) : la salle de rédaction s'allume tant qu'une intention y est, chaque bureau de
