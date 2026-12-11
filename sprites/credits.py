@@ -19,6 +19,10 @@ CSV_URL = f"https://raw.githubusercontent.com/LiberatedPixelCup/Universal-LPC-Sp
 CSV = os.path.join(HERE, "lpc_cache", "CREDITS.csv")
 OUT = os.path.join(ROOT, "CREDITS.md")
 ANIMS = ("walk", "idle", "emote", "hurt")
+# décor du plan (sprites/decor/) : feuilles du LPC Revised et ses artistes (sprites/decor/LICENCE-LPC-Revised.txt)
+DECOR = sorted(f for f in os.listdir(os.path.join(HERE, "decor")) if f.endswith(".png"))
+DECOR_ARTISTS = ["Eliza Wyatt (DeathsDarling)", "Lanea Zimmerman (Sharm)", "Stephen Challener (Redshrike)", "Johannes Sjölund (Wulax)",
+                 "BlueCarrot16", "BenCreating", "Durrani", "YuriNikolai", "Craftpix.net 2D Game Assets"]
 # planches fournies (sprites/common/), composées de calques LPC : {dossier: (nom, [fichiers LPC])}
 HERALDS = {f"sprites/common/{n}": (heralds.RECIPES[n][0], heralds.files(n)) for n in heralds.RECIPES}
 
@@ -86,6 +90,12 @@ def render(used, rows):
         g = groups[a]
         src = " ".join(f"[{i + 1}]({u})" for i, u in enumerate(sorted(g["urls"])))
         lines.append(f"| `{a}` | {', '.join(byname(g['authors'])) or 'non renseigné dans le CSV du générateur'} | {', '.join(sorted(g['licenses']))} | {src} |")
+    lines += ["", "## Décor LPC Revised", "",
+              "Les sols, les murs et les meubles du plan sont des tuiles du [LPC Revised](https://github.com/ElizaWy/LPC), "
+              "sous licence OGA-BY 3.0 (fondée sur CC-BY 3.0) : utilisables et redistribuables en créditant les artistes. "
+              "Feuilles embarquées dans la page : `sprites/decor/` (" + ", ".join(f"`{f}`" for f in DECOR) + ") ; licence et "
+              "remerciements du pack : `sprites/decor/LICENCE-LPC-Revised.txt`.", "",
+              "Artistes : " + ", ".join(DECOR_ARTISTS) + "."]
     lines += ["", "## Planches fournies", ""]
     for d, (name, files) in HERALDS.items():
         if files:

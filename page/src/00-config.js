@@ -15,6 +15,7 @@ function readLayout(src){
 let LAYOUT = readLayout(window.KronnPageData)||EMBEDDED_LAYOUT; // lu par 10-world.js
 const SPR = __SPRITES__;   // sprites fournis tels quels (boss_sax)
 const LAYERS = __LAYERS__; // calques LPC (sprites/build_layers.py)
+const DECOR = __DECOR__;   // feuilles de décor LPC Revised (sprites/decor/), dessinées par 20-decor.js
 const RECIPES = __CAST__;  // recette de chaque avatar (sprites/cast.json)
 const MUSIC = __MUSIC__;   // morceau de chaque collègue (teams/<équipe>/music, puis la config)
 // familles de polices du plan (audit UX 2.5), les mêmes que --font-ui et --font-mono de styles.css
