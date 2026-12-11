@@ -5,8 +5,8 @@
   python3 -c <ce script> pr <ticket>              # commit, push, PR prête, assignée, relecteurs demandés
 
 Simulation (« oui » en 3e argument de prepare, gardé pour la suite) : tout tourne jusqu'à la pose des fichiers dans la
-copie du Bureau, puis pr n'écrit rien sur GitHub (ni commit, ni push, ni PR) et montre le titre, la branche, les
-relecteurs et la description qu'aurait la PR.
+copie du Bureau, puis pr n'écrit rien sur GitHub (ni commit, ni push, ni PR) et rend la carte d'une gate finale : le
+titre, la branche, les relecteurs, les langues et la description qu'aurait la PR, même quand rien ne change.
 
 Réglage traductions (pack ou config) :
   {"url": "https://tools.{env}.exemple.test/projet/rubrique/translation", "envs": ["dev", "stg", "prd"],
@@ -16,7 +16,7 @@ arrive dans ton dossier de téléchargements, d'où il est relu (XLIFF, langue c
 Relecteurs : impl.repos.<dépôt>.reviewers, sans toi (github.login) ; label : impl.repos.<dépôt>.ci_label, sinon
 impl.ci_label. Copie de travail : un clone du Bureau (~/.cache/pixel-bureau/traductions/repos), jamais ta copie à toi.
 Codes de sortie (signaux exit_N de Kronn) : 2 réglage absent, 3 ticket, env ou branche refusés, 4 export Tools
-incomplet ou illisible, 5 git ou gh en échec.
+incomplet ou illisible, 5 git ou gh en échec, 6 simulation finie (la carte de la gate finale, pas une panne).
 """
 import glob, json, os, re, shutil, subprocess, sys, time
 import xml.etree.ElementTree as ET
@@ -255,21 +255,41 @@ def corps(e):
     return "\n".join(out) + "\n"
 
 
+def relecteurs(d):
+    moi = ((CFG.get("github") or {}).get("login") or "").lower()
+    return [x for x in d.get("reviewers") or [] if x and x.lower() != moi]
+
+
+def simulation(ticket, e):
+    """Rien sur GitHub : la carte de la gate finale (titre, branche, relecteurs, langues, description qu'aurait la PR),
+    même quand rien ne change ; code 6 pour que Kronn aille à cette gate (un vrai run s'arrête après la PR)."""
+    d, change = depot(e["repo"]), bool(e.get("change"))
+    qui = relecteurs(d)
+    stat = run("git", "diff", "--stat", "--", reglage()["dossier"], cwd=e["copie"]).stdout.rstrip() if change else ""
+    langues = "\n".join(f"- {x['fichier']} : +{len(x['ajoutees'])} ~{len(x['modifiees'])} -{len(x['supprimees'])}"
+                         + (" (nouvelle langue)" if x["nouveau"] else "") for x in e.get("langues") or [])
+    print(carte("pret" if change else "regarder", ticket + " · SIMULATION",
+                f"Rien n'est commité, poussé ni créé sur {e['repo']} : voici la PR qui serait partie."
+                if change else "Aucune traduction ne change par rapport à la base : sans simulation, aucune PR ne partirait. "
+                "Voici ce qu'elle aurait été.",
+                "Simulation lue ?",
+                [("✅", "Approuver", "fin du run, rien n'est fait"), ("⛔", "Rejeter", "fin du run, rien n'est fait non plus")],
+                essentiel=[f"📝 {TITRE.format(t=ticket)}", f"🌿 {e['branche']} -> {e['base']} ({e['repo']})",
+                           "👤 Assignée à toi" + (f", relecture demandée à {', '.join('@' + x for x in qui)}" if qui else "")
+                           + (f", label {d['ci_label']}" if d.get("ci_label") else "")],
+                sections=[("Fichiers", stat), ("Langues", langues), ("Description de la PR", corps(e))]))
+    sys.exit(6)
+
+
 def cmd_pr(ticket):
     e = etat(ticket)
+    if e.get("simulation"):
+        return simulation(ticket, e)
     if not e.get("change"):
         print(f"{ticket} : aucune traduction ne change, pas de PR.")
         return
     copie, d = e["copie"], depot(e["repo"])
-    moi = ((CFG.get("github") or {}).get("login") or "").lower()
-    qui = [x for x in d.get("reviewers") or [] if x and x.lower() != moi]
-    if e.get("simulation"):  # rien sur GitHub : ce que la PR aurait été
-        stat = run("git", "diff", "--stat", "--", reglage()["dossier"], cwd=copie).stdout.rstrip()
-        print(f"Simulation : rien n'est commité, poussé ni créé sur {e['repo']}.\n\n"
-              f"Titre : {TITRE.format(t=ticket)}\nBranche : {e['branche']} -> {e['base']}\nAssignée à toi"
-              + (f", relecture demandée à {', '.join('@' + x for x in qui)}" if qui else "")
-              + (f", label {d['ci_label']}" if d.get("ci_label") else "") + f"\n\n{stat}\n\n── Description ──\n{corps(e)}")
-        return
+    qui = relecteurs(d)
     run("git", "add", "--", os.path.join(reglage()["dossier"], "messages.*.xlf"), cwd=copie)
     run("git", "commit", "--no-verify", "-m", TITRE.format(t=ticket), cwd=copie)
     run("git", "push", "-u", "origin", f"HEAD:{e['branche']}", cwd=copie)
