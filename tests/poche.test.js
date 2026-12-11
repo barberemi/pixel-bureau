@@ -44,3 +44,13 @@ test('readState recolle le catalogue en morceaux, quel que soit leur ordre', () 
   const st = readState(line('b', part(0, ['a', 'b'])), half);
   assert.deepStrictEqual(st.catalogue.agents.map(a => a.k), ['a', 'b', 'c']);
 });
+
+test('readState : le catalogue recollé n\'est plus un morceau ; un morceau gardé par une ancienne appli est oublié', () => {
+  const line = (id, v) => JSON.stringify({id, event: 'message', title: v.t, message: JSON.stringify(v)});
+  const st = readState([line('a', {t: 'catalogue', id: 'c', p: 0, of: 1, at: 2, agents: [{k: 'x'}]}), line('b', {t: 'invites', at: 2, x: {facteur: 'iV'}})].join('\n'), null);
+  assert.strictEqual(st.catalogue.p, undefined);
+  assert.strictEqual(readState('', st).catalogue.agents[0].k, 'x');
+  assert.strictEqual(st.invites.x.facteur, 'iV');
+  const old = readState('', {catalogue: {t: 'catalogue', p: 5, of: 6, agents: [{k: 'erin'}]}});
+  assert.strictEqual(old.catalogue, null);
+});

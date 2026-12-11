@@ -370,7 +370,7 @@ def script_code(path, cfg):
     if path == "workflows/poche.py":  # icône de l'appli : l'enseigne de l'équipe et le boss (planches du pack, que le cron ne lit pas)
         c["poche_icon"] = poche_icon(cfg)
         keys = {a.get("key") for a in cfg.get("agents") or [] if isinstance(a, dict)}
-        c["poche_heads"] = {k: v for k, v in poche_tetes.cached().items() if k in keys and len(v) < 2000}  # tools/poche_tetes.py
+        c["poche_heads"] = {k: v for k, v in poche_tetes.cached().items() if (k in keys or k.startswith("g:")) and len(v) < 2000}  # tools/poche_tetes.py
     if path == "workflows/review.py":  # version de la revue gardée avec chaque revue (historique, page de récap)
         c["review_version"] = review_version()
     if path in CHAINE_SCRIPTS + ("workflows/rejeu_bilan.py",):  # version de la chaîne : dans le bilan de chaque run, et en service (bilan du rejeu)

@@ -19,20 +19,21 @@ async function sign(secret,cmd){
 function nonce(){const a=new Uint8Array(12);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 // les messages ntfy (une ligne JSON chacun) -> le dernier état et le dernier catalogue, avec l'id du dernier message lu
 function readState(text,prev){
-  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue||null,icone:prev&&prev.icone||null,last:prev&&prev.last||'',...(prev&&prev.parts?{parts:prev.parts}:{})};
+  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue&&prev.catalogue.p===undefined?prev.catalogue:null,icone:prev&&prev.icone||null,invites:prev&&prev.invites||null,last:prev&&prev.last||'',...(prev&&prev.parts?{parts:prev.parts}:{})};
   for(const line of String(text||'').split('\n')){
     let m;try{m=JSON.parse(line);}catch(e){continue;}
     if(!m||m.event!=='message')continue;
     out.last=m.id||out.last;
-    if(m.title!=='etat'&&m.title!=='catalogue'&&m.title!=='icone')continue;
+    if(!['etat','catalogue','icone','invites'].includes(m.title))continue;
     try{const v=JSON.parse(m.message);if(!v||v.t!==m.title)continue;
       if(v.t==='catalogue'&&v.id){ // en morceaux (_poche.parts) : recollé quand tous sont là
         const bag=out.parts=out.parts&&out.parts.id===v.id?out.parts:{id:v.id,of:v.of,got:{}};
         bag.got[v.p]=v;
         if(Object.keys(bag.got).length<bag.of)continue;
         const all=Object.keys(bag.got).sort((a,b)=>a-b).map(k=>bag.got[k]);
-        v.agents=[].concat(...all.map(x=>x.agents||[]));v.at=Math.max(...all.map(x=>+x.at||0));delete out.parts;
+        v.agents=[].concat(...all.map(x=>x.agents||[]));v.at=Math.max(...all.map(x=>+x.at||0));delete v.p;delete v.of;delete out.parts;
       }
+      else if(v.t==='catalogue'&&v.p!==undefined)continue; // un morceau sans id : jamais pris pour le catalogue entier
       if(!out[m.title]||(+v.at||0)>=(+out[m.title].at||0))out[m.title]=v;}catch(e){}
   }
   return out;
@@ -55,7 +56,7 @@ if(typeof document!=='undefined')(function(){
 const $=s=>document.querySelector(s), app=$('#app');
 const store={get(k){try{return JSON.parse(localStorage.getItem('poche.'+k));}catch(e){return null;}},
   set(k,v){try{localStorage.setItem('poche.'+k,JSON.stringify(v));}catch(e){}}};
-let pair=store.get('pair'), data=store.get('data')||{}, view={tab:'bureau'}, sent=store.get('sent')||[], timer=null, busyFetch=false;
+let fullRead=false, pair=store.get('pair'), data=store.get('data')||{}, view={tab:'bureau'}, sent=store.get('sent')||[], timer=null, busyFetch=false;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // appairage : #t=<sujet>&k=<secret>[&n=<serveur ntfy>], puis l'ancre est effacée de l'adresse
@@ -98,7 +99,7 @@ async function refresh(){
   if(!pair||busyFetch||document.hidden)return;
   busyFetch=true;
   try{
-    const r=await fetch(`${pair.n}/${encodeURIComponent(pair.t+'-etat')}/json?poll=1&since=${encodeURIComponent(data.last||'all')}`,{cache:'no-store'});
+    const r=await fetch(`${pair.n}/${encodeURIComponent(pair.t+'-etat')}/json?poll=1&since=${encodeURIComponent(fullRead?data.last||'all':'all')}`,{cache:'no-store'});fullRead=true; // à l'ouverture : tout ce que ntfy garde (12 h), pour recoller le catalogue
     if(!r.ok)throw new Error('ntfy '+r.status);
     data=readState(await r.text(),data);data.read=Date.now();data.err='';
     store.set('data',data);setIcon();
@@ -127,8 +128,11 @@ function pending(id){return sent.some(s=>s.run===id&&Date.now()-s.at<180e3);}
 
 // tête d'un agent : celle que la page dessine (tenue de son métier, planche fournie…), envoyée par le Mac avec le catalogue
 // (i, tools/poche_tetes.py) ; sinon celle du dépôt (avatars/<sprite>.png, puis p_<sprite>, puis l'intérimaire)
+// personnages des gates sans agent (_poche.GUESTS) : le facteur, le marchand de sable ; sinon le boss (le nom du workflow)
+const GUEST_NAMES={facteur:'Le facteur',marchand:'Le marchand de sable'};
 function avatar(a,cls){
-  const k=String(a&&a.s||'temp'), ag=a&&(data.catalogue&&data.catalogue.agents||[]).find(x=>x.k===a.k), i=ag&&ag.i;
+  const k=String(a&&a.s||'temp'), ag=a&&(data.catalogue&&data.catalogue.agents||[]).find(x=>x.k===a.k);
+  const i=ag?ag.i:a&&data.invites&&data.invites.x&&data.invites.x[a.k];
   if(typeof i==='string'&&/^[A-Za-z0-9+/=]+$/.test(i))return `<img class="av ${cls||''}" alt="" src="data:image/png;base64,${i}">`;
   return `<img class="av ${cls||''}" alt="" src="avatars/${esc(k)}.png" data-k="${esc(k)}" data-step="0">`;
 }
@@ -184,7 +188,7 @@ function agentView(k){
     ${cur}<div class="lab">SES WORKFLOWS</div>${wfs}`;
 }
 function gateCard(g){
-  const ag=agentsList().find(a=>a.k===g.a), dot={vert:'🟢',orange:'🟠',rouge:'🔴'}[g.p]||'✋';
+  const ag=agentsList().find(a=>a.k===g.a)||(g.a?{k:g.a,s:g.a==='boss'?'temp':g.a,n:GUEST_NAMES[g.a]||g.n}:null), dot={vert:'🟢',orange:'🟠',rouge:'🔴'}[g.p]||'✋';
   const busy=pending(g.run)||((data.etat||{}).busy||[]).some(b=>b.run===g.run);
   const acts=busy?'<p class="hint">Décision envoyée, le Mac la traite…</p>':`<div class="acts">
       <button type="button" class="bt" data-gate="${esc(g.run)}|approve">✅ OUI</button>

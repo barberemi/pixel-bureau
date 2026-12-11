@@ -10,9 +10,9 @@ Rien n'entre sur ton Mac : il publie sur ntfy (un service de notifications gratu
 
 ## Ce que tu vois
 
-- **Le plateau** : chaque agent à son bureau. Sa bulle dit ce qu'il fait : ✋ une gate l'attend, ⚙ il travaille, ! son dernier run a échoué, z au repos. Celui qui t'attend sautille. Touche-le pour ouvrir sa fiche.
+- **Le plateau** : chaque agent à son bureau. Sa bulle dit ce qu'il fait : ✋ une gate l'attend, ⚙ il travaille, ! son dernier run du jour a échoué, z au repos. Celui qui t'attend sautille. Touche-le pour ouvrir sa fiche.
 - **La fiche d'un agent** : le run en cours avec **■ Stop**, puis ses workflows avec **▶ Lancer**. Un workflow qui demande une valeur (un numéro de PR…) a son champ. Ce sont les mêmes que « ↻ Relancer » et « ▶ Lancer… » des fiches du Bureau.
-- **Gates** : le personnage qui la pose, le haut de la carte (pastille, référence, verdict, l'essentiel), et **Oui**, **Changer** (tu écris ce qu'il faut changer) ou **Non**.
+- **Gates** : le personnage qui la pose (l'agent, le facteur pour les règles du courrier, le marchand de sable pour la mémoire du soir, sinon toi), le haut de la carte (pastille, référence, verdict, l'essentiel), et **Oui**, **Changer** (tu écris ce qu'il faut changer) ou **Non**.
 - **Questions** : les questions des agents, une réponse par bouton, ou en quelques mots. Une question à plusieurs réponses se décide depuis le Bureau.
 
 En haut, l'heure du dernier état publié par le Mac. Le Mac la republie au moins toutes les 30 minutes ; au-delà de 45 minutes, elle passe en orange : le Mac dort, ou le cron ne tourne plus. L'appli garde alors le dernier état connu.

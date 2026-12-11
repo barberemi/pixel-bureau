@@ -101,6 +101,15 @@ class StateTest(unittest.TestCase):
         self.assertEqual(st["jim"]["st"], "fail")
         self.assertEqual(st["stanley"]["st"], "idle")
         self.assertEqual(st["phyllis"]["st"], "wait")
+        yesterday = {s["k"]: s for s in _poche.statuses(ags, wfs, [], since=iso(7))}  # l'échec est d'avant minuit
+        self.assertEqual(yesterday["jim"]["st"], "idle")
+
+    def test_gate_without_agent_goes_to_its_character(self):
+        gates = {"gates": [{"run": "r1", "wf": "aaaa0000-x", "wf_name": "Le Bureau · règles du courrier", "message": "📮 Règles ?\nGarder : a"},
+                           {"run": "r2", "wf": "bbbb0000-x", "wf_name": "Le Bureau · mémoire du soir", "message": "Leçon ?"},
+                           {"run": "r3", "wf": "cccc0000-x", "wf_name": "Un workflow à moi", "message": "Ok ?"}]}
+        st = _poche.state(self.ags(), [], gates, False)
+        self.assertEqual([g["a"] for g in st["gates"]], ["facteur", "marchand", "boss"])
 
     def test_catalogue_by_agent(self):
         gd = {"workflows": [{"wf": DWIGHT_WF, "name": "Revue"}, {"wf": "622338c5-x", "name": "office", "bureau": "office"}],
@@ -318,6 +327,18 @@ class PocheScriptTest(unittest.TestCase):
         agents = {a["k"]: a for c in cats for a in c["agents"]}
         self.assertEqual(agents["dwight"]["i"], "iVBORw0KGgo")
         self.assertTrue(all("i" not in a for k, a in agents.items() if k != "dwight"))
+
+    def test_postman_gate_rings_with_his_head_and_his_face_goes_to_the_app(self):
+        self.kr.datasets = [{"name": "gates", "current": {"gates": [{"run": RUN, "wf": "eeee0000-0000-4000-8000-000000000001",
+                                                                    "wf_name": "Le Bureau · règles du courrier", "gate": "boss",
+                                                                    "message": "📮 Le facteur te propose de trier ton courrier\n\nGarder : x", "since": iso(1)}],
+                                                         "questions": [], "qrows": [], "workflows": [], "launchable": []}}]
+        self.run_poche(heads={"g:facteur": "iVBORfac", "dwight": "iVBORdw"})
+        n = [m for m in self.notifs() if "facteur" in m["title"].lower()]
+        self.assertEqual(len(n), 1)
+        self.assertTrue(n[0]["icon"].endswith("avatars/facteur.png"))
+        inv = [json.loads(m["message"]) for m in self.nt.posts if m.get("title") == "invites"]
+        self.assertEqual(inv[0]["x"], {"facteur": "iVBORfac"})
 
     def test_icon_is_published_for_the_app(self):
         self.gates()
