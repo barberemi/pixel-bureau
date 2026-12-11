@@ -19,12 +19,12 @@ async function sign(secret,cmd){
 function nonce(){const a=new Uint8Array(12);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 // les messages ntfy (une ligne JSON chacun) -> le dernier état et le dernier catalogue, avec l'id du dernier message lu
 function readState(text,prev){
-  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue||null,last:prev&&prev.last||''};
+  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue||null,icone:prev&&prev.icone||null,last:prev&&prev.last||''};
   for(const line of String(text||'').split('\n')){
     let m;try{m=JSON.parse(line);}catch(e){continue;}
     if(!m||m.event!=='message')continue;
     out.last=m.id||out.last;
-    if(m.title!=='etat'&&m.title!=='catalogue')continue;
+    if(m.title!=='etat'&&m.title!=='catalogue'&&m.title!=='icone')continue;
     try{const v=JSON.parse(m.message);if(v&&v.t===m.title&&(!out[m.title]||(+v.at||0)>=(+out[m.title].at||0)))out[m.title]=v;}catch(e){}
   }
   return out;
@@ -64,6 +64,28 @@ function readHash(){
   else if((m=h.match(/^q-(.+)$/)))view={tab:'questions',q:m[1]};
   else if((m=h.match(/^a-(.+)$/)))view={tab:'bureau',agent:m[1]};
 }
+// icône de l'écran d'accueil : celle du Mac (enseigne de l'équipe et boss, tools/poche_icone.py), agrandie sans lissage,
+// posée avant « Ajouter à l'écran d'accueil » ; sans elle, les icon-*.png du dépôt
+let iconDone='';
+function setIcon(){
+  const png=data.icone&&data.icone.png;
+  if(!png||png===iconDone||!/^[A-Za-z0-9+/=]+$/.test(png))return;
+  iconDone=png;
+  const img=new Image();
+  img.onload=()=>{
+    const url=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(img,0,0,n,n);return c.toDataURL('image/png');};
+    const u180=url(180),u192=url(192),u512=url(512);
+    document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach(l=>{l.href=l.rel==='icon'?u192:u180;});
+    try{
+      const base=new URL('./',location.href).href;
+      const m={name:'Bureau de poche',short_name:'Bureau',lang:'fr',start_url:base,scope:base,display:'standalone',background_color:'#151826',theme_color:'#151826',
+        icons:[{src:u192,sizes:'192x192',type:'image/png'},{src:u512,sizes:'512x512',type:'image/png'}]};
+      const l=document.querySelector('link[rel="manifest"]');
+      if(l)l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
+    }catch(e){}
+  };
+  img.src='data:image/png;base64,'+png;
+}
 async function refresh(){
   if(!pair||busyFetch||document.hidden)return;
   busyFetch=true;
@@ -71,7 +93,7 @@ async function refresh(){
     const r=await fetch(`${pair.n}/${encodeURIComponent(pair.t+'-etat')}/json?poll=1&since=${encodeURIComponent(data.last||'all')}`,{cache:'no-store'});
     if(!r.ok)throw new Error('ntfy '+r.status);
     data=readState(await r.text(),data);data.read=Date.now();data.err='';
-    store.set('data',data);
+    store.set('data',data);setIcon();
   }catch(e){data.err='Pas de réseau ou ntfy injoignable : dernier état connu.';}
   busyFetch=false;
   render();
@@ -224,6 +246,6 @@ app.addEventListener('submit',e=>{
 });
 window.addEventListener('hashchange',()=>{readHash();render();refresh();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-readHash();render();refresh();
+readHash();setIcon();render();refresh();
 timer=setInterval(refresh,15000);
 })();

@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.join(ROOT, "workflows"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 os.environ.setdefault("BUREAU_CONFIG", os.path.join(ROOT, "tests", "fixtures", "bureau.config.json"))
 import _poche  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import poche_icone  # noqa: E402
 from test_scripts import CLOCK, FIXTURE, FakeKronn, iso, serve  # noqa: E402
 
 SECRET = "s3cr3t-de-test"
@@ -122,6 +124,46 @@ class AvatarsTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, "poche", f"icon-{size}.png")))
 
 
+class IconeTest(unittest.TestCase):
+    """Icône de l'écran d'accueil (tools/poche_icone.py) : composée sans Pillow, à chaque publication du cron."""
+    RED = (200, 30, 30, 255)
+
+    def sheet(self):
+        clear = (0, 0, 0, 0)
+        rows = [[clear] * 64 for _ in range(192)]
+        for y in range(128 + 8, 128 + 60):  # le personnage de face : rangée 2, image 0
+            for x in range(26, 38):
+                rows[y][x] = self.RED
+        return poche_icone.encode(rows)
+
+    def test_label_fits_the_top(self):
+        self.assertEqual(poche_icone.label("Équipe Web"), "EQUIPE WEB")
+        self.assertEqual(poche_icone.label(None), "LE BUREAU")
+        self.assertEqual(poche_icone.label("Atelier Lumière & Fils 2026"), "ATELIER")
+        self.assertEqual(poche_icone.label("Anticonstitutionnellement"), "ANTICONSTITUTI")
+
+    def test_boss_bust_outlined_in_white(self):
+        png = poche_icone.icon("Équipe", self.sheet())
+        w, h, rows = poche_icone.decode(png)
+        flat = {p for r in rows for p in r}
+        self.assertEqual((w, h), (64, 64))
+        self.assertIn(self.RED, flat)
+        self.assertIn(poche_icone.WHITE, flat)
+        self.assertLess(len(png), 1500)  # un message ntfy, en base64, avec le reste de l'état
+        red = [y for y, r in enumerate(rows) for p in r if p == self.RED]
+        self.assertEqual(max(red) - min(red) + 1, poche_icone.BUST)  # le buste, pas le corps entier
+
+    def test_without_a_readable_sheet_the_name_alone(self):
+        for sheet in (None, b"pas un png", poche_icone.encode([[(0, 0, 0, 0)] * 64] * 64)):
+            _, _, rows = poche_icone.decode(poche_icone.icon("Équipe", sheet))
+            self.assertNotIn(poche_icone.WHITE, {p for r in rows for p in r})
+
+    def test_the_cron_script_carries_the_icon(self):
+        import templates
+        code = templates.script_code("workflows/poche.py", dict(FIXTURE, poche={"topic": "t", "secret": "s"}))
+        self.assertIn('"poche_icon": "iVBOR', code)
+
+
 class FakeNtfy:
     def __init__(self):
         self.posts, self.replies, self.polls = [], [], []
@@ -178,8 +220,10 @@ class PocheScriptTest(unittest.TestCase):
                                                                     "message": message, "since": iso(4)}],
                                                          "questions": [], "qrows": [], "workflows": [], "launchable": []}}]
 
-    def run_poche(self, poche=True, delay=0):
+    def run_poche(self, poche=True, delay=0, icon=None):
         cfg = dict(FIXTURE, kronn=dict(FIXTURE["kronn"], api=f"http://127.0.0.1:{self.ksrv.server_address[1]}/api"))
+        if icon:
+            cfg["poche_icon"] = icon
         if poche:
             cfg["poche"] = {"ntfy": self.base, "topic": "bureau-test", "secret": SECRET, "app": "https://ex.github.io/b/poche/", "delay": delay}
         path = os.path.join(self.tmp, "bureau.config.json")
@@ -222,6 +266,17 @@ class PocheScriptTest(unittest.TestCase):
         self.run_poche()
         self.assertEqual(self.kr.posts, [])
         self.assertIn("déjà reçue", self.stderr)
+
+    def test_icon_is_published_for_the_app(self):
+        self.gates()
+        cfg_icon = poche_icone.icon("Équipe")
+        import base64
+        self.run_poche(icon=base64.b64encode(cfg_icon).decode())
+        icons = [json.loads(m["message"]) for m in self.nt.posts if m["topic"] == "bureau-test-etat" and m["title"] == "icone"]
+        self.assertEqual(len(icons), 1)
+        self.assertEqual(base64.b64decode(icons[0]["png"]), cfg_icon)
+        self.run_poche(icon=base64.b64encode(cfg_icon).decode())  # inchangée : pas republiée
+        self.assertEqual(len([m for m in self.nt.posts if m["title"] == "icone"]), 1)
 
     def test_red_gate_only_opens_the_card(self):
         self.gates("🔴 RISQUÉ · MEP\nCI rouge sur 1 test.")

@@ -303,6 +303,8 @@ def publish_state(obj, key):
 
 
 publish_state(CAT, "catalogue")
+if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, poche_icon) : republiée avec le reste, ntfy.sh la garde 12 h
+    publish_state({"t": "icone", "png": CFG["poche_icon"]}, "icone")
 ST = state(AG, WFS, G, bool(quota))
 ST["busy"] = [{"c": p["c"], "run": p["a"].get("run"), "what": p["what"]} for p in C["pending"]]
 publish_state(ST, "etat")

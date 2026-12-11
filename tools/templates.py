@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL_DIR = os.path.join(ROOT, "workflows", "templates")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import assemble  # noqa: E402  (roster du profil d'équipe)
+import poche_icone  # noqa: E402  (icône du Bureau de poche, sans Pillow)
 # postes de la chaîne d'implémentation (#76) appelés par le parent ou par le poste des contrôles, dans l'ordre de création
 # (impl_cadrage est le poste 📋 Plan : la clé garde son nom pour les installations ; schéma, patterns et revue croisée y
 # ont été fondus ou retirés, leurs modèles ne sont plus rendus)
@@ -366,6 +367,8 @@ def script_code(path, cfg):
         c["team_github"] = sorted({str(p["github"]) for p in assemble.roster(cfg) if p.get("github")})
     if path == "workflows/sprintquest.py":  # l'équipe de Sprint Quest (sprintquest.json du pack), seulement pour ce script
         c["sprintquest_team"] = assemble.sprintquest_team(cfg)
+    if path == "workflows/poche.py":  # icône de l'appli : l'enseigne de l'équipe et le boss (planches du pack, que le cron ne lit pas)
+        c["poche_icon"] = poche_icon(cfg)
     if path == "workflows/review.py":  # version de la revue gardée avec chaque revue (historique, page de récap)
         c["review_version"] = review_version()
     if path in CHAINE_SCRIPTS + ("workflows/rejeu_bilan.py",):  # version de la chaîne : dans le bilan de chaque run, et en service (bilan du rejeu)
@@ -373,6 +376,16 @@ def script_code(path, cfg):
     blob = json.dumps(c, ensure_ascii=False)
     assert '"""' not in blob and "__BUREAU_CONFIG__" in code, path
     return code.replace("__BUREAU_CONFIG__", blob, 1)
+
+
+def poche_icon(cfg):
+    """Icône de l'écran d'accueil du Bureau de poche (tools/poche_icone.py), en base64 : l'enseigne (réglage enseigne,
+    « LE BUREAU » sans réglage) et le boss, c'est-à-dire la planche fournie du propriétaire (boss_sprite du roster, sinon
+    son sprite ou sa clé). Un personnage fait d'une recette seulement (composé par le navigateur) : l'enseigne seule."""
+    me = next((p for p in assemble.roster(cfg) if p.get("key") == cfg.get("owner")), {})
+    sheets = assemble.sprites(cfg)
+    sheet = next((b for b in (poche_icone.data_png(sheets.get(n)) for n in (me.get("boss_sprite"), me.get("sprite"), cfg.get("owner")) if n) if b), None)
+    return base64.b64encode(poche_icone.icon(assemble.enseigne(cfg).get("text"), sheet)).decode()
 
 
 ROLES = ("po", "sm", "qa")

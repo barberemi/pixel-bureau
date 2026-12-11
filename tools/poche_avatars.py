@@ -12,8 +12,9 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "poche", "avatars")
-NIGHT = (21, 24, 38, 255)  # fond des icônes, le --night de l'appli
 sys.path.insert(0, os.path.join(ROOT, "sprites"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import poche_icone  # noqa: E402
 
 
 def heads():
@@ -36,9 +37,11 @@ def png(im):
 def files():
     h = heads()
     out = {os.path.join(OUT, f"{k}.png"): png(v) for k, v in h.items()}
-    for size in (192, 512):  # icône de l'écran d'accueil : le boss de la démo sur le fond de nuit
-        icon = Image.new("RGBA", (64, 64), NIGHT)
-        icon.alpha_composite(h["dwight"])
+    import build_sprites  # noqa: E402
+    with open(os.path.join(ROOT, "sprites", "cast.json"), encoding="utf-8") as f:
+        demo = build_sprites.build(json.load(f)["p_michael"])
+    icon = Image.open(io.BytesIO(poche_icone.icon(None, demo))).convert("RGBA")
+    for size in (192, 512):  # icône par défaut (avant le premier état du Mac) : « LE BUREAU », le boss de la démo, « PIXEL »
         out[os.path.join(ROOT, "poche", f"icon-{size}.png")] = png(icon.resize((size, size), Image.NEAREST))
     return out
 

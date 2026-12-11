@@ -17,11 +17,12 @@ test('readState garde le dernier état et le dernier catalogue', () => {
   const line = (id, title, v) => JSON.stringify({id, event: 'message', title, message: JSON.stringify(v)});
   const text = [line('a', 'etat', {t: 'etat', at: 1, gates: []}), line('b', 'catalogue', {t: 'catalogue', at: 1, agents: []}),
     line('c', 'etat', {t: 'etat', at: 2, gates: [{run: 'r'}]}), '{"event":"open"}', 'pas du json',
-    line('d', 'etat', {t: 'autre', at: 9})].join('\n');
+    line('d', 'etat', {t: 'autre', at: 9}), line('e', 'icone', {t: 'icone', at: 3, png: 'iVBOR'})].join('\n');
   const st = readState(text, null);
   assert.strictEqual(st.etat.at, 2);
   assert.strictEqual(st.catalogue.t, 'catalogue');
-  assert.strictEqual(st.last, 'd');
+  assert.strictEqual(st.last, 'e');
+  assert.strictEqual(st.icone.png, 'iVBOR');
   const next = readState('', st);  // rien de neuf : l'état d'avant reste
   assert.strictEqual(next.etat.at, 2);
 });

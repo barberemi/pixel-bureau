@@ -33,7 +33,9 @@ Une décision ne part pas tout de suite. Le Mac la reçoit, t'envoie « ⏳ … 
 
 1. Sur le Mac : `python3 tools/install.py`, réponds **oui** à « Recevoir le Bureau sur ton téléphone ». L'installateur crée le cron « Le Bureau · poche » et te donne deux choses : le sujet ntfy et un lien.
 2. Sur le téléphone : installe l'appli **ntfy** (App Store ou Google Play, gratuite) et abonne-toi au sujet donné. C'est elle qui sonne.
-3. Ouvre le lien sur le téléphone, une seule fois, puis « Ajouter à l'écran d'accueil ». L'appli s'ouvre alors en plein écran, comme une autre.
+3. Ouvre le lien sur le téléphone, une seule fois, attends que le plateau s'affiche, puis « Ajouter à l'écran d'accueil ». L'appli s'ouvre alors en plein écran, comme une autre.
+
+Son icône porte l'enseigne de ton équipe (réglage `enseigne` du pack, « LE BUREAU » sans réglage), ton boss en buste détouré de blanc, et « PIXEL ». Le Mac la compose à chaque publication et l'envoie à l'appli avec l'état : c'est pour ça qu'il faut attendre le plateau avant d'ajouter l'appli à l'écran d'accueil. Un boss fait d'une recette seulement (sans planche fournie) laisse l'enseigne seule.
 
 Le lien contient la clé qui signe tes décisions : ne le partage pas. Il reste le même aux relances de l'installateur. Répondre non le retire : le sujet et la clé sont oubliés, l'ancien lien ne sert plus.
 
@@ -53,4 +55,4 @@ Le lien contient la clé qui signe tes décisions : ne le partage pas. Il reste 
 
 Dans `bureau.config.json`, clé `poche` (écrite par l'installateur) : `topic` et `secret`, `ntfy` (un autre serveur ntfy que ntfy.sh), `app` (l'adresse de l'appli, GitHub Pages du dépôt par défaut), `delay` (secondes avant d'exécuter, 30 par défaut, 0 pour tout de suite).
 
-Les têtes et les icônes de l'appli se refont avec `.venv/bin/python tools/poche_avatars.py`.
+Les têtes et l'icône par défaut de l'appli se refont avec `.venv/bin/python tools/poche_avatars.py`. L'icône de chacun vient de `tools/poche_icone.py` (sans Pillow).
