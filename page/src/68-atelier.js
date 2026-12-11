@@ -506,12 +506,21 @@ function atWanderTick(slots,now,dt,rnd){
 }
 const atWandering=(i,k)=>AT_MEM.wander.find(w=>w.i===i&&w.k===k)||null;
 // ---------- décor ----------
-function atBackground(){ // sols, mur du haut, cloisons vitrées entre les bureaux : cuits une fois
+// fond d'un étage en tuiles (20-decor.js), le même du 1er au 3e : mur du haut en lambris sous un chapeau sombre bordé
+// de bois, son ombre sur le sol ; cloisons épaisses bordées de bois (wallV) ; cuits une fois
+function floorWall(g,rows){const T=AT_TS;
+  for(let i=0;i<6;i++)R(g,0,2*T+i,AT_W,1,`rgba(10,8,6,${(.32-i*.05).toFixed(2)})`);
+  R(g,0,0,AT_W,T,'#2b2420');R(g,0,T-4,AT_W,3,'#6b4a2e');R(g,0,T-1,AT_W,1,'#3a2618');
+  for(let x=0;x<AT_W/T;x++){tuile(g,'panel',(x%3)*32,32,32,32,x*T,T);R(g,x*T,T,T,3,'#6b4a2e');R(g,x*T,T+3,T,1,'#3a2618');}
+}
+function wallV(g,px,y0,y1){for(let i=0;i<4;i++)R(g,px+8+i,y0,1,y1-y0,`rgba(10,8,6,${(.22-i*.05).toFixed(2)})`);
+  R(g,px-8,y0,16,y1-y0,'#2b2420');R(g,px-8,y0,2,y1-y0,'#8a5a36');R(g,px+6,y0,2,y1-y0,'#6b4a2e');R(g,px-8,y0,16,2,'#8a5a36');}
+function atBackground(){ // sols, mur du haut, cloisons entre les bureaux (ouverts sur le couloir) : cuits une fois
   const c=document.createElement('canvas'), T=AT_TS, rows=atRows(1);c.width=AT_W;c.height=rows*T;const g=c.getContext('2d');
   for(let y=0;y<rows;y++)for(let x=0;x<AT_W/T;x++)drawFloor(g,x,y,y*T>=AT_Y1?'wood':'carpet');
-  R(g,0,0,AT_W,T,'#4b4a52');R(g,0,T,AT_W,8,'#efe9dc');R(g,0,T+8,AT_W,24,'#d9d2c3');R(g,0,T+28,AT_W,4,'#a99f8c');
+  floorWall(g,rows);
   R(g,0,AT_Y1-3,AT_W,3,'rgba(0,0,0,.12)'); // le seuil des bureaux, ouverts sur le couloir
-  for(let i=1;i<AT_NB;i++){const x=AT_G[i].X0;R(g,x-5,AT_Y0,10,AT_Y1-AT_Y0,'#bfe0ee');R(g,x-5,AT_Y0,1,AT_Y1-AT_Y0,'#cfc6b4');R(g,x-6,AT_Y1-6,12,6,'#9fb8c4');}
+  for(let i=1;i<AT_NB;i++)wallV(g,AT_G[i].X0,AT_Y0,AT_Y1);
   return c;
 }
 let AT_BG=null;
@@ -553,20 +562,28 @@ function atBubble(x,y,s,col,dot,o){
   if(dot){const on=dot!=='live'||REDUCED_MOTION||Math.floor(performance.now()/500)%2===0;ctx.fillStyle=st?ST_FONCE.warn:on?ST_VIF.ok:'#a8e6bb';ctx.beginPath();ctx.arc(bx+9,by+h/2,4,0,7);ctx.fill();}
   atTxt(s,bx+w/2+d/2,by+h/2+5,ink,f);
   return {x:bx,y:by,w,h};}
-function atDesk(x,y,on,col){R(ctx,x-24,y,48,12,'#a0703f');R(ctx,x-24,y,48,3,'#b98552');R(ctx,x-24,y+12,48,8,'#7d5530');
-  R(ctx,x-9,y-10,18,12,'#2b2e36');R(ctx,x-7,y-8,14,8,on?(col||'#7dffb0'):'#3d4250');if(on){R(ctx,x-5,y-6,7,1,'#0b3a1a');R(ctx,x-5,y-3,10,1,'#0b3a1a');}}
-// bureau d'un poste des côtés, vu de profil : x le milieu de la table, y les pieds de l'agent ; f 1 : l'agent est à gauche
-// de la table (l'écran le regarde), -1 : à droite
-function atDeskSide(x,y,on,col,f){R(ctx,x-9,y-38,18,34,'#a0703f');R(ctx,x-9,y-38,18,3,'#b98552');R(ctx,x-9,y-6,18,8,'#7d5530');
-  const mx=f>0?x+1:x-7;R(ctx,mx,y-33,6,20,'#2b2e36');R(ctx,f>0?mx:mx+3,y-31,3,16,on?(col||'#7dffb0'):'#3d4250');R(ctx,f>0?x-7:x+3,y-27,4,10,'#e6e6e6');}
-function atCoffee(x,y){R(ctx,x-11,y-32,22,32,'#2f2f36');R(ctx,x-11,y-32,22,4,'#4a4a55');R(ctx,x-7,y-24,14,6,'#7dd3ff');R(ctx,x-4,y-13,8,8,'#1a1a1f');R(ctx,x-3,y-8,6,5,'#f2efe6');R(ctx,x-14,y,28,4,'#5a4636');}
-function atPlant(x,y){R(ctx,x-7,y-8,14,10,'#9a5a3a');ctx.fillStyle='#3f9a4f';for(const [dx,dy,r] of [[0,-16,8],[-6,-12,6],[6,-12,6],[0,-22,5]]){ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}}
-// canapé vu de face, contre le mur du couloir : dossier à deux coussins (derrière ceux qui s'y assoient), puis l'assise,
-// les accoudoirs et les pieds (devant eux) ; une table basse devant
-function atSofa(x,y){R(ctx,x-48,y-26,96,22,'#2d4f66');R(ctx,x-44,y-23,42,17,'#4f80a3');R(ctx,x+2,y-23,42,17,'#4f80a3');R(ctx,x-44,y-23,42,3,'#6a9cc0');R(ctx,x+2,y-23,42,3,'#6a9cc0');}
-function atSofaFront(x,y){R(ctx,x-46,y-6,92,12,'#3f6b8a');R(ctx,x-46,y-6,92,3,'#5a8ab0');R(ctx,x-1,y-6,2,12,'#2d4f66');
-  R(ctx,x-54,y-16,9,24,'#2d4f66');R(ctx,x+45,y-16,9,24,'#2d4f66');R(ctx,x-54,y-16,9,3,'#4f80a3');R(ctx,x+45,y-16,9,3,'#4f80a3');
-  R(ctx,x-50,y+8,4,4,'#1c1f26');R(ctx,x+46,y+8,4,4,'#1c1f26');R(ctx,x-20,y+12,40,6,'#8a6040');R(ctx,x-18,y+18,3,3,'#5a4636');R(ctx,x+15,y+18,3,3,'#5a4636');R(ctx,x-6,y+8,6,4,'#f2efe6');}
+// meubles des étages en tuiles LPC (20-decor.js) : petit bureau et son écran
+function atDesk(x,y,on,col){tuile(ctx,'desk',131,80,58,35,x-29,y-10);
+  R(ctx,x-9,y-12,18,12,'#2b2e36');R(ctx,x-7,y-10,14,8,on?(col||'#7dffb0'):'#3d4250');if(on){R(ctx,x-5,y-8,7,1,'#0b3a1a');R(ctx,x-5,y-5,10,1,'#0b3a1a');}}
+// bureau d'un poste des côtés, vu de profil (bureau LPC vertical, portable posé dessus) : x le milieu de la table, y les
+// pieds de l'agent ; f 1 : l'agent est à gauche de la table (l'écran le regarde), -1 : à droite
+function atDeskSide(x,y,on,col,f){x=Math.round(x);y=Math.round(y);const x0=x-16;
+  R(ctx,x0+2,y+2,28,4,'rgba(20,10,4,.25)');
+  tuile(ctx,'desk',192,0,32,16,x0,y-46);tuile(ctx,'desk',192,54,32,32,x0,y-30);
+  const lx=x-7, py=y-44, st=on?(col||'#7dffb0'):'#3d4250';
+  if(f>0){tuile(ctx,'laptop',on?105:73,67,15,19,lx,py);R(ctx,lx+11,py+3,2,12,st);}
+  else{tuile(ctx,'laptop',on?104:72,35,15,19,lx,py);R(ctx,lx+1,py+3,2,12,st);}}
+// fontaine à eau des étages (2e, 3e, -1)
+function atCoffee(x,y){x=Math.round(x);y=Math.round(y);ctx.fillStyle='rgba(20,12,6,.25)';ctx.beginPath();ctx.ellipse(x,y+1,16,4,0,0,7);ctx.fill();
+  tuile(ctx,'cooler',32,0,32,64,x-16,y-62);}
+// le café du 1er : machine à café et tasses sur un petit bureau
+function atCafeMachine(x,y){x=Math.round(x);y=Math.round(y);ctx.fillStyle='rgba(20,12,6,.25)';ctx.beginPath();ctx.ellipse(x,y+1,22,4,0,0,7);ctx.fill();
+  tuile(ctx,'desk',131,80,58,35,x-29,y-22);tuile(ctx,'coffee',8,2,15,29,x-14,y-47);R(ctx,x+6,y-25,5,6,'#f4f1e8');R(ctx,x+6,y-25,5,1,'#8a5a36');R(ctx,x+12,y-24,4,5,'#d1453b');}
+function atPlant(x,y){tuile(ctx,'planter',128,32,32,62,x-16,y+4-62);}
+// canapé LPC vu de face, contre le mur du couloir : le canapé derrière ceux qui s'y assoient, puis le rebord de l'assise
+// devant eux (il cache leurs jambes)
+function atSofa(x,y){tuile(ctx,'sofa',161,17,95,38,x-48,y-24);}
+function atSofaFront(x,y){tuile(ctx,'sofa',161,44,95,11,x-48,y+3);}
 function atDoor(x,y){R(ctx,x-10,y-2,10,2*AT_TS+4,'#3a2a1e');R(ctx,x-8,y,8,2*AT_TS,'#6b4a2e');R(ctx,x-8,y+AT_TS-2,8,4,'#8a6040');R(ctx,x-6,y+AT_TS+8,3,4,'#e0c070');}
 // la trappe au bout du tapis, au seuil du couloir : verte pour l'entrée, sombre pour la sortie
 function atHatch(x,y,entry){R(ctx,x-15,y-8,30,16,'#2b2e36');R(ctx,x-13,y-6,26,12,entry?'#1f5a35':'#1a1c22');R(ctx,x-13,y-6,26,2,entry?'#3f8a55':'#30343c');}
@@ -780,12 +797,13 @@ const exitHalo=(x,y)=>({x:x+13,y:y+4,r:26,a:.4,c:'rgba(80,230,120,.22)'});
 // ---------- le bureau du boss, le même à chaque étage (le 1er, le 2e, le 3e) : celui du RDC (40-furniture.js) ----------
 // Le fauteuil 44 px au-dessus des pieds du boss (F), le bureau de 100 px 16 px au-dessus ; mid(x0,top) pose ce qui est
 // propre à l'étage au milieu du bureau (sinon la feuille du RDC) ; la tasse à x0+mug.
-function atBossChair(ox,F){R(ctx,ox-18,F-44,36,30,'#5a2e2e');R(ctx,ox-18,F-44,36,4,'#723a3a');R(ctx,ox-22,F-30,6,18,'#4a2424');R(ctx,ox+16,F-30,6,18,'#4a2424');
-  R(ctx,ox-22,F-30,6,2,'#6a3434');R(ctx,ox+16,F-30,6,2,'#6a3434');}
-function atBossDesk(ox,F,now,boss,mid,mug){
-  const x0=ox-50, top=F-16, m=mug||76;
-  R(ctx,x0,top+30,3*AT_TS+4,3,'rgba(0,0,0,.2)');R(ctx,x0,top,3*AT_TS+4,18,'#6e4a2c');R(ctx,x0,top,3*AT_TS+4,2,'#8a6040');R(ctx,x0,top+18,3*AT_TS+4,13,'#56391f');
-  R(ctx,x0+6,top-12,18,13,'#2c2f38');drawScreen(x0+7,top-11,16,10,boss?screenState(boss):'off',now,97);R(ctx,x0+12,top+1,5,3,'#2c2f38');
+function atBossChair(ox,F){bossChair(ctx,ox,F-44);}
+function atBossDesk(ox,F,now,boss,mid,mug){ // le bureau LPC, 8 px plus bas que l'ancien (BOSS_DY, 40-furniture.js) : le buste dépasse
+  F+=BOSS_DY;tuile(ctx,'desk',96,12,96,39,ox-48,F-22);
+  const x0=ox-50, top=F-16, m=mug||76, sx=x0+7, sy=top-11+BOSS_SCREEN_DY;
+  R(ctx,x0,top+30,3*AT_TS+4,3,'rgba(0,0,0,.2)');
+  R(ctx,sx+5,sy+12,6,4,'#1e2026');R(ctx,sx+2,sy+15,12,3,'#2a2c32');R(ctx,sx+2,sy+15,12,1,'#4a4d56');R(ctx,sx-2,sy-2,20,14,'#1e2026');R(ctx,sx-1,sy-1,18,1,'#4a4d56'); // l'écran sur son pied
+  drawScreen(sx,sy,16,10,boss?screenState(boss):'off',now,97);R(ctx,x0+12,top+1,5,3,'#2c2f38');
   if(mid)mid(x0,top);else R(ctx,x0+44,top+4,15,5,'#e6e6e6');
   R(ctx,x0+m,top+2,6,7,'#fbfbf6');R(ctx,x0+m+1,top+4,4,2,'#d1453b');
   if(themeIs('saint-valentin'))E('🌹',x0+92,top-2,12);
@@ -852,10 +870,9 @@ function atDelivered(){
 }
 function atCorridor(now){
   const T=AT_TS;
-  // le café : une niche vitrée, la machine dedans
-  R(ctx,AT_CAFE.x-1.1*T,14.3*T,2.2*T,4,'#bfe0ee');R(ctx,AT_CAFE.x-1.1*T,14.3*T,4,2.55*T,'#bfe0ee');R(ctx,AT_CAFE.x+1.1*T-4,14.3*T,4,2.55*T,'#bfe0ee');
-  atCoffee(AT_CAFE.x,AT_CAFE.y);atTxt('CAFÉ',AT_CAFE.x,14.3*T+18,'#5a4636',`bold 12px ${FONT_MONO}`);
-  atSofa(AT_SOFA.x,AT_SOFA.y);R(ctx,AT_SOFA.x-1.9*T,16.55*T,3.8*T,5,'#bfe0ee');
+  // le café : la machine sur son petit bureau, l'étiquette au-dessus
+  atCafeMachine(AT_CAFE.x,AT_CAFE.y);atPill('☕ CAFÉ',AT_CAFE.x,14.3*T+6,'#5a4636','#fff',`bold 12px ${FONT_MONO}`);
+  atSofa(AT_SOFA.x,AT_SOFA.y);
   atDoor(AT_W,AT_Y1+8);const {n,rel}=atDeliveredAt();
   {const s='SORTIE'+(n?' · 📦 '+(rel?relTxt(n):n)+' aujourd\'hui':''), f=`bold 12px ${FONT_MONO}`;ctx.font=f; // calée à droite, contre la porte
    atPill(s,AT_W-.6*T-(ctx.measureText(s).width+10)/2,15*T,n?'#2f7a45':'#5a4636','#fff',f);}

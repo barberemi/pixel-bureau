@@ -1,5 +1,6 @@
 // Lot 7, phase 1 : le monde construit depuis layouts/darkmode.json (le plan type, même géométrie que le plan d'origine)
-// est exactement celui de l'ancien plan codé en dur (tests/fixtures/world_darkmode.json, figé avant l'extraction) : grille, sols, portes, vitres, sièges, places, cases
+// est exactement celui de l'ancien plan codé en dur (tests/fixtures/world_darkmode.json, figé avant l'extraction, puis refait pour le plan
+// à un seul mur du décor LPC : serveurs et toilettes agrandis, portes en bas, réunion centrée) : grille, sols, portes, vitres, sièges, places, cases
 // bloquées, cases praticables, pièces éclairées, objets cliquables, places libres.
 'use strict';
 const test = require('node:test');

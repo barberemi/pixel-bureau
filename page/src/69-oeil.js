@@ -74,12 +74,16 @@ const oeEyePos=()=>OEIR&&{x:OEIR.x,y:OEIR.y-OE_H+20};
 const oeRect=()=>OEIR&&{x:OEIR.x-OE_WB/2-8,y:OEIR.y-OE_H-6,w:OE_WB+16,h:OE_H+6};
 function oeHit(mx,my){const r=oeRect();return !!r&&mx>=r.x&&mx<=r.x+r.w&&my>=r.y&&my<=r.y+r.h;}
 // la tour (avec les meubles, triée par son pied) : fût sombre qui s'affine, contreforts, meurtrières, deux cornes autour de l'œil
+// la tour, en pierres jointoyées (contour sombre, arête claire, quelques pierres plus claires), son halo plus fort le soir
 const OEIL_TOWER={get y(){return OEIR?OEIR.y:-1;},draw:()=>{
   if(!OEIR)return;
   const cx=OEIR.x, base=OEIR.y, ey=base-OE_H+20, hot=oeRound(T).length>0, y1=base-18, y2=ey+18;
-  R(ctx,cx-OE_WB/2-8,base-10,OE_WB+16,10,'#18121a');R(ctx,cx-OE_WB/2-3,base-18,OE_WB+6,8,'#221a22');
-  for(let y=y1;y>y2;y-=2){const k=(y1-y)/(y1-y2), w=Math.round(OE_WB-k*(OE_WB-OE_WT));
-    R(ctx,cx-w/2,y-2,w,2,'#2a2228');R(ctx,cx-w/2,y-2,3,2,'#4a3b44');R(ctx,cx+w/2-3,y-2,3,2,'#150f13');
+  R(ctx,cx-OE_WB/2-6,base-19,OE_WB+12,10,'#0d0a0c');R(ctx,cx-OE_WB/2-5,base-18,OE_WB+10,8,'#241b21');R(ctx,cx-OE_WB/2-5,base-18,OE_WB+10,2,'#4a3b44');
+  for(let y=y1;y>y2;y-=2){const k=(y1-y)/(y1-y2), w=Math.round(OE_WB-k*(OE_WB-OE_WT)), d=y1-y, row=Math.floor(d/8);
+    R(ctx,cx-w/2-1,y-2,w+2,2,'#0d0a0c');R(ctx,cx-w/2,y-2,w,2,'#2a2228');R(ctx,cx-w/2,y-2,3,2,'#4a3b44');R(ctx,cx+w/2-3,y-2,3,2,'#150f13');
+    if(d%8<2)R(ctx,cx-w/2+3,y-2,w-6,1,'#1a1418');                                                    // joints horizontaux
+    else for(let jx=-w/2+3+(row%2)*6;jx<w/2-3;jx+=12)R(ctx,cx+jx,y-2,1,2,'#1a1418');                   // joints verticaux
+    if(hash(row,7)>.75&&d%8===4)R(ctx,cx-w/2+4+((hash(row,9)*(w-10))|0),y-2,3,1,'#3d3139');           // pierre plus claire
     if(Math.round(y1-y)%56<2)R(ctx,cx-w/2-2,y-2,w+4,3,'#3a2e36');}
   ctx.fillStyle='#211920';for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(cx+s*OE_WB*.3,y1);ctx.lineTo(cx+s*OE_WB*.62,y1);ctx.lineTo(cx+s*OE_WB*.22,y1-OE_H*.38);ctx.fill();}
   for(let k=0;k<4;k++){const y=y1-40-k*44;R(ctx,cx-2+(k%2?6:-8),y,3,6,hot?(k%3?'#ff9a1a':'#ffd060'):'#4a3a34');}
@@ -87,6 +91,9 @@ const OEIL_TOWER={get y(){return OEIR?OEIR.y:-1;},draw:()=>{
   for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(cx+s*6,ey+18);ctx.lineTo(cx+s*OE_WT*.75,ey+18);ctx.lineTo(cx+s*OE_WT*.75,ey+6);ctx.lineTo(cx+s*OE_WT*.6,ey-20);
     ctx.lineTo(cx+s*OE_WT*.5,ey-2);ctx.lineTo(cx+s*10,ey+10);ctx.fill();}
   R(ctx,cx-OE_WT*.75,ey+15,OE_WT*1.5,5,'#3a2e36');
+  const glow=.18+LIGHT_D*.9, g0=ctx.createRadialGradient(cx,ey,4,cx,ey,90);                         // halo de l'Œil, plus fort le soir
+  g0.addColorStop(0,`rgba(255,140,40,${glow.toFixed(2)})`);g0.addColorStop(1,'rgba(255,80,0,0)');
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g0;ctx.fillRect(cx-90,ey-90,180,180);ctx.restore();
 }};
 // l'œil : amande, pupille fendue tournée vers (tx, ty) ; heat 0..1 = l'attente (orange -> rouge) ; null = fermé
 function oeEye(cx,cy,tx,ty,heat){

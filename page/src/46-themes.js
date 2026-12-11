@@ -32,9 +32,37 @@ function emo(e,size){
   g.textAlign='center';g.textBaseline='middle';g.fillText(e,s/2,s/2+size*.08);
   return EMO[k]=c;
 }
+// décor des fêtes en pixel art : un sprite LPC (20-decor.js), un petit dessin en pixels, ou rien (les emojis agrandis sont flous)
+const px8=(x,y)=>[Math.round(x),Math.round(y)];
+const PIX={
+  pumpkin:(x,y)=>{[x,y]=px8(x,y);R(ctx,x-6,y-5,12,10,'#5a2a08');R(ctx,x-7,y-4,14,8,'#5a2a08');R(ctx,x-6,y-4,12,8,'#e07a1f');R(ctx,x-5,y-5,10,10,'#e07a1f');
+    R(ctx,x-2,y-5,1,10,'#b85a10');R(ctx,x+2,y-5,1,10,'#b85a10');R(ctx,x-5,y-3,2,3,'#f5a04a');R(ctx,x-1,y-8,2,3,'#4a6b2a');R(ctx,x+1,y-8,2,1,'#6b8a3a');
+    R(ctx,x-4,y-1,2,2,'#3a1a04');R(ctx,x+2,y-1,2,2,'#3a1a04');R(ctx,x-3,y+2,6,1,'#3a1a04');},
+  tomb:(x,y)=>{[x,y]=px8(x,y);ctx.fillStyle='rgba(20,12,6,.25)';ctx.beginPath();ctx.ellipse(x,y+8,10,3,0,0,7);ctx.fill();
+    R(ctx,x-8,y-9,16,17,'#3e4248');R(ctx,x-6,y-11,12,2,'#3e4248');R(ctx,x-7,y-9,14,16,'#8a8f96');R(ctx,x-5,y-10,10,1,'#9ea3aa');R(ctx,x-7,y-9,2,16,'#a3a8af');
+    R(ctx,x-1,y-6,2,7,'#5a5f66');R(ctx,x-3,y-4,6,2,'#5a5f66');R(ctx,x-9,y+6,18,2,'#4a6b2a');},
+  spider:(x,y)=>{[x,y]=px8(x,y);R(ctx,x-2,y-2,4,4,'#151515');R(ctx,x-1,y-3,2,1,'#151515');R(ctx,x-1,y-1,1,1,'#c0392b');
+    for(const s2 of [-1,1]){const o=s2<0?1:0;R(ctx,x+s2*3-o,y-2,2,1,'#151515');R(ctx,x+s2*3-o,y+1,2,1,'#151515');R(ctx,x+s2*5-o,y-3,1,1,'#151515');R(ctx,x+s2*5-o,y+2,1,1,'#151515');}},
+  heart:(x,y)=>{[x,y]=px8(x,y);['.##.##.','#######','#######','.#####.','..###..','...#...'].forEach((r,j)=>[...r].forEach((c,i)=>{if(c==='#')R(ctx,x-4+i,y-3+j,1,1,j===1&&i===1?'#ff9ab8':'#d8305a');}));},
+  balloon:(x,y)=>{[x,y]=px8(x,y);const col=['#e53950','#f2c314','#42a5f5','#d46fb0','#7cc46a'][Math.abs(x*7+3)%5];
+    R(ctx,x-3,y-5,6,10,col);R(ctx,x-4,y-4,8,8,col);R(ctx,x-2,y-4,2,2,'rgba(255,255,255,.6)');R(ctx,x-1,y+5,2,1,col);},
+  disco:(x,y)=>{[x,y]=px8(x,y);R(ctx,x-4,y-5,8,10,'#8a8f9a');R(ctx,x-5,y-4,10,8,'#8a8f9a');
+    for(let j=0;j<4;j++)for(let i=0;i<4;i++)R(ctx,x-4+i*2+(j%2),y-4+j*2,1,1,(i+j)%2?'#e8ecf2':'#5a5f6a');},
+  confetti:(x,y)=>{const C=['#e53950','#f2c314','#42a5f5','#7cc46a','#d46fb0'];for(let i=0;i<6;i++)R(ctx,Math.round(x-6+i*2.4),Math.round(y-3+((i*5)%7)),2,2,C[i%5]);},
+};
+const EMAP={'💝':PIX.heart,'💗':PIX.heart,'💕':PIX.heart,'💘':PIX.heart,'❤':PIX.heart,'💌':PIX.heart,'💐':['flowers',0,32],'🌹':['flowers',32,0],'🍫':null,'👼':null,
+  '🎈':PIX.balloon,'🪩':PIX.disco,'🎉':PIX.confetti,'🎊':PIX.confetti,'🥳':PIX.confetti,'🎂':null,
+  '🎁':['presents',0,0],'🎀':['xdecor',64,0],'🔔':['xdecor',0,0],'💀':['skel',0,0],'🕯️':['tlight',128,0],'🕸️':['dungeon',32,0],
+  '🎃':PIX.pumpkin,'🪦':PIX.tomb,'🕷️':PIX.spider,
+  '⭐':null,'🧦':null,'☃️':null,'🦌':null,'❄️':null,'🛷':null,'🎅':null,'☕':null,'🍪':null,'🦇':null,'👻':null,'🌕':null,'🍬':PIX.pumpkin};
 function E(e,x,y,size,alpha){
-  const c=emo(e,size); if(alpha!=null)ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
-  ctx.drawImage(c,Math.round(x-c.width/2),Math.round(y-c.height/2)); if(alpha!=null)ctx.globalAlpha=1;
+  const m=themeNow()&&e in EMAP?EMAP[e]:undefined;
+  if(m===null)return;
+  if(alpha!=null)ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
+  if(typeof m==='function')m(x,y);
+  else if(m)tuile(ctx,m[0],m[1],m[2],32,32,Math.round(x-16),Math.round(y-16));
+  else{const c=emo(e,size);ctx.drawImage(c,Math.round(x-c.width/2),Math.round(y-c.height/2));}
+  if(alpha!=null)ctx.globalAlpha=1;
 }
 
 // ---------- banderole (mur des toilettes, au-dessus du couloir) et guirlande (mur du fond) ----------
@@ -93,16 +121,10 @@ function pumpkin(x,y,now,big){
   const glow=daylight(T).k<.6&&(Math.floor(now/700+x)%7)!==0; // allumée le soir
   R(ctx,x-3,y-h+2,2,2,glow?'#ffe066':'#3a1a05');R(ctx,x+1,y-h+2,2,2,glow?'#ffe066':'#3a1a05');R(ctx,x-3,y-3,6,1,glow?'#ffe066':'#3a1a05');
 }
-function xmasTree(now){
-  const {x:px,y:py}=TREE();
-  ctx.save();ctx.translate(px,py);ctx.scale(1.35,1.35);ctx.translate(-px,-py);
-  R(ctx,px-12,py-2,24,4,'rgba(0,0,0,.2)');R(ctx,px-3,py-8,6,7,'#6b4423');
-  for(const [w,yy] of [[30,-10],[24,-22],[17,-33],[10,-43]]){ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.moveTo(px-w/2,py+yy);ctx.lineTo(px+w/2,py+yy);ctx.lineTo(px,py+yy-14);ctx.closePath();ctx.fill();
-    R(ctx,px-w/2+2,py+yy-1,w-4,1,'#1b5e20');}
-  const bulbs=[[-9,-14],[7,-17],[-5,-26],[6,-29],[-3,-38],[3,-46],[-11,-12],[10,-12],[0,-20],[-7,-33]];
-  bulbs.forEach(([bx,by],i)=>R(ctx,px+bx,py+by,2,2,(Math.floor(now/400)+i)%2?['#e53935','#42a5f5','#ffd23f','#fff'][i%4]:'#1b5e20'));
-  ctx.restore();
-  E('⭐',px,py-78,14);E('🎁',px-18,py-4,14);E('🎁',px+17,py-3,12);E('🎁',px+2,py+6,11);
+function xmasTree(now){ // le sapin animé LPC (ses boules clignotent) et ses cadeaux
+  const {x:px,y:py}=TREE(), f=REDUCED_MOTION?0:Math.floor(now/700)%2;
+  ctx.fillStyle='rgba(20,12,6,.25)';ctx.beginPath();ctx.ellipse(px,py+4,34,7,0,0,7);ctx.fill();
+  tuile(ctx,'xtree',f*96,0,96,128,px-48,py+10-128);tuile(ctx,'presents',32,0,32,32,px-42,py-18);tuile(ctx,'presents',96,32,32,32,px+10,py-16);tuile(ctx,'presents',0,32,32,32,px-14,py-8);
 }
 function balloon(e,x,y,now,i){const b=Math.sin(now/700+i)*3;ctx.strokeStyle='rgba(60,60,70,.6)';ctx.beginPath();ctx.moveTo(x,y+8+b);ctx.lineTo(x+Math.sin(now/900+i)*2,y+24);ctx.stroke();E(e,x,y+b,16);}
 const BALLOONS=[[1.6,2.3],[10.4,2.3],[18.6,7.6],[26.4,7.6],[34.4,6.2],[12.6,11.4]].map(([x,y])=>[x/40,y/20]); // en part du plan

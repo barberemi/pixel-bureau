@@ -115,6 +115,7 @@ function pageJs(owner, {demo = true, actions = true, config, layout} = {}) {
   const data = {
     __SPRITES__: JSON.stringify(custom),
     __LAYERS__: read('sprites', 'layers.json'),
+    __DECOR__: '{}', // feuilles de décor (sprites/decor/) : sans image ici, les dessins en tuiles ne posent rien
     __MUSIC__: JSON.stringify(team(cfg).music),
     __CAST__: JSON.stringify(cast),
     __AVATAR_WF__: 'avatar-wf', __GATE_WF__: 'gate-wf', __RELAUNCH_WF__: 'relaunch-wf', __ASK_QP__: 'ask-qp',
@@ -134,7 +135,7 @@ function pageJs(owner, {demo = true, actions = true, config, layout} = {}) {
         .filter(v => !(id === 'bureau-fix' && v.name === 'repo' && !pageConfig(cfg).fix_any_repo))
         .map(v => [v.name, ((v.source_ref || '').match(/\.find\((\w+)\)/) || [])[1]]).filter(([, f]) => f))]))),
   };
-  return js.replace(/__(SPRITES|LAYERS|MUSIC|CAST|ROSTER|LAYOUT|CONFIG|OWNER|DEMO|ACTIONS|ACTION_BINDS|AVATAR_WF|GATE_WF|RELAUNCH_WF|ASK_QP|SNAP|TEAM)__/g, m => data[m]);
+  return js.replace(/__(SPRITES|LAYERS|DECOR|MUSIC|CAST|ROSTER|LAYOUT|CONFIG|OWNER|DEMO|ACTIONS|ACTION_BINDS|AVATAR_WF|GATE_WF|RELAUNCH_WF|ASK_QP|SNAP|TEAM)__/g, m => data[m]);
 }
 
 // objet « fourre-tout » : toute propriété lue est un nouveau bouchon (mémorisé), appelable et constructible ;

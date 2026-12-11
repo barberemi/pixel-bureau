@@ -24,34 +24,22 @@ function plaque(c,x,y,text,accent){
   c.fillStyle='#efe9dc';c.textBaseline='middle';c.textAlign='left';c.fillText(text,x+8,y+h/2+1);c.restore();return w;
 }
 function hash(x,y){let h=x*374761393+y*668265263;h=(h^(h>>13))*1274126177;return ((h^(h>>16))>>>0)/4294967295;}
+// sols en tuiles LPC recolorées vers nos teintes (20-decor.js) : la texture de la tuile, la couleur du plan
+const FLOOR_TILE={
+  carpet:(x,y)=>['tile',0,0,'#cfc8b8',.35],                                        // open space : grands carreaux clairs, presque unis
+  wood:(x,y)=>['wood',0,y%2?32:64,'#b98a5c'],                                      // bureau du boss : parquet
+  tiles:(x,y)=>['tile',0,(x+y)%2?0:32,(x+y)%2?'#ece6d8':'#d8cfbc'],               // cafétéria : carreaux crème et sable
+  wc:(x,y)=>['tile',32,0,(x+y)%2?'#d6e6ee':'#eef5f8'],                            // toilettes : carreaux clairs
+  carpetB:(x,y)=>['tile',32,32,'#7c8aa3',.3],                                      // réunion
+  server:(x,y)=>['tile',64,32,'#5d6470'],                                          // serveurs : carreaux sombres
+  stage:(x,y)=>['tile',96,32,'#7a3540',.3],                                        // plateau TV
+};
 function drawFloor(c,x,y,f){
-  const px=x*TS,py=y*TS;
-  if(f==='wood'){
-    R(c,px,py,TS,TS,'#b98a5c');
-    for(let i=0;i<4;i++){
-      R(c,px,py+i*8,TS,1,'#a37650');
-      const o=(hash(x,y+i)*24)|0;
-      R(c,px+o,py+i*8,1,8,'#a37650');
-    }
-  }
-  else if(f==='carpet'){
-    R(c,px,py,TS,TS,'#c9c2b2');
-    for(let i=0;i<6;i++){
-      const a=hash(x*7+i,y*3);
-      R(c,px+((a*30)|0),py+((hash(x,y*5+i)*30)|0),2,2,'#bdb5a4');
-    }
-  }
-  else if(f==='carpetB'){R(c,px,py,TS,TS,'#7c8aa3');for(let i=0;i<5;i++){R(c,px+((hash(x*3+i,y)*30)|0),py+((hash(x,y*9+i)*30)|0),2,2,'#71809a');}}
-  else if(f==='server'){R(c,px,py,TS,TS,'#5d6470');R(c,px,py,TS,1,'#525865');R(c,px,py,1,TS,'#525865');R(c,px+15,py+15,2,2,'#6b7280');}
-  else if(f==='tiles'){const a=(x+y)%2===0;R(c,px,py,TS,TS,a?'#ece6d8':'#d8cfbc');}
-  else if(f==='wc'){for(let i=0;i<2;i++)for(let j=0;j<2;j++)R(c,px+i*16,py+j*16,16,16,(i+j)%2?'#d6e6ee':'#eef5f8');}
-  else if(f==='mat'){R(c,px,py,TS,TS,'#5a4636');R(c,px+4,py+4,TS-8,TS-8,'#6b5543');}
-  else if(f==='stage'){
-    R(c,px,py,TS,TS,'#7a3540');
-    R(c,px,py,TS,1,'#8f4250');
-    R(c,px+((x*11)%28),py+((y*7)%28),2,2,'#6a2c37');
-    if(grid[y][x]===0&&(!floorOf[y+1]||floorOf[y+1][x]!=='stage'||DOORS.some(d=>d[0]===x&&d[1]===y+1)))R(c,px,py+TS-3,TS,3,'#5a2530'); // bord avant du plateau
-  }
+  const px=x*TS,py=y*TS, t=FLOOR_TILE[f];
+  if(t){const [k,sx,sy,hex,soft]=t(x,y);c.drawImage(recolor(k,sx,sy,hex,soft),px,py);
+    if(f==='stage'&&grid[y][x]===0&&(!floorOf[y+1]||floorOf[y+1][x]!=='stage'||DOORS.some(d=>d[0]===x&&d[1]===y+1)))R(c,px,py+TS-3,TS,3,'#4a1822'); // bord avant du plateau
+    return;}
+  if(f==='mat'){R(c,px,py,TS,TS,'#7a3a2c');R(c,px+3,py+3,TS-6,TS-6,'#9a5236');R(c,px+6,py+6,TS-12,TS-12,'#c9a46a');R(c,px+8,py+8,TS-16,TS-16,'#9a5236');} // paillasson
 }
 const isFloor=(x,y)=>y>=0&&y<ROWS&&x>=0&&x<COLS&&grid[y][x]===0;
 // décor mural : chaque type dessiné à sa place d'origine (ancre, en cases), décalé là où le plan le pose
@@ -68,29 +56,47 @@ const WALL_DECOR={
     g.fillStyle='#ffffff';g.font=`bold 12px ${FONT_MONO}`;g.textAlign='center';g.fillText(d.text||'',x0+w/2,y0+13);g.textAlign='left';
   }},
 };
+// murs : chapeau sombre bordé de bois (bordure LPC par quarts de tuile, selon les voisins), faces en lambris, appliques
+const isWallAt=(x,y)=>y<0||y>=ROWS||x<0||x>=COLS||grid[y][x]===1;
+const wallFront=(x,y)=>y>0&&y<ROWS-1&&grid[y][x]===1&&isFloor(x,y+1);
+function wallCap(c,x,y){
+  const px=x*TS, py=y*TS;R(c,px,py,TS,TS,'#2b2420');
+  for(const [qx,qy] of [[0,0],[1,0],[0,1],[1,1]]){
+    const col=!isWallAt(x+(qx?1:-1),y)?(qx?2:0):1, row=!isWallAt(x,y+(qy?1:-1))?(qy?2:0):1;
+    if(col===1&&row===1)continue; // milieu de la bordure : vide
+    tuile(c,'border',32+col*32+qx*16,row*32+qy*16,16,16,px+qx*16,py+qy*16);
+  }
+}
+// tapis rouge LPC sous chaque îlot
+function islandRugs(c){for(const cx of ISLANDS)rug(c,288,96,(cx-1.5)*TS,(IROWS[0]-1)*TS+16,4*TS,(IROWS.length+1)*TS,'#9a3a30');}
+let SCONCES=[], SCONCE_CV=null; // appliques murales : leur lumière chaude (42-light.js)
 function buildBg(){
-  R(g,0,0,W,H,'#2a2b33');
+  SCONCES=[];SCONCE_CV=null;
+  R(g,0,0,W,H,'#16191d');
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(floorOf[y][x])drawFloor(g,x,y,floorOf[y][x]);
-  R(g,0,0,W,TS,'#4b4a52');
-  for(let y=1;y<ROWS;y++)for(let x=0;x<COLS;x++){
+  islandRugs(g);
+  // ombres portées sur le sol : sous les murs vus de face, à droite des cloisons
+  for(let y=1;y<ROWS;y++)for(let x=0;x<COLS;x++){if(!isFloor(x,y))continue;
+    if(grid[y-1][x]===1)for(let i=0;i<6;i++)R(g,x*TS,y*TS+i,TS,1,`rgba(10,8,6,${(.32-i*.05).toFixed(2)})`);
+    if(grid[y][x-1]===1&&!isFloor(x-1,y+1)&&!GLASS.has((x-1)+','+y))for(let i=0;i<4;i++)R(g,x*TS+i,y*TS,1,TS,`rgba(10,8,6,${(.22-i*.05).toFixed(2)})`);}
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     if(grid[y][x]===0)continue;
     const px=x*TS, py=y*TS, glass=GLASS.has(x+','+y);
-    if(y===ROWS-1){R(g,px,py,TS,8,'#efe9dc');continue;}
-    if(isFloor(x,y+1)||y===1){ // mur vu de face
-      R(g,px,py,TS,8,'#efe9dc');
-      if(glass){R(g,px,py+8,TS,24,'#a9cfe3');R(g,px+((x*7)%20),py+10,3,18,'#d8edf7');R(g,px,py+8,1,24,'#8fb4c8');}
-      else{R(g,px,py+8,TS,24,'#d9d2c3');R(g,px,py+28,TS,4,'#a99f8c');}
-    }else{ // mur vu de dessus (cloison)
-      const l=isFloor(x-1,y)?floorOf[y][x-1]:null; if(l)drawFloor(g,x,y,l);
-      R(g,px+10,py,12,TS,glass?'#bfe0ee':'#efe9dc');R(g,px+10,py,1,TS,'#cfc6b4');R(g,px+21,py,1,TS,'#cfc6b4');
-    }
+    if(wallFront(x,y)||(y===1&&isFloor(x,2))){ // mur vu de face : lambris (ou vitre), liseré de bordure en haut
+      if(glass){R(g,px,py,TS,TS,'#2a1c14');R(g,px+2,py+4,TS-4,22,'#8fc4cf');R(g,px+4+((x*7)%14),py+5,3,20,'#cbe9ee');R(g,px+TS/2-1,py+4,2,22,'#2a1c14');R(g,px,py+28,TS,4,'#24170f');}
+      else{tuile(g,'panel',(x%3)*32,32,32,32,px,py);
+        if(x%5===2&&!GLASS.has((x-1)+','+y)&&!GLASS.has((x+1)+','+y)){tuile(g,'walllight',0,0,32,22,px,py-10);SCONCES.push([px+16,py+10]);}}
+      R(g,px,py,TS,3,'#6b4a2e');R(g,px,py+3,TS,1,'#3a2618');
+    }else if(glass){ // cloison vitrée vue de dessus : chaque moitié de la case prend le sol de son côté
+      const l=isFloor(x-1,y)?floorOf[y][x-1]:null, rr=isFloor(x+1,y)?floorOf[y][x+1]:null;
+      if(rr||l)drawFloor(g,x,y,rr||l);if(l&&rr){g.save();g.beginPath();g.rect(px,py,TS/2,TS);g.clip();drawFloor(g,x,y,l);g.restore();}
+      if(rr)for(let i=0;i<4;i++)R(g,px+24+i,py,1,TS,`rgba(10,8,6,${(.22-i*.05).toFixed(2)})`);
+      R(g,px+8,py,16,TS,'#5e7f86');R(g,px+12,py,8,TS,'#8fc4cf');R(g,px+14,py+((y*5)%16),2,10,'#cbe9ee');}
+    else wallCap(g,x,y);
   }
   // seuils : aucun sur le bord du plan (sortie) ; en bas de la case dans un mur horizontal (murs à gauche et à droite), en haut sinon
-  for(const [x,y] of DOORS){
-    if(x===0||y===0||x===COLS-1||y===ROWS-1)continue;
-    const inHWall=grid[y][x-1]===1&&grid[y][x+1]===1;
-    R(g,x*TS+2,y*TS+(inHWall?26:2),TS-4,4,'#8d7b62');
-  }
+  for(const [x,y] of DOORS){if(x===0||y===0||x===COLS-1||y===ROWS-1)continue;const inH=grid[y][x-1]===1&&grid[y][x+1]===1;
+    R(g,x*TS+2,y*TS+(inH?26:2),TS-4,4,'#c9a46a');R(g,x*TS+2,y*TS+(inH?29:5),TS-4,1,'#8a6a36');}
   // décor mural et noms des pièces : posés par le plan (LAYOUT.wall, LAYOUT.labels)
   for(const d of LAYOUT.wall||[]){const t=WALL_DECOR[d.type]; if(!t)continue;
     g.save();g.translate((d.at[0]-t.anchor[0])*TS,(d.at[1]-t.anchor[1])*TS);t.draw(g,d);g.restore();}

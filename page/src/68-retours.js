@@ -147,12 +147,23 @@ function rtBossPath(from,i,prev){
 }
 const rtHome=()=>({x:RT_DESK.x,y:RT_DESK.y}); // assis à son bureau du couloir
 // ---------- décor ----------
-function rtBackground(){
+// porte vue de dessus : seuil, chambranles qui dépassent du mur, deux battants ouverts dans le bureau, paillasson côté couloir
+function rtDoor(g,x,y,w){R(g,x,y,w,12,'#b8ad98');R(g,x,y,w,2,'#8a8070');R(g,x,y+5,w,2,'#c9a46a');R(g,x,y+7,w,1,'#7a5a30');
+  const L=Math.round(w/2)-6;for(const [lx,dir] of [[x+2,1],[x+w-8,-1]]){R(g,lx,y-L,6,L,'#3a2618');R(g,lx+1,y-L,4,L,'#7a4e2c');R(g,lx+(dir>0?1:4),y-L,1,L,'#9a6a40');
+    R(g,lx+1,y-L+2,4,1,'#5a3a20');R(g,lx+1,y-6,4,1,'#5a3a20');R(g,lx+(dir>0?5:-1),y-L/2-2,2,4,'#d8b060');}
+  for(const jx of [x-4,x+w-2]){R(g,jx,y-5,6,22,'#2b2420');R(g,jx+1,y-5,4,22,'#8a5a36');R(g,jx+1,y-5,4,1,'#b07a48');}
+  R(g,x+8,y+16,w-16,9,'#5a2e26');R(g,x+9,y+17,w-18,7,'#7a3a2e');for(let k=x+12;k<x+w-12;k+=4)R(g,k,y+18,2,5,'#8a4a3a');}
+function rtBackground(){ // carreaux sobres des bureaux, carreaux du couloir, mur en lambris ; mur du bas en bois, cloisons épaisses
   const c=document.createElement('canvas');c.width=AT_W;c.height=AT_H;const g=c.getContext('2d'), T=AT_TS;
   for(let y=0;y<AT_ROWS[3];y++)for(let x=0;x<RT_COLS_N;x++)drawFloor(g,x,y,y>=RT_HALL[0]&&y<RT_HALL[1]?'tiles':'carpet');
-  R(g,0,0,AT_W,T,'#4b4a52');R(g,0,T,AT_W,8,'#efe9dc');R(g,0,T+8,AT_W,24,'#d9d2c3');R(g,0,T+28,AT_W,4,'#a99f8c');
-  for(const z of RT_G){R(g,z.x0,z.y0,z.w,4,'#7d776c');R(g,z.x0,z.y0+z.h-4,z.w,4,'#7d776c');R(g,z.x0,z.y0,4,z.h,'#7d776c');R(g,z.x0+z.w-4,z.y0,4,z.h,'#7d776c');
-    woodDoor(g,z.door.x-T,z.y0+z.h-8,2*T,12,2,false);} // la porte en bois, sur le couloir
+  floorWall(g,AT_ROWS[3]);
+  const yb=RT_G[0].y0+RT_G[0].h;                                                              // le mur du bas, sur le couloir
+  for(let i=0;i<6;i++)R(g,0,yb+4+i,AT_W,1,`rgba(10,8,6,${(.26-i*.04).toFixed(2)})`);
+  R(g,0,yb-8,AT_W,12,'#2b2420');R(g,0,yb-8,AT_W,2,'#8a5a36');R(g,0,yb+2,AT_W,2,'#6b4a2e');
+  for(const z of RT_G){if(z.i){const px=z.x0, y0=z.y0, y1=yb-8;
+    for(let i=0;i<4;i++)R(g,px+8+i,y0,1,y1-y0,`rgba(10,8,6,${(.22-i*.05).toFixed(2)})`);
+    R(g,px-8,y0,16,y1-y0,'#2b2420');R(g,px-8,y0,2,y1-y0,'#8a5a36');R(g,px+6,y0,2,y1-y0,'#6b4a2e');}
+    rtDoor(g,z.door.x-T,yb-8,2*T);} // la porte, sur le couloir
   return c;
 }
 let RT_BG=null;

@@ -639,6 +639,13 @@ def sprites(cfg):
     return {k: v for k, v in every.items() if k in used}
 
 
+def decor():
+    """Feuilles de décor LPC Revised (sprites/decor/*.png : sols, murs, meubles, sapin) en data URI, par nom de fichier."""
+    d = p("sprites", "decor")
+    return {f[:-4]: "data:image/png;base64," + base64.b64encode(Path(d, f).read_bytes()).decode()
+            for f in sorted(os.listdir(d)) if f.endswith(".png")}
+
+
 def used_sprites(cfg):
     """Noms de sprite qu'un personnage peut porter (KT-28 : seules ces planches sont embarquées) : clé ou sprite du
     roster, des invités et des agents (sprite d'un personnage = son sprite, sinon sa clé), boss_sprite, ses dessins d'étage
@@ -904,7 +911,7 @@ def build(demo=True, cfg=None):
     ids = action_ids(cfg)
     acts = {k: ids.get(k) or "" for k, _ in ACTIONS.values()}
     vals = {"__SPRITES__": tight(sprites(cfg)), "__LAYERS__": tight(Path(p("sprites", "layers.json")).read_text()),
-            "__MUSIC__": tight(music(cfg)), "__CAST__": tight(recipes(cfg)),
+            "__DECOR__": tight(decor()), "__MUSIC__": tight(music(cfg)), "__CAST__": tight(recipes(cfg)),
             "__ROSTER__": tight({"people": roster(cfg), "guests": guests(cfg)}),
             "__LAYOUT__": tight(Path(p(layout_path(cfg))).read_text()),
             "__OWNER__": js_json(cfg.get("owner")), "__CONFIG__": js_json(page_config(cfg)),
@@ -927,7 +934,7 @@ def build(demo=True, cfg=None):
     return page_html(cfg, fill)
 
 
-DATA_MARKS = re.compile(r"__(SPRITES|LAYERS|MUSIC|CAST|ROSTER|LAYOUT|OWNER|CONFIG|ACTIONS|ACTION_BINDS|DEMO|VERSION|SNAP|TEAM)__")
+DATA_MARKS = re.compile(r"__(SPRITES|LAYERS|DECOR|MUSIC|CAST|ROSTER|LAYOUT|OWNER|CONFIG|ACTIONS|ACTION_BINDS|DEMO|VERSION|SNAP|TEAM)__")
 
 
 KRONN_LIMIT = 24 * 1024 * 1024  # garde-fou de Kronn (backend/src/api/live_pages.rs, PAGE_HTML_SAFETY_BYTES, #252) : plus
@@ -963,6 +970,7 @@ def weights(cfg=None, demo=True):
     css, js, fonts = page_parts(cfg)
     w = {"JS": b(js), "CSS": b(css) - fonts, "polices": fonts,
          "sprites et calques": b(tight(sprites(cfg))) + b(tight(Path(p("sprites", "layers.json")).read_text())),
+         "décor": b(tight(decor())),
          "équipe et plan": b(tight(recipes(cfg))) + b(tight({"people": roster(cfg), "guests": guests(cfg)}))
          + b(tight(Path(p(layout_path(cfg))).read_text())) + b(tight(music(cfg))),
          "démo": b(demo_snap()) + b(to_second(tight(demo_team(cfg)))) if demo else 0}

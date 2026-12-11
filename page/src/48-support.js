@@ -65,7 +65,7 @@ function supportScreen(x,y,now){
   ctx.fillStyle='#fff';ctx.font=`bold 9px ${FONT_UI}`;ctx.fillText(n>9?'9+':String(n),x+18,y);ctx.textAlign='left';
   return true;
 }
-function supportRect(){const o=furnAt('boss_desk')||{dx:0,dy:0};return {x:21*TS-2+5+o.dx,y:9*TS-20-14+o.dy,w:28,h:16};}
+function supportRect(){const o=furnAt('boss_desk')||{dx:0,dy:0};return {x:21*TS-2+5+o.dx,y:9*TS-20-14+BOSS_DY+BOSS_SCREEN_DY+o.dy,w:28,h:16};}
 function supportTip(){
   const l=spTodo().sort((a,b)=>ms(b.at)-ms(a.at)), last=l[0];
   return '💬 '+spName()+' : '+(l.length?l.length+' à traiter · dernier : '+spWho(last.from)+', '+spWhen(last.at):'rien à traiter')+' · clic : ouvrir';

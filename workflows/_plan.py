@@ -17,7 +17,7 @@ ZONES_OPTIONAL = ("stage", "stageout", "stagesax", "sofa", "ktable", "cooler", "
 # catalogue des meubles (le même que FURN_TYPES de 40-furniture.js, vérifié par tests/test_plan.py) : type -> cases bloquées, relatives à `at`
 FURNITURE = {"boss_desk": [], "meeting_table": [[i, 0] for i in range(7)], "server_rack": [[0, 0]], "counter": [[i, 0] for i in range(6)],
              "fridge": [[0, 0]], "kitchen_table": [[0, 0], [1, 0]], "sofa": [], "water_cooler": [[0, 0]], "copier": [[0, 0]],
-             "toilets": [[4, 0]], "stage_closure": []}
+             "toilets": [[4, 0]], "stage_closure": [], "studio": [], "tall_plant": [], "bench": []}
 WALL_DECOR = ("whiteboard", "mirror", "sign")
 DIRS = {"up", "down", "left", "right"}
 OBJECTS = ("tv", "kanban", "paie", "emp")  # « planning » (avant #60) : ignoré, les crons sont en post-it en salle Serveurs

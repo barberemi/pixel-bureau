@@ -20,10 +20,10 @@
  "tiles": [
   "########################################",
   "########################################",
-  "#ccccccccccc#sss.#rrrrrrrrr#pppp.#wwwww#",
-  "#ccccccccccc#sss.rrrrrrrrrr#pppp.wwwwww#",
-  "#ccccccccccc#sss.#rrrrrrrrr#pppp.#wwwww#",
-  "#ccccccccccc##s#.===========#p##.#######",
+  "#ccccccccccc#ssss#rrrrrrrrr#pppp#wwwwww#",
+  "#ccccccccccc#ssss#rrrrrrrrr#pppp#wwwwww#",
+  "#ccccccccccc#ssss#rrrrrrrrr#pppp#wwwwww#",
+  "#ccccccccccc##ss#=r=========#pp###w#####",
   "#ccccccccccc...........................E",
   "#ccccccccccc#....=#########=...........E",
   "#ccccccccccc#....=bbbbbbbbb=...........#",
@@ -43,9 +43,11 @@
   [12,6],
   [6,11],
   [14,5],
-  [17,3],
+  [15,5],
+  [18,5],
   [29,5],
-  [33,3],
+  [30,5],
+  [34,5],
   [39,6],
   [39,7]
  ],
@@ -53,6 +55,10 @@
  "closable": [
   {
    "at": [29,5],
+   "when": "stage_closed"
+  },
+  {
+   "at": [30,5],
    "when": "stage_closed"
   }
  ],
@@ -92,8 +98,8 @@
   4,
   7,
   9,
-  18,
-  24,
+  18.25,
+  24.75,
   34
  ],
  "spots": {
@@ -129,7 +135,8 @@
    [14,3,"up"],
    [13,3,"up"],
    [15,3,"up"],
-   [14,4,"up"]
+   [14,4,"up"],
+   [16,4,"up"]
   ],
   "coffee": [
    [2,3,"up"],
@@ -221,10 +228,10 @@
  ],
  "light_rooms": [
   [1,2,11,10],
-  [13,2,15,4],
+  [13,2,16,4],
   [18,2,26,4],
   [28,2,31,4],
-  [34,2,38,4],
+  [33,2,38,4],
   [18,8,26,10],
   [13,6,38,7],
   [13,8,16,11],
@@ -282,19 +289,22 @@
   {"type": "boss_desk", "at": [21,8]},
   {"type": "meeting_table", "at": [19,3]},
   {"type": "server_rack", "at": [13,2]},
-  {"type": "server_rack", "at": [15,2]},
+  {"type": "server_rack", "at": [16,2]},
   {"type": "counter", "at": [2,2]},
   {"type": "fridge", "at": [1,2]},
   {"type": "kitchen_table", "at": [4,6]},
   {"type": "sofa", "at": [8,10]},
   {"type": "sofa", "at": [8,3]},
   {"type": "water_cooler", "at": [11,7]},
+  {"type": "studio", "at": [28,4]},
+  {"type": "tall_plant", "at": [26,10]},
+  {"type": "bench", "at": [33,18]},
   {"type": "copier", "at": [38,9]},
   {"type": "toilets", "at": [34,2]},
   {"type": "stage_closure", "at": [28,2]}
  ],
  "wall": [
-  {"type": "whiteboard", "at": [20,1]},
+  {"type": "whiteboard", "at": [21,1]},
   {"type": "mirror", "at": [38,1]},
   {
    "type": "sign",
@@ -312,7 +322,7 @@
   {"text": "PLATEAU TV", "at": [30.0,4.8125], "color": "rgba(255,255,255,.35)"},
   {"text": "TOILETTES", "at": [36.5,4.8125]},
   {"text": "BUREAU DU BOSS", "at": [22.5,10.8125]},
-  {"text": "ENTRÉE PRINCIPALE", "at": [36.25,8.625]},
+  {"text": "ENTRÉE", "at": [38.4,8.55]},
   {"text": "OPEN SPACE", "at": [20.0,18.75]}
  ]
 }
