@@ -176,9 +176,9 @@ function fresh(){
   const e=data.etat, age=e&&e.at?Date.now()/1000-e.at:Infinity;
   return {stale:age>2700,txt:!e?'en attente du Mac…':age>2700?`Mac muet ${ago(e.at)}`:`Mac à jour · ${ago(e.at)}`};
 }
-function top(title,right){
+function top(title,right,back){
   const f=fresh();
-  return `<header class="top"><h1>${esc(title)}</h1><small>${esc(right||'')}</small></header>`
+  return `<header class="top">${back?'<button type="button" class="back" data-tab="accueil" aria-label="Retour à l\'accueil">‹ ACCUEIL</button>':''}<h1>${esc(title)}</h1><small>${esc(right||'')}</small></header>`
     +(f.stale?`<p class="err">⚠ ${esc(f.txt)} : le cron « Le Bureau · poche » tourne-t-il ?</p>`:'')
     +(data.err?`<p class="err">${esc(data.err)}</p>`:'');
 }
@@ -258,7 +258,7 @@ function questionCard(q){
 function gates(){
   const e=data.etat||{}, gs=e.gates||[], qs=e.qs||[];
   const first=view.gate?gs.filter(g=>g.run===view.gate).concat(gs.filter(g=>g.run!==view.gate)):gs;
-  return top('GATES',`${gs.length+qs.length} en attente`)+balrog()
+  return top('GATES',`${gs.length+qs.length} en attente`,true)+balrog()
     +(first.map(gateCard).join('')||(qs.length?'':'<p class="empty">Aucune gate ne t\'attend.</p>'))
     +(e.cut?'<p class="hint">Il y en a d\'autres : la liste est coupée, regarde le Bureau.</p>':'')
     +(qs.length?`<div class="lab">QUESTIONS</div>${qs.map(questionCard).join('')}`:'');
@@ -337,13 +337,37 @@ function unpaired(){
     <p>Sur ton Mac, lance <code>python3 tools/install.py</code> et réponds oui au Bureau de poche : il te donne un lien. Ouvre ce lien sur ton téléphone, ici, une seule fois.</p>
     <p class="hint">Le lien contient la clé qui signe tes décisions : ne le partage pas.</p></div>`;
 }
+// le redessin (toutes les 15 s) ne doit rien perdre de ce qu'on est en train d'écrire ou de choisir : champs des
+// workflows, commentaire d'une gate, réponse libre, sections dépliées, zone « Modifier » ouverte, focus et curseur
+function keep(){
+  const st={v:{},r:{},open:{},shown:{},focus:null};
+  app.querySelectorAll('input[id],textarea[id],select[id]').forEach(el=>{if(el.type!=='range')st.v[el.id]=el.value;});
+  app.querySelectorAll('input[type=radio]:checked').forEach(el=>{st.r[el.name]=el.value;});
+  app.querySelectorAll('details').forEach(d=>{const f=d.querySelector('form[data-wf]');if(f)st.open[f.dataset.wf]=d.open;});
+  app.querySelectorAll('.change[id]').forEach(c=>{st.shown[c.id]=!c.hidden;});
+  const sh=app.querySelector('.sheet');if(sh)st.sheet=sh.scrollTop; // la feuille défile pour elle-même
+  const a=document.activeElement;
+  if(a&&a.id&&app.contains(a))st.focus={id:a.id,s:a.selectionStart,e:a.selectionEnd};
+  return st;
+}
+function restore(st){
+  for(const [id,v] of Object.entries(st.v)){const el=document.getElementById(id);if(el&&el.value!==v)el.value=v;}
+  for(const [n,v] of Object.entries(st.r))app.querySelectorAll('input[type=radio]').forEach(el=>{if(el.name===n)el.checked=el.value===v;});
+  app.querySelectorAll('details').forEach(d=>{const f=d.querySelector('form[data-wf]');if(f&&f.dataset.wf in st.open)d.open=st.open[f.dataset.wf];});
+  for(const [id,on] of Object.entries(st.shown)){const c=document.getElementById(id);if(c)c.hidden=!on;}
+  const sh=app.querySelector('.sheet');if(sh&&st.sheet)sh.scrollTop=st.sheet;
+  const f=st.focus&&document.getElementById(st.focus.id);
+  if(f){f.focus({preventScroll:true});try{if(st.focus.s!=null)f.setSelectionRange(st.focus.s,st.focus.e);}catch(e){}}
+}
 function render(){
+  const st=pair?keep():null;
   if(!pair){app.innerHTML=`<main class="scr">${unpaired()}</main>`;return;}
   const body=view.tab==='gates'?gates():view.tab==='journal'?journalView():view.tab==='lancer'?(view.agent?agentView(view.agent):lancer()):accueil();
   app.innerHTML=`<main class="scr">${body}</main>${nav()}${view.sheet?sheet(view.sheet):''}`;
   document.body.classList.toggle('locked',!!view.sheet);
   const target=view.gate?document.getElementById('gate-'+view.gate):view.q?document.getElementById('q-'+view.q):null;
   if(target){target.scrollIntoView({block:'start'});view.gate=view.q=null;}
+  if(st)restore(st);
 }
 function go(v){view=v;render();window.scrollTo(0,0);}
 app.addEventListener('click',e=>{
