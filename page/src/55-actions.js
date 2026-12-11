@@ -105,6 +105,14 @@ function kronnModal(host,btn,title,what){
 let DECIDED=pref('decided',{})||{};
 for(const k in DECIDED)if(Date.now()-DECIDED[k]>864e5)delete DECIDED[k];
 const saveDecided=()=>setPref('decided',DECIDED);
+// une réponse ne vaut que pour cette ouverture du tampon : après « Changements », le run revient au même tampon (même
+// run, même étape, since plus récent) et la réponse d'avant ne doit plus cacher les boutons. Carte d'une gate (gateCard)
+// et réponse proposée du Support (spGate, 48-support.js) : l'heure de la réponse de cette ouverture, sinon 0
+function gateDecided(g){
+  const dk=g&&g.run+'|'+g.gate, opened=g&&Date.parse(g.since||'')||0;
+  return dk&&DECIDED[dk]>=opened?DECIDED[dk]:0;
+}
+function gateMark(g){if(g&&!gateDecided(g)){DECIDED[g.run+'|'+g.gate]=Date.now();saveDecided();}}
 // validations des workflows sans personnage sur le plan (ex. « Le Bureau · plan ») : comptées dans la bulle ✋ du boss,
 // leur carte de décision dans sa fiche
 // mise en prod d'un run : son projet (nom court du dépôt) et son ticket, pour les libellés
@@ -193,9 +201,7 @@ function gateCard(parent,run,who){
   const since=g&&g.since?ms(g.since):run._s, mins=Math.max(0,Math.round((T-since)/60e3)); // à l'heure de la page (rejeu compris)
   box.innerHTML=`<div class="gt">✋ Validation demandée${who?' · '+esc(who):''}</div><div class="gw">${esc(clean(run.wf_name))}${g?' · étape <b>'+esc(g.gate)+'</b>':''}</div>`+
     (g&&g.message?gateFmt(g.message)||`<div class="gm">${esc(g.message)}</div>`:'')+`<div class="gs">En attente depuis ${hm(since)}${mins?' ('+fmtDur(mins*60e3)+')':''}</div>`;
-  // une réponse ne vaut que pour cette ouverture du tampon : après « Changements », le run revient au même tampon (même
-  // run, même étape) et la réponse d'avant ne doit plus cacher les boutons
-  const dk=g?g.run+'|'+g.gate:null, opened=g&&Date.parse(g.since||'')||0, decided=g&&DECIDED[dk]>=opened?DECIDED[dk]:0;
+  const decided=gateDecided(g); // cette ouverture du tampon seulement (gateDecided)
   if(decided){
     const n=document.createElement('div');
     n.className='note';
@@ -231,7 +237,7 @@ function gateCard(parent,run,who){
         const v=b.getAttribute('data-kronn-action-state');
         if(v==='succeeded'){
           st.innerHTML='<b style="color:var(--ok)">✓ Décision appliquée.</b> L\'agent reprend d\'ici une minute sur le plan.';
-          if(clicked&&!(DECIDED[dk]>=opened)){DECIDED[dk]=Date.now();saveDecided();}
+          if(clicked)gateMark(g);
         }else if(v==='failed')st.innerHTML='<b style="color:var(--err)">Décision refusée par Kronn</b> (gate déjà décidée ?). Détail dans la carte.';
       }).observe(b,{attributes:true,attributeFilter:['data-kronn-action-state']});
       kronnModal(w,b,'Décision de gate',()=>({c:who&&chars.find(x=>x.name===who),ico:'✋',name:clean(run.wf_name)+(g.gate?' · étape '+g.gate:''),small:who?'Validation demandée par '+who:''}));row.appendChild(w);

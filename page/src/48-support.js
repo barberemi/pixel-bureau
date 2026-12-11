@@ -164,12 +164,13 @@ function spInvestigate(el,t){
 function spGate(el,t,g,dl){
   const host=document.createElement('div');host.className='sp-host';host.setAttribute('data-kronn-action-slot-host','');
   const row=document.createElement('div');row.className='sp-act';host.appendChild(row);
-  const dk=g&&g.run+'|'+g.gate;
-  if(dk&&DECIDED[dk]){el.insertAdjacentHTML('beforeend',`<div class="sp-s"><b style="color:var(--ok)">✓ Réponse envoyée à ${hm(DECIDED[dk])}.</b>${dl}</div>`);return;}
+  const decided=gateDecided(g); // après « Demander des changements », la version suivante rouvre le tampon : boutons de retour
+  if(decided){el.insertAdjacentHTML('beforeend',`<div class="sp-s"><b style="color:var(--ok)">✓ Réponse envoyée à ${hm(decided)}.</b>${dl}</div>`);return;}
   for(const [d,label,cls] of [['approve','✅ Valider et poster en fil','on'],['request_changes','✏️ Demander des changements',''],['reject','✖ Refuser','']]){
     const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;
     if(g&&ACTIONS.gate){b.setAttribute('data-kronn-action','bureau-gate');const id=g.run+'|'+d;b.setAttribute('data-kronn-bindings',JSON.stringify({run_id:id,decision:id}));
-      new MutationObserver(()=>{if(b.getAttribute('data-kronn-action-state')==='succeeded'&&!DECIDED[dk]){DECIDED[dk]=Date.now();saveDecided();}})
+      let clicked=false;b.addEventListener('click',()=>{clicked=true;});
+      new MutationObserver(()=>{if(clicked&&b.getAttribute('data-kronn-action-state')==='succeeded')gateMark(g);})
         .observe(b,{attributes:true,attributeFilter:['data-kronn-action-state']});}
     else{b.disabled=true;b.title=g?'Workflow « décision gate » non installé : décide dans Kronn':'La gate arrive sur la page d\'ici une minute (cron live)';}
     row.appendChild(b);if(g&&ACTIONS.gate)kronnModal(host,b,'Réponse proposée',()=>({c:spAgent(),ico:'🚒',tag:label,name:'Réponse à '+spWho(t.from),small:t.subject||''}));

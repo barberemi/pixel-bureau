@@ -221,3 +221,19 @@ test('validation rouverte après « Changements » : la réponse d\'avant ne cac
   assert.deepEqual(JSON.parse(run('JSON.stringify(buttons(card()))')), []);
   assert.match(run('card().kids.map(k => k.innerHTML || "").join("")'), /Réponse envoyée à/);
 });
+
+test('Support : la réponse proposée rouverte après « Demander des changements » retrouve ses boutons (même run, même tampon)', () => {
+  const {run} = load();
+  run(`document.createElement = t => ({tag: t, attrs: {}, kids: [], className: '', style: {}, setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k]; }, appendChild(x) { this.kids.push(x); }, append(...x) { this.kids.push(...x); }, prepend(...x) { this.kids.unshift(...x); },
+    addEventListener() {}, insertAdjacentHTML(w, h) { this.html = (this.html || '') + h; }});
+    MutationObserver = function () { return {observe() {}}; }; ACTIONS.gate = true; kronnModal = () => {};
+    var OPEN = Date.parse('2026-12-11T14:35:15Z'), G = {run: 'r9', gate: 'gate', since: new Date(OPEN).toISOString()};
+    var card = () => { var el = document.createElement('div'); spGate(el, {from: 'x', subject: 'Flux RSS'}, G, ''); return el; };
+    var buttons = c => { const out = [], walk = e => { if (e.tag === 'button') out.push(e.textContent); (e.kids || []).forEach(walk); }; walk(c); return out; };`);
+  run(`DECIDED = {'r9|gate': OPEN - 2 * 60e3}`); // « Demander des changements » sur la version 1
+  assert.deepEqual(JSON.parse(run('JSON.stringify(buttons(card()))')), ['✅ Valider et poster en fil', '✏️ Demander des changements', '✖ Refuser']);
+  run(`DECIDED = {'r9|gate': OPEN + 60e3}`); // répondu à la version 2
+  assert.deepEqual(JSON.parse(run('JSON.stringify(buttons(card()))')), []);
+  assert.match(run('card().html'), /Réponse envoyée à/);
+});
