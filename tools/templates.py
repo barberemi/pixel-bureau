@@ -50,6 +50,8 @@ SIDE_PAGES = {"bilan_page_id": ("Chaîne · bilan", ["bilan"], "bilan.html"),
 # modèle -> (type, où trouver l'id dans la config, scripts par étape)
 TEMPLATES = {
     "office": ("workflow", ("workflows", "office"), {"snapshot": "workflows/office_snapshot.py", "statuts": "workflows/statuts_snapshot.py", "oeil": "workflows/oeil_snapshot.py"}),
+    # Bureau de poche : le Bureau sur le téléphone par ntfy (notifications, réponses, état pour l'appli) ; sans poche : pas créé
+    "poche": ("workflow", ("workflows", "poche"), {"tick": "workflows/poche.py"}),
     "live": ("workflow", ("workflows", "live"), {"snapshot": "workflows/live_snapshot.py", "gates": "workflows/gates_snapshot.py",
                                                     "todos": "workflows/todos.py", "atelier": "workflows/atelier_snapshot.py",
                                                     "retours": "workflows/retours_snapshot.py", "redaction": "workflows/redaction_snapshot.py"}),
@@ -302,7 +304,7 @@ def review_version():
 _RV_VERSION = {}
 
 
-LIB_IMPORT = re.compile(r"^from (_lib|_cfg|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro) import [\w, *]+(?:  #.*)?$", re.M)
+LIB_IMPORT = re.compile(r"^from (_lib|_cfg|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro|_poche) import [\w, *]+(?:  #.*)?$", re.M)
 # la chaîne d'implémentation : trois scripts et leur commun (_chaine.py, recopié dans chacun). Kronn passe un script en un
 # seul argument « python3 -c » : sous Linux, 128 Kio au plus (MAX_ARG_STRLEN) ; ils ne reçoivent que leur part de la config
 CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py", "workflows/chaine_repro.py")
@@ -584,6 +586,8 @@ def skipped(key, cfg):
     if key == "absences":
         m = cfg.get("microsoft") or {}
         return not (m.get("config_id") and (m.get("planning") or {}).get("site") and (m.get("planning") or {}).get("item"))
+    if key == "poche":
+        return not ((cfg.get("poche") or {}).get("topic") and (cfg.get("poche") or {}).get("secret"))
     if key in ("courrier", "regles"):
         return not (cfg.get("mail") or {}).get("accounts")
     if key == "mep":  # aucun projet avec une clé mep (github ou github.deploys)

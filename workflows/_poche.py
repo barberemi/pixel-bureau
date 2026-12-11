@@ -1,0 +1,229 @@
+"""Bureau de poche : le Bureau sur le téléphone par ntfy, sans VPN ni port ouvert (poche.py, cron chaque minute).
+
+Le Mac publie sur trois sujets ntfy dérivés de poche.topic (config) : <topic> les notifications, <topic>-etat l'état
+du Bureau lu par l'appli (poche/index.html), <topic>-rep les réponses du téléphone, que le Mac va lire lui-même (rien
+n'entre sur le Mac). Une réponse est une commande signée (HMAC-SHA256 avec poche.secret, partagé avec l'appli par le
+lien d'appairage) : {c, a, exp, n, s}. Le Mac ne l'exécute que si la signature est bonne, si elle n'a pas expiré et si
+son numéro n n'a jamais servi. Les boutons des notifications portent des commandes déjà signées par le Mac.
+
+Fonctions pures ici (testées par tests/test_poche.py) ; les appels réseau et le cache sont dans poche.py.
+"""
+import hashlib as _hashlib, hmac as _hmac, json as _json, re as _re, secrets as _secrets
+
+COMMANDS = ("gate", "answer", "launch", "stop", "undo")
+DECISIONS = ("approve", "reject", "request_changes")
+EXP_APP = 15 * 60  # une commande écrite par l'appli vit 15 min
+EXP_NOTIF = 24 * 3600  # celle d'un bouton de notification, une journée (la gate peut attendre)
+MAX_BYTES = 3900  # ntfy.sh : 4 096 octets par message, au-delà il en fait une pièce jointe
+LIGHTS = {"🟢": "vert", "🟠": "orange", "🔴": "rouge"}
+AVATAR_KEYS = r"^[a-z][a-z0-9_]{0,30}$"
+
+
+def canon(obj):
+    """Le texte signé : clés triées, sans espace, sans échappement de l'unicode (même rendu que canon() de l'appli)."""
+    return _json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def signature(secret, cmd):
+    body = {k: v for k, v in cmd.items() if k != "s"}
+    return _hmac.new(str(secret).encode(), canon(body).encode(), _hashlib.sha256).hexdigest()
+
+
+def command(secret, c, a, now, ttl):
+    """Commande signée prête à poster (boutons des notifications, « Annuler »)."""
+    cmd = {"c": c, "a": a, "exp": int(now + ttl), "n": _secrets.token_urlsafe(12)}
+    return dict(cmd, s=signature(secret, cmd))
+
+
+def verify(secret, cmd, now, used):
+    """None si la commande est bonne, sinon la raison du refus (jamais exécutée)."""
+    if not isinstance(cmd, dict) or not isinstance(cmd.get("s"), str):
+        return "pas une commande signée"
+    if not _hmac.compare_digest(cmd["s"], signature(secret, cmd)):
+        return "signature fausse"
+    if cmd.get("c") not in COMMANDS or not isinstance(cmd.get("a"), dict):
+        return "commande inconnue"
+    n, exp = cmd.get("n"), cmd.get("exp")
+    if not isinstance(n, str) or not 8 <= len(n) <= 64:
+        return "numéro invalide"
+    if n in used:
+        return "déjà reçue"
+    if not isinstance(exp, int) or exp <= now:
+        return "expirée"
+    if exp > now + EXP_NOTIF + 3600:
+        return "expiration trop lointaine"
+    return None
+
+
+def light(message):
+    """La pastille de la carte d'une gate (vert, orange, rouge), None si le message n'en a pas (texte libre)."""
+    first = next((x.strip() for x in str(message or "").splitlines() if x.strip()), "")
+    return next((v for k, v in LIGHTS.items() if first.startswith(k)), None)
+
+
+def card(message):
+    """Le haut de la carte d'une gate (docs/conventions/gates.md) : pastille, référence, verdict, trois lignes de
+    l'essentiel. Un message sans pastille (texte libre) donne sa première ligne en verdict."""
+    lines = [x.rstrip() for x in str(message or "").splitlines()]
+    full = [x.strip() for x in lines if x.strip()]
+    p = light(message)
+    if not full:
+        return {"p": None, "ref": "", "ver": "", "ess": []}
+    if not p:
+        return {"p": None, "ref": "", "ver": full[0].lstrip("#>*- ").strip()[:200], "ess": []}
+    head = full[0][1:].strip()
+    ref = head.split(" · ", 1)[1].strip() if " · " in head else head
+    ver = full[1] if len(full) > 1 and not full[1].startswith(("◦", "⚠", "▶", "──")) else ""
+    ess, inside = [], False
+    for x in lines:
+        s = x.strip()
+        if s.startswith("──"):
+            if inside:
+                break
+            inside = "essentiel" in s.lower()
+            continue
+        if inside and s and not s.startswith("+ "):
+            ess.append(s[:120])
+    return {"p": p, "ref": ref[:80], "ver": ver[:200], "ess": ess[:3]}
+
+
+def agents(cfg_agents, extra):
+    """Les agents du plan : ceux de la config (clé = personnage du casting) puis ceux ajoutés depuis la page (dataset
+    agents, clés a_…). wf : préfixes d'id de leurs workflows. s : le dessin (avatar de l'appli)."""
+    out = []
+    for a in cfg_agents or []:
+        k = str(a.get("key") or "")
+        if not _re.match(AVATAR_KEYS, k) or not a.get("wf"):
+            continue
+        sprite = str(a.get("sprite") or k)
+        out.append({"k": k, "n": str(a.get("name") or k.capitalize())[:24], "r": str(a.get("role") or "")[:60],
+                    "s": sprite if _re.match(AVATAR_KEYS, sprite) else "temp", "wf": [str(w)[:8] for w in a["wf"]]})
+    for k, a in sorted((extra or {}).items(), key=lambda x: (+(x[1] or {}).get("at", 0) if isinstance(x[1], dict) else 0, x[0])):
+        if not _re.match(r"^a_[a-z0-9_]{1,30}$", k) or not isinstance(a, dict) or not isinstance(a.get("wf"), list) or not a["wf"]:
+            continue
+        sprite = str(a.get("sprite") or "temp")
+        out.append({"k": k, "n": str(a.get("name") or k)[:24], "r": str(a.get("role") or "")[:60],
+                    "s": sprite if _re.match(AVATAR_KEYS, sprite) else "temp", "wf": [str(w)[:8] for w in a["wf"]]})
+    return out
+
+
+def owner(wf_id, ags):
+    """L'agent d'un workflow (préfixe d'id), None sinon (workflow du Bureau ou sans personnage)."""
+    return next((a for a in ags if any(str(wf_id or "").startswith(p) for p in a["wf"])), None)
+
+
+def field(v):
+    out = {"name": v.get("name"), "label": str(v.get("label") or v.get("name"))[:40]}
+    if v.get("required"):
+        out["req"] = 1
+    for k in ("placeholder", "pattern", "default"):
+        if v.get(k):
+            out[k] = str(v[k])[:80]
+    if v.get("multiline"):
+        out["multi"] = 1
+    if v.get("options"):
+        out["options"] = [{"v": str(o.get("value"))[:60], "l": str(o.get("label") or o.get("value"))[:40]} for o in v["options"][:10]]
+    return out
+
+
+def catalogue(ags, gates_data):
+    """Les agents et ce qu'on peut lancer pour chacun : les workflows que la page relance sans saisie (gates.workflows)
+    et ceux qui demandent une valeur (gates.launchable, un champ par variable) ; relaunch.py revérifie au lancement."""
+    plain = {w["wf"]: w for w in gates_data.get("workflows") or [] if not w.get("bureau")}
+    asked = {w["wf"]: w for w in gates_data.get("launchable") or []}
+    out = []
+    for a in ags:
+        wfs = []
+        for wid in list(plain) + [w for w in asked if w not in plain]:
+            if owner(wid, [a]):
+                w = asked.get(wid) or plain[wid]
+                wfs.append({"id": wid, "n": str(w.get("name") or "")[:60], **({"v": [field(v) for v in w.get("vars") or []]} if wid in asked else {})})
+        out.append({"k": a["k"], "n": a["n"], "r": a["r"], "s": a["s"], "w": wfs})
+    return {"t": "catalogue", "agents": out}
+
+
+ACTIVE = ("Running", "WaitingApproval", "Pending", "WaitingQuota")
+
+
+def statuses(ags, workflows, gates):
+    """L'état de chaque agent d'après le dernier run de ses workflows : wait (une gate l'attend), run (il travaille,
+    avec de quoi l'arrêter), fail (son dernier run a échoué), idle."""
+    waiting = {g["wf"] for g in gates}
+    out = []
+    for a in ags:
+        mine = sorted((w for w in workflows if owner(w.get("id"), [a])),
+                      key=lambda w: str((w.get("last_run") or {}).get("started_at") or ""), reverse=True)
+        st, cur = ("wait" if any(owner(w, [a]) for w in waiting) else "idle"), None
+        for w in ([] if st == "wait" else mine):
+            lr = w.get("last_run") or {}
+            if w["id"] in waiting or lr.get("status") == "WaitingApproval":
+                st = "wait"
+                break
+            if lr.get("status") in ACTIVE and cur is None:
+                st, cur = "run", {"wf": w["id"], "id": lr.get("id"), "n": str(w.get("name") or "")[:60], "at": lr.get("started_at")}
+        if st == "idle" and mine and (mine[0].get("last_run") or {}).get("status") == "Failed":
+            st = "fail"  # seul le dernier run compte : un échec réparé depuis ne reste pas rouge
+        last = max((str((w.get("last_run") or {}).get("finished_at") or "") for w in mine), default="")
+        out.append({"k": a["k"], "st": st, **({"run": cur} if st == "run" and cur else {}), **({"last": last} if last else {})})
+    return out
+
+
+def state(ags, workflows, gates_data, quota_blocked):
+    """L'état du Bureau lu par l'appli : agents, gates (haut de carte), questions."""
+    gates = gates_data.get("gates") or []
+    gs = []
+    for g in gates:
+        a = owner(g.get("wf"), ags)
+        gs.append({"run": g["run"], "wf": g["wf"], "n": str(g.get("wf_name") or "")[:60], "a": a["k"] if a else None,
+                   "since": g.get("since"), **card(g.get("message"))})
+    qs = []
+    for q in gates_data.get("questions") or []:
+        form = bool(q.get("items"))
+        qs.append({"id": q["id"], "t": str(q.get("title") or "")[:60], "q": str(q.get("question") or "")[:240],
+                   "since": q.get("since"), "form": 1 if form or q.get("multiple") else 0,
+                   "o": [{"id": o["id"], "l": str(o.get("label") or o["id"])[:40]} for o in (q.get("options") or [])[:6]]})
+    return {"t": "etat", "agents": statuses(ags, workflows, gates), "gates": gs, "qs": qs, **({"quota": 1} if quota_blocked else {})}
+
+
+def fit(obj):
+    """Ramène un message sous MAX_BYTES : on coupe d'abord le détail (essentiel, placeholders), puis les listes."""
+    def size(o):
+        return len(canon(o).encode())
+    if size(obj) <= MAX_BYTES:
+        return obj
+    o = _json.loads(canon(obj))
+    for g in o.get("gates") or []:
+        g["ess"] = g.get("ess", [])[:1]
+    for a in o.get("agents") or []:
+        for w in a.get("w") or []:
+            for v in w.get("v") or []:
+                v.pop("placeholder", None)
+                v.pop("pattern", None)
+    for key in ("qs", "gates"):
+        while size(o) > MAX_BYTES and len(o.get(key) or []) > 1:
+            o[key].pop()
+            o["cut"] = 1
+    for a in o.get("agents") or []:
+        if size(o) <= MAX_BYTES:
+            break
+        for w in a.get("w") or []:
+            if "v" in w:
+                w["v"] = "trop"
+    return o
+
+
+def label(cmd, gates_data):
+    """Ce que fait une commande, en clair (notification de retour)."""
+    a = cmd.get("a") or {}
+    c = cmd.get("c")
+    if c == "gate":
+        g = next((g for g in gates_data.get("gates") or [] if g.get("run") == a.get("run")), {})
+        what = {"approve": "✅ Oui", "reject": "⛔ Non", "request_changes": "✏️ Changements"}.get(a.get("d"), "?")
+        return f"{what} · {card(g.get('message')).get('ref') or g.get('wf_name') or 'gate'}"
+    if c == "answer":
+        return "💬 Réponse envoyée à la question"
+    if c == "launch":
+        return "▶ Lancement demandé"
+    if c == "stop":
+        return "■ Arrêt demandé"
+    return c or "?"

@@ -1,0 +1,36 @@
+// Bureau de poche, côté appli (poche/app.js) : la signature doit être celle que vérifie workflows/_poche.py.
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('node:path');
+const {canon, sign, readState, params, decor} = require(path.join(__dirname, '..', 'poche', 'app.js'));
+
+test('canon : clés triées, sans espace, unicode tel quel (comme Python)', () => {
+  assert.strictEqual(canon({b: 1, a: {'é': '✅', c: [1, 'x']}}), '{"a":{"c":[1,"x"],"é":"✅"},"b":1}');
+});
+
+test('signature identique à celle de _poche.signature (tests/test_poche.py)', async () => {
+  const s = await sign('k', {c: 'stop', a: {run: 'r', m: 'é✅'}, exp: 5, n: 'abcdefgh'});
+  assert.strictEqual(s.s, '1ed7a68fd58a80401ccb0666f9007a1c631f2cc3ee4efc5241c907535a36d99f');
+});
+
+test('readState garde le dernier état et le dernier catalogue', () => {
+  const line = (id, title, v) => JSON.stringify({id, event: 'message', title, message: JSON.stringify(v)});
+  const text = [line('a', 'etat', {t: 'etat', at: 1, gates: []}), line('b', 'catalogue', {t: 'catalogue', at: 1, agents: []}),
+    line('c', 'etat', {t: 'etat', at: 2, gates: [{run: 'r'}]}), '{"event":"open"}', 'pas du json',
+    line('d', 'etat', {t: 'autre', at: 9})].join('\n');
+  const st = readState(text, null);
+  assert.strictEqual(st.etat.at, 2);
+  assert.strictEqual(st.catalogue.t, 'catalogue');
+  assert.strictEqual(st.last, 'd');
+  const next = readState('', st);  // rien de neuf : l'état d'avant reste
+  assert.strictEqual(next.etat.at, 2);
+});
+
+test('params : la ligne de relaunch.py, sans « ; » ni retour à la ligne dans une valeur', () => {
+  assert.strictEqual(params([{name: 'pr'}, {name: 'note'}], {pr: '412', note: 'a ; b\nc'}), 'pr=412 ; note=a b c');
+});
+
+test('decor : une bulle par état, repos par défaut', () => {
+  assert.strictEqual(decor('wait').b, '✋');
+  assert.strictEqual(decor('inconnu').b, 'z');
+});
