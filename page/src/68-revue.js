@@ -210,7 +210,7 @@ function rvfDraw(now,people){
   atHitRd('postees',RVF.basket.x-44,RVF.basket.y-34,88,66,{});
   // la salle d'attente, en bas de la revue : une chaise par auteur qui attend (cinq au moins)
   const nch=Math.max(5,Object.values(M.who).filter(h=>h.spot.k==='chair').length);
-  rdLate(people,()=>{for(let k=0;k<Math.min(nch,7);k++){const q=rvfChair(k);R(ctx,q.x-12,q.y-26,24,12,'#7a8296');R(ctx,q.x-12,q.y-14,24,6,'#5d6370');R(ctx,q.x-10,q.y-8,3,8,'#3a3d45');R(ctx,q.x+7,q.y-8,3,8,'#3a3d45');}
+  rdLate(people,()=>{for(let k=0;k<Math.min(nch,7);k++){const q=rvfChair(k);tuile(ctx,'chair',4,46,24,18,q.x-12,q.y-26);R(ctx,q.x-10,q.y-8,3,8,'#3a3d45');R(ctx,q.x+7,q.y-8,3,8,'#3a3d45');} // chaises LPC sur pieds
     atPill('🪑 SALLE D\'ATTENTE',rvfChair(2).x,rvfChair(0).y+22,'#5a4636','#fff',`bold 12px ${FONT_MONO}`);},rvfChair(0).y-30);
   // Bernard et son transpalette
   if(M.bern){const B=M.bern;rvfJack(people,B,now);rvfPerson(people,atBernard(B.w.pos,B.w.dir,B.w.moving),B.w.pos,B.w.dir,B.w.moving,now);}

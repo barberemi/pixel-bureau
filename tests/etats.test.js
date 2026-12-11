@@ -34,7 +34,7 @@ const DECOR = {
   supportScreen: 'l\'écran Support du boss', CLOTH_COLORS: 'les couleurs de vêtements de l\'éditeur', ETAGES: 'la couleur d\'un étage (onglets, TV)',
   atBossDesk: 'le bureau du boss (étages)', rdShelf: 'les livres des bibliothèques', rdStrand: 'le fil rouge du liège', rdSheet: 'le tampon rouge',
   palpRoom: 'les voyants affolés de la baie foudroyée (Palpatine)', palpSparks: 'les étincelles qui refroidissent (Palpatine)',
-  PIX: 'les petits dessins des fêtes (l\'œil de l\'araignée)',
+  PIX: 'les petits dessins des fêtes (l\'œil de l\'araignée)', atCafeMachine: 'la tasse rouge du café (1er)', csDesk: 'les dossiers d\'appels de la bannette (-1)',
 };
 const scopeOf = (L, i) => {
   for (let j = i; j >= 0; j--) {

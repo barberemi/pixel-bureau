@@ -137,11 +137,11 @@ const rvFait=run=>{const f=REDACTION&&REDACTION.revue&&(REDACTION.revue.fait||{}
 const rdFait=t=>t&&t.fait&&faNear(REDACTION)?t.fait:null;
 // ---------- décor ----------
 const RD_T=AT_TS;
-function rdBackground(){
+function rdBackground(){ // parquet de la rédaction, carreaux du couloir et de la revue, mur en lambris, cloisons bordées de bois
   const T=RD_T, H=RD_ROWS, d0=RD_HY-1.25, d1=RD_HY+1.25, c=document.createElement('canvas');c.width=AT_W;c.height=H*T;const g=c.getContext('2d');
   for(let y=0;y<H;y++)for(let x=0;x<AT_W/T;x++)drawFloor(g,x,y,x<RD_X1?'wood':x<RD_VX?'tiles':'carpet');
-  R(g,0,0,AT_W,T,'#4b4a52');R(g,0,T,AT_W,8,'#efe9dc');R(g,0,T+8,AT_W,24,'#d9d2c3');R(g,0,T+28,AT_W,4,'#a99f8c');
-  for(const x of [RD_X1,RD_VX]){R(g,x*T-3,2*T,6,(d0-2)*T,'#7d776c');R(g,x*T-3,d1*T,6,(H-d1)*T,'#7d776c');}
+  floorWall(g,H);
+  for(const x of [RD_X1,RD_VX])for(const [y0,y1] of [[2*T,d0*T],[d1*T,H*T]])wallV(g,x*T,y0,y1);
   for(const x of [RD_X1,RD_VX])woodDoor(g,x*T-6,d0*T,12,2.5*T,2,true); // les portes de la rédaction et de la revue, sur le palier
   return c;
 }
@@ -165,9 +165,9 @@ function rdAgent(people,k,x,y,s,o,now){
   if(s==='run'){const gl=ctx.createRadialGradient(x,y-24,4,x,y-24,46);gl.addColorStop(0,'rgba(255,246,190,.6)');gl.addColorStop(1,'rgba(255,246,190,0)');ctx.fillStyle=gl;ctx.fillRect(x-48,y-72,96,96);RD_LIT.push({x,y});}
   people.push([a,null,false,after]);
 }
-function rdShelf(x,y,label,lit){R(ctx,x,y,84,74,'#6b4a2e');[4,40].forEach(dy=>{R(ctx,x+4,y+dy,76,30,'#3a2a1e');['#d0392b','#2f6fd6','#e0a020','#3fbf6a','#9b6fe0','#e8e2d0'].forEach((c,k)=>R(ctx,x+7+k*12,y+dy+3,10,26,c));});
-  if(!lit){ctx.fillStyle='rgba(30,26,22,.35)';ctx.fillRect(x,y,84,74);}
-  atPill('📚 '+label,x+42,y+88,lit?'#2f6fd6':'#f4efe4',lit?'#fff':'#6a6050',`bold 12px ${FONT_UI}`);}
+function rdShelf(x,y,label,lit){tuile(ctx,'cabinet',64,101,32,59,x+10,y+3);tuile(ctx,'cabinet',96,101,32,59,x+42,y+3); // deux bibliothèques LPC
+  if(!lit){ctx.fillStyle='rgba(30,26,22,.35)';ctx.fillRect(x+10,y+3,64,59);}
+  atPill('📚 '+label,x+42,y+76,lit?'#2f6fd6':'#f4efe4',lit?'#fff':'#6a6050',`bold 12px ${FONT_UI}`);}
 // les bibliothèques : les composants de l'équipe (jira.create.components du pack ou de la config), sinon ceux de la démo
 const rdShelves=t=>{const own=[...((t&&t.composants)||[])], base=[...((CFG.redaction_shelves||[]).length?CFG.redaction_shelves:RD_SH0)].slice(0,4);for(const c of own)if(!base.includes(c))base.splice(base.length-1,0,c);return [...base.slice(0,4),'autres'];};
 // le texte coupé (…) pour tenir en w px dans la police donnée
@@ -211,7 +211,7 @@ function rdWant(t,G,now,rnd){
 }
 // le boss : une intention arrive, il va l'épingler au liège ; un ticket tamponné, il le porte à Jira. Un trajet à la fois.
 // à Jira : il s'arrête au-dessus de la boîte, tournée vers elle (en bas du plan)
-const RD_SOFA=RDP(2.5,19), RD_UP=RDP(13.6,16.5), RD_TRIP={intro:[RD_DESK,RD_UP,RDP(14.4,16.5),RDP(14.4,RD_AL),RDP(1.15,RD_AL),RDP(1.15,9.2)],jira:[RD_DESK,RD_UP,RDP(14.6,16.5),RDP(14.6,18.6)]};
+const RD_SOFA=RDP(2.3,19), RD_UP=RDP(13.6,16.5), RD_TRIP={intro:[RD_DESK,RD_UP,RDP(14.4,16.5),RDP(14.4,RD_AL),RDP(1.15,RD_AL),RDP(1.15,9.2)],jira:[RD_DESK,RD_UP,RDP(14.6,16.5),RDP(14.6,18.6)]};
 function rdJobs(t,now,dt){
   const M=RD_LV, boost=walkBoost();
   if(t&&!M.seen.has(t.run)){M.seen.add(t.run);if(!M.fresh&&!REDUCED_MOTION){M.gate.add(t.run);M.jobs.push({kind:'intro',run:t.run});}}
@@ -232,6 +232,9 @@ function rdRoom(now,people){
   const M=RD_LV, t0=rdTable();
   if(t0&&M.run!==t0.run){if(M.run!=null)M.fresh=true;M.run=t0.run;} // une autre intention choisie au liège : tout se pose
   const t=t0&&M.gate.has(t0.run)?null:t0, G=rdGeo(t0), T=G.T, {shelves,sw,sh0,lit,tx,ty,rech,red,cri}=G; // t : l'intention, une fois épinglée
+  {const x0=Math.round(tx-4.5*T), z=Math.round(ty-37); // la table des tickets, en planches LPC (assez haute pour les fiches T1 à T3)
+    const row=(sy,h,dy)=>{tuile(ctx,'tabler',8,sy,16,h,x0,dy);for(let i=0;i<8;i++)tuile(ctx,'tabler',24,sy,32,h,x0+16+i*32,dy);tuile(ctx,'tabler',72,sy,16,h,x0+272,dy);};
+    row(22,8,z);for(let k=0;k<4;k++)row(30,14,z+8+k*14);row(44,20,z+64);}
   shelves.forEach((n,k)=>rdShelf(sh0+k*sw,2.3*T,n,!!t&&(lit.has(n)||n==='autres'&&[...lit].some(c=>!shelves.includes(c)))));
   const S=RD_CORK, pinning=t0&&!t&&M.job&&M.job.kind==='intro'&&M.job.ph==='act';
   R(ctx,S.x-24,S.y-52,48,46,'#7a5a3c');R(ctx,S.x-20,S.y-48,40,38,'#c9a26a');if(t||pinning){R(ctx,S.x-14,S.y-42,26,22,'#f7e07a');for(let l=0;l<3;l++)R(ctx,S.x-10,S.y-36+l*5,18,2,'rgba(0,0,0,.3)');}
@@ -241,7 +244,7 @@ function rdRoom(now,people){
     if(others.length)atPill('+ '+plural(others.length,'autre intention','autres intentions')+' : clic sur le liège',S.x+70,S.y+28,'#5d6370','#fff',`bold 12px ${FONT_UI}`);},1e6);
   const p=t?t.poste:null, st=k=>!t?'idle':k===p?'run':RD_POSTES.findIndex(x=>x.k===k)<RD_POSTES.findIndex(x=>x.k===p)?'ok':'wait';
   const tks=((t&&t.tickets)||[]).map(x=>M.pend[t.run+':'+x.i]?{...x,etat:'gate'}:x); // le ticket que le boss porte n'est pas encore dans Jira
-  rdLate(people,()=>{R(ctx,tx-4.4*T,ty-.9*T,8.8*T,1.8*T,'#7a5a3c');R(ctx,tx-4.4*T,ty-.9*T,8.8*T,6,'#94704c');R(ctx,tx-4.2*T,ty+.9*T,6,10,'#4a3424');R(ctx,tx+4.2*T-6,ty+.9*T,6,10,'#4a3424');
+  rdLate(people,()=>{
     tks.slice(0,4).forEach((x,k)=>{const sx=tx+(-2.6+k*1.3)*T;R(ctx,sx-12,ty-15,24,30,'#fbfbf6');R(ctx,sx-12,ty-15,24,4,RD_TK[x.etat]?RD_TK[x.etat][0]:'#2f6fd6');for(let l=0;l<4;l++)R(ctx,sx-8,ty-6+l*5,16,2,'#b8b2a4');atPill('T'+(k+1),sx+12,ty-14,'#0b2a4a','#fff',`bold 12px ${FONT_MONO}`);});
     if(tks.length>4)atPill('+'+(tks.length-4),tx+2.6*T,ty,'#0b2a4a','#fff',`bold 12px ${FONT_MONO}`);
     if(t&&t.tour>1){const s='↺ critique → rédaction · tour '+t.tour+'/3';ctx.font=`bold 12px ${FONT_UI}`;
@@ -328,9 +331,10 @@ function rdBoss(people,tks,now){
     RD_LIT.push(p);atHitRd('boss',p.x-16,p.y-56,32,60,{});}
   else if(boss){people.push([withFloorSprite(atSeatedBoss(boss,x,y,g?'gate':'idle'),boss,'redaction_sprite'),null,false,()=>desk(false)]);RD_LIT.push({x,y});atHitRd('boss',x-16,y-60,32,60,{});}
   else rdLate(people,()=>desk(false),y);
-  // calé à droite contre le mur du couloir : à gauche, le tableau des tickets du jour
-  ctx.font=`bold 12px ${FONT_UI}`;const tp='✋ le tampon : tu valides, puis ils partent un par un', tw=ctx.measureText(tp).width+10;
-  rdLate(people,()=>atPill(tp,Math.min(x+10,RD_X1*RD_T-8-tw/2),y+28,g?WAIT_BG:'#f4efe4',g?WAIT_INK:'#3a3530',`bold 12px ${FONT_UI}`),y);
+  // sous le bureau (sa plaque reste visible), entre le canapé et la boîte Jira : bord droit à 114 px du mur du couloir
+  const tf=`bold 12px ${FONT_UI}`, tp='✋ tampon : tu valides, ils partent un à un', r=RD_X1*RD_T-114;
+  ctx.font=tf;const tw=ctx.measureText(tp).width+10;
+  rdLate(people,()=>atPill(tp,r-tw/2,y+40,g?WAIT_BG:'#f4efe4',g?WAIT_INK:'#3a3530',tf),y);
 }
 // un banc comme au 1er : ceux qui ne travaillent pas s'y assoient (descendus dans l'assise, qui leur cache les jambes)
 function rdBench(people,x,y,ks,hat){atSofa(x,y);ks.forEach((k,j)=>{const a=atWorker(k,x+(j?22:-22),y+9,'down',false,'',null);if(!a)return;a._st={st:'idle'};a.pose='stand';a.coiffe=true;

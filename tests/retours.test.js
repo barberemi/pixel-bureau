@@ -148,13 +148,15 @@ test("le boss du couloir : assis au bureau du RDC quand rien ne l'attend, debout
   assert.equal(J('__b.pop().tile'), null, 'une PR attend : il est debout à la barrière');
 });
 
-test("les portes des bureaux : la porte en bois de l'entrée du RDC, sur le couloir (comme au 2e)", () => {
+test("les portes des bureaux : au 3e, une porte ouverte par bureau sur le couloir ; au 2e, les portes en bois du palier", () => {
   const {p, J} = page();
-  p.run(`var __d = []; var __ad = woodDoor; woodDoor = (...a) => { __d.push(a.slice(1)); return __ad(...a); }; rtBackground(); rdBackground(); woodDoor = __ad;`);
-  const d = J('__d'), T = J('AT_TS');
-  assert.equal(d.length, 5, 'une par bureau du 3e, deux au 2e');
-  for (const [x, y, w, h, n, vert] of d.slice(0, 3)) { assert.deepEqual([w, n, vert], [2 * T, 2, false]); assert.ok(h >= 8); }
-  for (const [, , w, h, n, vert] of d.slice(3)) assert.deepEqual([w, h, n, vert], [12, 2.5 * T, 2, true]);
+  p.run(`var __d = [], __r = []; var __ad = woodDoor, __ar = rtDoor; woodDoor = (...a) => { __d.push(a.slice(1)); return __ad(...a); };
+    rtDoor = (...a) => { __r.push(a.slice(1)); return __ar(...a); }; rtBackground(); rdBackground(); woodDoor = __ad; rtDoor = __ar;`);
+  const d = J('__d'), r = J('__r'), T = J('AT_TS'), yb = J('RT_G[0].y0+RT_G[0].h');
+  assert.equal(r.length, 3, 'une par bureau du 3e');
+  for (const [, y, w] of r) assert.deepEqual([y, w], [yb - 8, 2 * T], 'dans le mur du bas, sur le couloir, deux cases de large');
+  assert.equal(d.length, 2, 'deux au 2e');
+  for (const [, , w, h, n, vert] of d) assert.deepEqual([w, h, n, vert], [12, 2.5 * T, 2, true]);
 });
 
 test("comme au 1er : les fenêtres au ciel de l'heure aux 2e et 3e ; le titre de chaque étage, RDC compris, au même endroit", () => {

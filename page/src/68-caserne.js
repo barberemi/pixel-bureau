@@ -164,32 +164,55 @@ function csGeo(b){
 }
 const CS_G=[0,1,2].map(csGeo);
 // ---------- décor ----------
-function csBackground(){ // sous-sol : murs de béton, tuyaux au plafond, sol de garage devant les baies, parquet de la salle de garde
-  const c=document.createElement('canvas'), H_=CS_ROWS*AT_TS;c.width=AT_W;c.height=H_;const g=c.getContext('2d'), T=AT_TS;
-  for(let y=0;y<CS_ROWS;y++)for(let x=0;x<AT_W/T;x++)drawFloor(g,x,y,x>=CS_GX?'wood':'tiles');
-  R(g,0,0,AT_W,T,'#3a3940');R(g,0,T,AT_W,8,'#c9c4b8');R(g,0,T+8,AT_W,24,'#a9a397');R(g,0,T+28,AT_W,4,'#7d776c');
-  R(g,0,T+2,AT_W,4,'#6a6f78');R(g,0,T+2,AT_W,1,'#8a909a');for(let x=2;x<AT_W/T;x+=6)R(g,x*T,T,6,8,'#4a4f58'); // tuyaux et colliers
-  R(g,CS_GX*T-4,2*T,4,CS_LANE-1.4*T-2*T,'#7d776c');if(CS_LANE+.6*T<H_)R(g,CS_GX*T-4,CS_LANE+.6*T,4,H_-CS_LANE-.6*T,'#7d776c'); // la salle de garde, séparée par un muret ouvert sur l'allée
+function csBackground(){ // sous-sol : sol de garage en carreaux béton, parquet de la salle de garde, mur en parpaings et tuyaux, muret
+  const T=AT_TS, H_=CS_ROWS*T, c=document.createElement('canvas');c.width=AT_W;c.height=H_;const g=c.getContext('2d');
+  for(let y=0;y<CS_ROWS;y++)for(let x=0;x<AT_W/T;x++){if(x>=CS_GX)drawFloor(g,x,y,'wood');else g.drawImage(recolor('tile',64,32,(x+y)%2?'#b4b0a7':'#aeaaa1',.3),x*T,y*T);}
+  for(let i=0;i<6;i++)R(g,0,2*T+i,AT_W,1,`rgba(10,8,6,${(.34-i*.05).toFixed(2)})`);
+  R(g,0,0,AT_W,T,'#26252a');R(g,0,T-3,AT_W,3,'#4a4950');
+  for(let r=0;r<4;r++)for(let x=-(r%2)*16;x<AT_W;x+=32){const y=T+r*8;R(g,x,y,31,7,r%2?'#a29d92':'#aaa59a');R(g,x,y,31,1,'#bcb7ac');} // parpaings
+  R(g,0,2*T-3,AT_W,3,'#6d685f');
+  R(g,0,T+2,AT_W,4,'#6a6f78');R(g,0,T+2,AT_W,1,'#8a909a');R(g,0,T+5,AT_W,1,'#4a4f58');for(let x=2;x<AT_W/T;x+=6)R(g,x*T,T,6,8,'#4a4f58'); // tuyaux et colliers
+  const px=CS_GX*T, seg=(y0,y1)=>{if(y1<=y0)return;for(let i=0;i<4;i++)R(g,px+5+i,y0,1,y1-y0,`rgba(10,8,6,${(.22-i*.05).toFixed(2)})`); // le muret, ouvert sur l'allée
+    R(g,px-9,y0,14,y1-y0,'#6d685f');R(g,px-9,y0,2,y1-y0,'#9a958a');R(g,px+3,y0,2,y1-y0,'#4e4a44');R(g,px-9,y0,14,2,'#9a958a');};
+  seg(2*T,CS_LANE-1.4*T);seg(CS_LANE+.6*T,H_);
   for(let b=0;b<CS_BAYS;b++){const z=CS_G[b];g.save();g.strokeStyle='#f2c230';g.lineWidth=3;g.setLineDash([12,7]);g.strokeRect(z.x0+4,CS_Z0*T,z.w-8,(CS_Z1-CS_Z0)*T);g.restore();
     for(let k=0;k<6;k++)R(g,z.cx-2.5*T+k*T,(CS_Z1+.25)*T,T*.55,6,k%2?'#1c1c1c':'#f2c230');} // bande devant la baie
   return c;
 }
 let CS_BG=null;
-function csDoorBack(z,b){const d=z.door;R(ctx,d.x-6,d.y-6,d.w+12,d.h+6,'#5a3a2a');R(ctx,d.x,d.y,d.w,d.h,'#1f1b18');
-  atPill('BAIE '+(b+1),z.cx,d.y-12,'#5a3a2a','#fff',`bold 12px ${FONT_MONO}`);}
+function csDoorBack(z,b){ // la baie : encadrement béton, cadre acier, seuil balisé
+  const d=z.door, x=Math.round(d.x), y=Math.round(d.y), w=Math.round(d.w), h=Math.round(d.h);
+  R(ctx,x-8,y-8,w+16,h+8,'#5d5a54');R(ctx,x-8,y-8,w+16,2,'#8a857a');R(ctx,x-8,y-8,2,h+8,'#8a857a');R(ctx,x+w+6,y-8,2,h+8,'#3e3b36'); // encadrement béton
+  R(ctx,x-3,y-3,w+6,h+3,'#3a3f48');R(ctx,x-3,y-3,w+6,1,'#6a707a');R(ctx,x,y,w,h,'#15130f');R(ctx,x,y,w,6,'#0c0b09');          // cadre acier, fond de la baie
+  for(let k=0;k*12<w;k++)R(ctx,x+k*12,y+h,Math.min(12,w-k*12),4,k%2?'#1c1c1c':'#f2c230');                                    // seuil balisé
+  atPill('BAIE '+(b+1),z.cx,y-14,'#5a3a2a','#fff',`bold 12px ${FONT_MONO}`);
+}
 function csCurtain(z,k){ // rideau de la baie : k = part fermée (1 fermé) ; il descend au pixel près, lame après lame
-  const d=z.door, h=Math.round(d.h*k);if(h<=0)return;
-  ctx.save();ctx.beginPath();ctx.rect(d.x,d.y,d.w,h);ctx.clip();
-  const off=h-Math.ceil(h/10)*10;for(let l=0;l*10<h+10;l++)R(ctx,d.x,d.y+off+l*10,d.w,9,l%2?'#c8323a':'#b02a32');ctx.restore();
-  R(ctx,d.x,d.y+h-2,d.w,3,'#7a1a20');
+  const d=z.door, x=Math.round(d.x), y=Math.round(d.y), w=Math.round(d.w), h=Math.round(d.h*k);if(h<=0)return;
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  const off=h-Math.ceil(h/10)*10;
+  for(let l=0;l*10<h+10;l++){const yy=y+off+l*10;R(ctx,x,yy,w,10,'#b8303a');R(ctx,x,yy,w,2,'#d65a5f');R(ctx,x,yy+8,w,2,'#7e1c24');
+    if(l===4)for(let q=0;q<5;q++)R(ctx,x+w*(q+.5)/5-10,yy+3,20,4,'#2a3a48');}                                                  // lucarnes
+  R(ctx,x,y,4,h,'rgba(0,0,0,.25)');R(ctx,x+w-4,y,4,h,'rgba(0,0,0,.25)');ctx.restore();
+  R(ctx,x,y+h-5,w,5,'#4a4f58');R(ctx,x,y+h-5,w,1,'#7a808a');R(ctx,x+w/2-10,y+h-3,20,2,'#c8ccd2');
 }
 function csTruck(x,y,light,now,s){ // camion de pompier vu de côté, cabine à droite ; s : échelle
   ctx.save();ctx.translate(x,y);ctx.scale(s,s);
-  R(ctx,-70,-56,140,50,'#d0392b');R(ctx,-70,-56,140,6,'#e85a4a');R(ctx,30,-80,40,26,'#d0392b');R(ctx,36,-76,28,16,'#9fd4ff');
-  R(ctx,-64,-46,90,8,'#f2f2f2');R(ctx,-64,-30,90,4,'#f2d22a');for(let k=0;k<6;k++)R(ctx,-60+k*14,-70,4,14,'#bfbfbf');R(ctx,-64,-72,94,3,'#bfbfbf');
-  R(ctx,-70,-20,10,10,'#a82a20');R(ctx,-68,-18,6,6,'#c9cfd6'); // le raccord du tuyau, à l'arrière
-  for(const wx of [-46,40]){ctx.fillStyle='#1c1c1c';ctx.beginPath();ctx.arc(wx,-4,12,0,7);ctx.fill();ctx.fillStyle='#8a8a8a';ctx.beginPath();ctx.arc(wx,-4,5,0,7);ctx.fill();}
-  if(light){const on=REDUCED_MOTION||Math.floor(now/250)%2;R(ctx,40,-86,12,6,on?'#3a8bff':'#ff3a3a');R(ctx,54,-86,12,6,on?'#ff3a3a':'#3a8bff');}
+  R(ctx,-72,-4,146,6,'rgba(0,0,0,.35)');                                                            // ombre
+  R(ctx,-70,-56,140,50,'#c8302a');R(ctx,-70,-56,140,3,'#ea5a4c');R(ctx,-70,-53,140,2,'#d8443a');R(ctx,-70,-12,140,6,'#9a2220');
+  R(ctx,30,-82,40,28,'#c8302a');R(ctx,30,-82,40,3,'#ea5a4c');R(ctx,68,-82,2,28,'#9a2220');          // cabine
+  R(ctx,36,-77,28,17,'#9fd4ff');R(ctx,36,-77,28,2,'#d8f0ff');for(let k=0;k<6;k++)R(ctx,40+k*2,-75+k*2,2,2,'#e8f8ff'); // pare-brise et reflet
+  R(ctx,30,-60,40,1,'#9a2220');R(ctx,48,-52,1,40,'#9a2220');R(ctx,52,-46,6,2,'#3a3a3e');            // portière, poignée
+  R(ctx,70,-50,4,40,'#3a3a3e');R(ctx,70,-50,4,1,'#6a6a70');R(ctx,66,-24,6,5,'#fff6c0');R(ctx,66,-24,6,1,'#fff');R(ctx,70,-72,4,10,'#2a2a2e'); // pare-chocs, phare, rétro
+  for(const [a,b] of [[-64,-36],[-32,-4],[0,26]]){R(ctx,a,-50,b-a,24,'#8c949e');for(let l=0;l<6;l++)R(ctx,a+1,-49+l*4,b-a-2,3,l%2?'#aab2bc':'#c9cfd6');R(ctx,a,-50,b-a,1,'#5a6068');R(ctx,(a+b)/2-3,-28,6,2,'#3a3a3e');} // coffres à rideaux
+  for(let k=0;k<17;k++)R(ctx,-70+k*8+(k%2?0:0),-20,8,4,k%2?'#f2d22a':'#d0392b');R(ctx,-70,-21,140,1,'#7a1a18');  // bande réfléchissante
+  R(ctx,-66,-74,96,3,'#9a9a9a');R(ctx,-66,-66,96,2,'#9a9a9a');for(let k=0;k<12;k++)R(ctx,-64+k*8,-73,2,9,'#bfbfbf');R(ctx,-66,-75,96,1,'#dcdcdc'); // échelle
+  R(ctx,-60,-64,3,8,'#6a6a70');R(ctx,24,-64,3,8,'#6a6a70');                                         // supports
+  R(ctx,-70,-24,10,10,'#7a1a18');R(ctx,-68,-22,6,6,'#c9cfd6');R(ctx,-67,-21,2,2,'#fff');            // raccord du tuyau
+  for(const wx of [-46,40]){ctx.fillStyle='#3a1a18';ctx.fillRect(wx-15,-16,30,10);ctx.fillStyle='#161616';ctx.beginPath();ctx.arc(wx,-4,12,0,7);ctx.fill();
+    ctx.fillStyle='#2a2a2a';ctx.beginPath();ctx.arc(wx,-4,9,0,7);ctx.fill();ctx.fillStyle='#a8a8a8';ctx.beginPath();ctx.arc(wx,-4,5,0,7);ctx.fill();R(ctx,wx-1,-5,2,2,'#5a5a5a');}
+  if(light){const on=REDUCED_MOTION||Math.floor(now/250)%2;R(ctx,38,-88,30,7,'#2a2a2e');R(ctx,40,-87,12,5,on?'#3a8bff':'#1a3a7a');R(ctx,54,-87,12,5,on?'#7a1a1a':'#ff3a3a');}
+  else{R(ctx,38,-88,30,7,'#2a2a2e');R(ctx,40,-87,12,5,'#1a3a7a');R(ctx,54,-87,12,5,'#7a1a1a');}
   ctx.restore();
 }
 // casque F1 des sapeurs-pompiers français, posé bas (chromé, crête, visière dorée, couvre-nuque) et bandes de la veste ;
@@ -295,23 +318,42 @@ function csBoard(slots,now){ // le tableau des interventions, au mur de la salle
   if(n){const on=REDUCED_MOTION||Math.floor(now/400)%2;ctx.fillStyle=on?'#ff4a3a':'#6a1a14';ctx.beginPath();ctx.arc(x+w-14,y+9,6,0,7);ctx.fill();}
   atHitCs('board',x,y,w,h,{});
 }
-function csLockers(x,y,n){for(let k=0;k<n;k++){R(ctx,x+k*26,y,24,62,'#b8402e');R(ctx,x+k*26+2,y+2,20,58,'#cf5a42');R(ctx,x+k*26+16,y+28,3,8,'#e8e2d0');for(let l=0;l<3;l++)R(ctx,x+k*26+5,y+6+l*4,14,2,'#9a3020');}}
+function csLockers(x,y,n){ // casiers rouges : relief, aérations, étiquette, poignée, rivets
+  x=Math.round(x);y=Math.round(y);R(ctx,x-2,y+62,n*26+2,4,'rgba(10,8,6,.3)');
+  for(let k=0;k<n;k++){const lx=x+k*26;R(ctx,lx,y,24,62,'#8e2a20');R(ctx,lx+1,y+1,22,60,'#c0402f');R(ctx,lx+1,y+1,2,60,'#d8604a');R(ctx,lx+20,y+1,3,60,'#9a3224');
+    R(ctx,lx+1,y+1,22,3,'#d8604a');for(let l=0;l<3;l++){R(ctx,lx+6,y+8+l*4,12,2,'#7a2218');R(ctx,lx+6,y+8+l*4,12,1,'#5a160f');}        // aérations
+    R(ctx,lx+7,y+22,10,5,'#e8e2d0');R(ctx,lx+8,y+23,8,1,'#8a8478');R(ctx,lx+17,y+30,3,9,'#d8d4cc');R(ctx,lx+17,y+30,1,9,'#fff');        // étiquette, poignée
+    for(const ry of [y+4,y+56])for(const rx of [lx+4,lx+19])R(ctx,rx,ry,1,1,'#f0a090');}
+}
 function csPole(){const {x,y0,y1}=CS_POLE;ctx.fillStyle='#1c1c1c';ctx.beginPath();ctx.ellipse(x,y0,24,9,0,0,7);ctx.fill();ctx.fillStyle='#3a3530';ctx.beginPath();ctx.ellipse(x,y0,24,9,0,0,Math.PI);ctx.fill();
   R(ctx,x-3,y0,6,y1-y0,'#d9d9d9');R(ctx,x-1,y0,2,y1-y0,'#ffffff');R(ctx,x-20,y1,40,7,'#5a5a5a');R(ctx,x-20,y1,40,2,'#7a7a7a');
   atHitCs('pole',x-24,y0-10,48,y1-y0+18,{});}
-function csCot(x,y,sleeper,k,now){ // lit de camp, et un pompier qui dort (casque posé à côté)
-  R(ctx,x-34,y-10,68,18,'#4a5a3a');R(ctx,x-34,y-10,68,3,'#62744c');R(ctx,x-32,y+8,4,6,'#2a2a2a');R(ctx,x+28,y+8,4,6,'#2a2a2a');
-  if(!sleeper)return;
-  const sk=['#d8a77c','#f1c9a5','#7a4a2e','#e8b98f','#b07a55'][k%5];R(ctx,x-30,y-14,14,10,'#f2efe6');ctx.fillStyle=sk;ctx.beginPath();ctx.arc(x-22,y-14,6,0,7);ctx.fill();
-  R(ctx,x-14,y-16,44,12,'#2b2f45');R(ctx,x-14,y-16,44,3,'#3b4060');
-  ctx.fillStyle='#c9cfd6';ctx.beginPath();ctx.arc(x+40,y+6,6,Math.PI,0);ctx.fill();
-  if(!REDUCED_MOTION){const f=((now/1400)+k*.3)%1;ctx.globalAlpha=1-f;atTxt('z',x-18+f*10,y-26-f*14,'#e8e2d0','bold '+(12+f*4|0)+'px system-ui');ctx.globalAlpha=1;}
+function csCot(x,y,sleeper,k,now){ // lit de camp (cadre tubulaire, toile tendue) ; le soir, un pompier qui dort, son casque posé
+  x=Math.round(x);y=Math.round(y);                                // lit de camp : cadre tubulaire, toile tendue
+  R(ctx,x-34,y+12,68,3,'rgba(10,8,6,.28)');
+  for(const lx of [x-33,x+29])for(const d of [0,3]){R(ctx,lx+d,y+6,1,8,'#5a6068');}R(ctx,x-34,y+12,6,1,'#3a3f48');R(ctx,x+28,y+12,6,1,'#3a3f48');
+  R(ctx,x-35,y-11,70,3,'#7a808a');R(ctx,x-35,y-11,70,1,'#aab0b8');R(ctx,x-35,y+5,70,3,'#5a6068');R(ctx,x-35,y-11,3,19,'#7a808a');R(ctx,x+32,y-11,3,19,'#6a7078');
+  R(ctx,x-32,y-8,64,13,'#55663f');R(ctx,x-32,y-8,64,2,'#6c7f50');R(ctx,x-32,y+3,64,2,'#435232');for(let i=-24;i<32;i+=12)R(ctx,x+i,y-8,1,13,'#4a5a36');
+  if(!sleeper){R(ctx,x-30,y-9,14,9,'#e8e4da');R(ctx,x-30,y-9,14,2,'#fff');R(ctx,x-30,y-1,14,1,'#c8c2b4');                       // oreiller
+    R(ctx,x+8,y-7,22,10,'#2b3150');R(ctx,x+8,y-7,22,2,'#3e4670');R(ctx,x+8,y-2,22,1,'#20253d');return;}                         // couverture pliée
+  const sk=['#d8a77c','#f1c9a5','#7a4a2e','#e8b98f','#b07a55'][k%5], hr=['#2a1a10','#c08a3a','#1a1a1a','#6b4426','#3a2a1a'][k%5];
+  R(ctx,x-31,y-15,15,10,'#e8e4da');R(ctx,x-31,y-15,15,2,'#fff');R(ctx,x-31,y-6,15,1,'#c8c2b4');                                 // oreiller
+  ctx.fillStyle=sk;ctx.beginPath();ctx.arc(x-22,y-13,6,0,7);ctx.fill();ctx.fillStyle=hr;ctx.beginPath();ctx.arc(x-24,y-15,5,Math.PI*.9,Math.PI*1.9);ctx.fill();
+  R(ctx,x-21,y-15,1,1,'#3a2a20');R(ctx,x-19,y-15,1,1,'#3a2a20');                                                               // yeux fermés
+  R(ctx,x-15,y-17,46,14,'#2b3150');R(ctx,x-15,y-17,46,3,'#3e4670');R(ctx,x-15,y-5,46,2,'#20253d');R(ctx,x-15,y-14,3,9,'#e8e4da'); // couverture, drap replié
+  for(let i=0;i<3;i++)R(ctx,x-4+i*12,y-12,6,1,'#353c62');
+  R(ctx,x+35,y+5,12,4,'#8a909a');ctx.fillStyle='#d8dde4';ctx.beginPath();ctx.arc(x+41,y+5,6,Math.PI,0);ctx.fill();R(ctx,x+35,y+2,12,2,'#f2c230');R(ctx,x+38,y-1,3,2,'#fff'); // casque posé
+  if(!REDUCED_MOTION){const f=((now/1400)+k*.3)%1;ctx.globalAlpha=1-f;atTxt('z',x-18+f*10,y-28-f*14,'#e8e2d0','bold '+(12+f*4|0)+'px system-ui');ctx.globalAlpha=1;}
 }
 function csGuard(now,people){ // la garde : aux cartes le jour, sur les lits de camp le soir et le week-end
   const T=AT_TS, {x,y}=CS_TABLE, open=atOpen();
   csLockers(31*T,7.4*T,5);atCoffee(36.2*T,9.4*T);E('🧯',30.9*T,14.3*T,14);
   for(let k=0;k<3;k++)csCot((32.2+k*2.7)*T,CS_COT_Y,!open,k,now);
-  if(open){R(ctx,x-1.2*T,y-.5*T,2.4*T,1.1*T,'#6b4a2e');R(ctx,x-1.2*T,y-.5*T,2.4*T,4,'#8a6040');
+  if(open){const X=Math.round(x), Y=Math.round(y); // table de jeu : rebord en bois, feutrine verte, jetons
+    R(ctx,X-38,Y+22,76,4,'rgba(20,10,4,.28)');R(ctx,X-34,Y+16,4,8,'#4a3020');R(ctx,X+30,Y+16,4,8,'#4a3020');
+    R(ctx,X-38,Y-15,76,32,'#5e3c22');R(ctx,X-38,Y-15,76,2,'#8a5a36');R(ctx,X-38,Y+13,76,4,'#3e2614');
+    R(ctx,X-34,Y-12,68,24,'#2f6b45');R(ctx,X-34,Y-12,68,2,'#24563a');R(ctx,X-34,Y-10,2,22,'#24563a');R(ctx,X-30,Y-8,60,16,'#357a4e');
+    for(const [cx,cy,c] of [[24,-6,'#d0392b'],[27,-6,'#2f2f36'],[25,-2,'#f2c230']]){R(ctx,X+cx,Y+cy,4,3,c);R(ctx,X+cx,Y+cy+3,4,1,'rgba(0,0,0,.35)');}
     [[-20,-6],[-4,-8],[12,-5],[0,4]].forEach(([dx,dy],j)=>R(ctx,x+dx,y+dy,9,12,j===3?'#d0392b':'#fbfbf6'));
     [[-1.9,.3,'right'],[1.9,.3,'left'],[0,-.8,'down']].forEach(([dx,dy,dir],j)=>{const c=csPompier(30+j,x+dx*T,y+dy*T,'idle',dir);
       people.push([c,null,false,()=>csHelmet(ctx,c.pos.x,c.pos.y,dir,false)]);atHitCs('guard',c.pos.x-16,c.pos.y-56,32,60,{});});
@@ -344,22 +386,21 @@ function csBeacon(now){
 // CS_DESK : ses pieds à son poste.
 const CS_K=1.75, CS_BACK=16; // échelle du bureau ; le capitaine se tient CS_BACK px derrière le bureau
 const csCaptainSprite=b=>bossFloorSprite(b,'captain_sprite');
-function csDesk(slots,now,calls,open){ // le bureau, devant le capitaine : dessiné après lui
-  const {x,y:F}=CS_DESK, K=CS_K, q=(dx,dy,w,h,c)=>R(ctx,Math.round(x+dx*K),Math.round(F+dy*K),Math.round(w*K),Math.round(h*K),c);
-  q(-56,-12,112,24,'#6e4a2c');q(-56,-14,112,4,'#8a6040');q(-56,8,112,6,'#56391f');q(-56,14,112,3,'rgba(0,0,0,.2)');
-  q(-52,17,4,6,'#3e2a18');q(48,17,4,6,'#3e2a18'); // les pieds
+function csDesk(slots,now,calls,open){ // le bureau, devant le capitaine : dessiné après lui ; deux bureaux LPC côte à côte
+  const {x,y:F}=CS_DESK, K=CS_K, X=Math.round(x), Y=Math.round(F-24), q=(dx,dy,w,h,c)=>R(ctx,Math.round(x+dx*K),Math.round(F+dy*K),Math.round(w*K),Math.round(h*K),c);
+  R(ctx,X-94,Y+38,188,4,'rgba(20,10,4,.28)');tuile(ctx,'desk',96,12,96,39,X-96,Y);tuile(ctx,'desk',96,12,96,39,X,Y);
   q(-32,-6,64,11,'#2a2a30');q(-31,-5,62,1,'#4a4a52'); // la plaque
   ctx.font='bold '+Math.round(7*K)+'px ui-monospace,Menlo,monospace';ctx.fillStyle='#f2d22a';ctx.textAlign='center';ctx.fillText('CHEF DE CENTRE',x,Math.round(F+3*K));ctx.textAlign='left';
-  q(-54,-22,26,8,'#a0703f');q(-54,-22,26,2,'#b98552'); // la corbeille d'appels
-  for(let k=0;k<Math.min(4,calls.length);k++)q(-52+k*5,-20-8-k*2,18,9,'#c8323a');
   ctx.fillStyle='#c9cfd6';ctx.beginPath();ctx.arc(x+40*K,F-14*K,8*K,Math.PI,0);ctx.fill();q(30,-15,20,3,'#2a2a30');q(33,-19,14,2,'#f2d22a'); // le casque posé
   q(16,-14-12,8,12,'#1c1c1c');q(18,-14-17,1.5,5,'#1c1c1c'); // la radio
   ctx.fillStyle=open?'#7dffb0':'#3d4250';ctx.beginPath();ctx.arc(x+20*K,F-19*K,1.8*K,0,7);ctx.fill();
+  const bx=Math.round(x-92), by=Math.round(F-32);R(ctx,bx,by+8,38,3,'rgba(20,10,4,.3)'); // la bannette d'appels : un dossier par appel (4 au plus)
+  for(let k=0;k<Math.min(4,calls.length);k++){const py=by+2-k*3;R(ctx,bx+4+k,py,28,6,'#f4f1e8');R(ctx,bx+4+k,py,28,1,'#fff');R(ctx,bx+4+k,py,4,6,'#c0392b');R(ctx,bx+10+k,py+2,16,1,'#b0a898');}
+  R(ctx,bx,by+3,38,7,'#3a3f48');R(ctx,bx,by+3,38,1,'#7a808a');R(ctx,bx+2,by+5,34,1,'#5a606a');R(ctx,bx+15,by+6,8,2,'#c8ccd2');
 }
 function csCaptain(slots,now,dt,people){
   const T=AT_TS, boss=chars.find(c=>c.boss), d=CS_DESK, F=d.y, K=CS_K, open=atOpen(), calls=csCalls();
-  if(boss){const cx=d.x, f=F-CS_BACK;R(ctx,cx-20,f-50,40,34,'#5a2e2e');R(ctx,cx-20,f-50,40,4,'#723a3a');R(ctx,cx-25,f-32,6,20,'#4a2424');R(ctx,cx+19,f-32,6,20,'#4a2424'); // le fauteuil
-    R(ctx,cx-25,f-32,6,2,'#6a3434');R(ctx,cx+19,f-32,6,2,'#6a3434');}
+  if(boss)bossChair(ctx,d.x,F-CS_BACK-50); // le gros fauteuil du boss
   csLate(people,()=>csDesk(slots,now,calls,open),F+2);
   // ses deux étiquettes, sous les lits de camp, côte à côte et centrées ensemble sous le bureau
   csLate(people,()=>{const n=csDoneToday(), font=`bold 12px ${FONT_UI}`, gap=.6*T;
