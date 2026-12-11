@@ -1568,6 +1568,23 @@ print(json.dumps(val))
             {"name": "repo", "label": "repo", "required": False, "pattern": "[\\w.-]+/[\\w.-]+"},
             {"name": "type", "label": "Type", "required": False, "options": [{"value": "bug", "label": "Bug"}, {"value": "idee", "label": "Idée"}], "default": "idee"}]}])
 
+    def test_gates_agent_actions_are_launchable_with_the_followed_repos(self):
+        """Les workflows d'un agent lancés aussi par un bouton de la page (actions rebase, fix_pr) : à saisir comme les autres
+        (fiche de l'agent, Bureau de poche), le dépôt parmi les dépôts suivis ; une action sans agent reste hors liste."""
+        fake = FakeKronn()
+        now = iso(2)
+        fix, rebase = FIXTURE["actions"]["fix_pr"], FIXTURE["actions"]["rebase"]
+        for wid, name in ((fix, "Corriger les commentaires"), (rebase, "Remettre une PR à jour")):
+            fake.workflows.append({"id": wid, "name": name, "enabled": True, "trigger_type": "manual", "last_run": {"started_at": now, "finished_at": now, "status": "Success"}})
+            fake.variables[wid] = [{"name": "repo", "label": "Dépôt", "placeholder": "owner/name", "required": True, "source": None},
+                                   {"name": "pr", "label": "N° de PR", "required": True, "source": None, "pattern": "\\d+"}]
+        gates = self.run_script("gates_snapshot.py", api=self.kronn(fake))
+        self.assertEqual([w["wf"] for w in gates["launchable"]], [fix], "rebase n'est à aucun agent du plan : il reste un bouton de la page")
+        repo, pr = gates["launchable"][0]["vars"]
+        self.assertEqual(repo["options"], [{"value": "dunder-mifflin/site-web", "label": "site-web"}, {"value": "dunder-mifflin/intranet", "label": "intranet"}])
+        self.assertEqual(repo["default"], "dunder-mifflin/site-web")
+        self.assertEqual(pr["pattern"], "\\d+")
+
     def relaunch(self, fake, *args):
         cfg_path = os.path.join(self.tmp, "bureau.config.json")
         with open(cfg_path, "w") as fh:
@@ -1591,6 +1608,22 @@ print(json.dumps(val))
             self.assertIn(msg, r.stderr)
         r = self.relaunch(fake, wid)  # sans paramètres : il faut être dans « workflows » (relance simple)
         self.assertIn("ne peut pas être relancé", r.stderr)
+
+    def test_relaunch_refuses_a_value_out_of_its_list_or_pattern(self):
+        """Une variable à liste (dépôts suivis) ne prend qu'une de ses valeurs, une variable à motif doit le suivre."""
+        wid = "c" * 8 + "-1111-2222-3333-444444444444"
+        fake = FakeKronn()
+        fake.datasets = [{"name": "gates", "current": {"workflows": [], "launchable": [{"wf": wid, "name": "Corriger", "vars": [
+            {"name": "repo", "required": True, "options": [{"value": "acme/site", "label": "site"}]}, {"name": "pr", "required": True, "pattern": "\\d+"}]}]}}]
+        for params, msg in (("repo=pirate/x ; pr=9", "Valeur refusée pour « repo »"), ("repo=acme/site ; pr=9; rm", "Paramètre inconnu"),
+                            ("repo=acme/site ; pr=9 OR 1", "Valeur refusée pour « pr »")):
+            r = self.relaunch(fake, wid, params)
+            self.assertNotEqual(r.returncode, 0, params)
+            self.assertIn(msg, r.stderr)
+        self.assertEqual(fake.posts, [])
+        r = self.relaunch(fake, wid, "repo=acme/site ; pr=9")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(fake.posts[-1], ("/mcp/workflow-trigger", {"workflow_id": wid, "variables": {"repo": "acme/site", "pr": "9"}}))
 
     def test_relaunch_runs_in_parallel_unless_the_same_key_already_runs(self):
         """Clé de concurrence (« relire une PR à la demande ») : une autre PR part en parallèle, la même PR attend."""

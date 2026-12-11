@@ -3,7 +3,8 @@
 Arguments : wf_id, relu par Kronn dans le dataset `gates`, jamais saisi ; params (facultatif, « ▶ Lancer… » des fiches
 d'agents, #64) : « nom=valeur ; nom=valeur », la ligne copiée par la page puis complétée dans la carte Kronn.
 Sans params : le workflow doit être dans la liste `workflows` (relançables sans saisie). Avec params : dans `launchable`,
-chaque nom doit être une de ses variables à saisir et chaque variable obligatoire remplie (« … » = pas rempli).
+chaque nom doit être une de ses variables à saisir et chaque variable obligatoire remplie (« … » = pas rempli) ; une
+variable à liste (options, dont les dépôts suivis) ne prend qu'une de ses valeurs, une variable à motif (pattern) doit le suivre.
 Revérifie aussi qu'aucun run n'est déjà en cours (pour un workflow à clé de concurrence, comme « relire une PR à la
 demande » : aucun run de la même clé, les autres tournent en parallèle), puis le lance via POST /api/mcp/workflow-trigger (route JSON : crée le
 run et rend la main, sans flux SSE).
@@ -32,6 +33,11 @@ def parse(text, asked):
         if not sep or k not in names:
             fail(f"Paramètre inconnu : « {k or part.strip()[:40]} » (attendus : {', '.join(names)}).")
         if v and v not in ("…", "..."):
+            opts = [str(o.get("value")) for o in names[k].get("options") or []]
+            if opts and v not in opts:  # une liste (dépôt suivi, mode…) : rien d'autre que ses valeurs
+                fail(f"Valeur refusée pour « {k} » : {v[:40]} (attendu : {', '.join(opts[:6])}{'…' if len(opts) > 6 else ''}).")
+            if names[k].get("pattern") and not re.fullmatch(names[k]["pattern"], v):
+                fail(f"Valeur refusée pour « {k} » : {v[:40]} (format attendu : {names[k]['pattern']}).")
             out[k] = v[:4000]
     missing = [n for n, v in names.items() if v.get("required") and not out[n]]
     if missing:
