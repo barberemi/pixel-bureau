@@ -18,7 +18,7 @@ Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur
 import json, os as _os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, send, write_json
-from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, label, owner, parts, state, verify
+from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, guest, label, owner, parts, state, verify
 
 P = CFG.get("poche") or {}
 if not (P.get("topic") and P.get("secret")):
@@ -40,6 +40,10 @@ warnings, done, sent = [], [], []
 
 def now():
     return datetime.now(timezone.utc).timestamp()
+
+
+# minuit, heure du Mac, en UTC comme les dates de Kronn : un échec d'avant ne met plus l'agent en rouge (comme la page)
+TODAY = datetime.fromtimestamp(now()).astimezone().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def warn(msg):
@@ -196,7 +200,9 @@ for k, (kind, x) in new[:5]:
         if x["run"] in busy_runs:
             continue
         c, a = card(x.get("message")), owner(x.get("wf"), AG)
-        who = a["n"] if a else (x.get("wf_name") or "Le Bureau")
+        gk, gn = guest(x.get("wf_name"))
+        who = a["n"] if a else gn if gk != "boss" else (x.get("wf_name") or "Le Bureau")
+        a = a or ({"s": gk} if gk != "boss" else None)  # le facteur, le marchand : leur tête (poche/avatars, planches communes)
         acts = []
         if c["p"] in ("vert", "orange"):
             acts = [button("✅ Oui", "gate", {"run": x["run"], "d": "approve"}), button("⛔ Non", "gate", {"run": x["run"], "d": "reject"})]
@@ -316,9 +322,12 @@ def publish_catalogue(cat):
 
 
 publish_catalogue(CAT)
+_inv = {k[2:]: v for k, v in (CFG.get("poche_heads") or {}).items() if k.startswith("g:") and isinstance(v, str)}
+if _inv:  # têtes des personnages des gates sans agent (facteur, marchand, boss) : _poche.guest
+    publish_state({"t": "invites", "x": _inv}, "invites")
 if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, poche_icon) : republiée avec le reste, ntfy.sh la garde 12 h
     publish_state({"t": "icone", "png": CFG["poche_icon"]}, "icone")
-ST = state(AG, WFS, G, bool(quota))
+ST = state(AG, WFS, G, bool(quota), TODAY)
 ST["busy"] = [{"c": p["c"], "run": p["a"].get("run"), "what": p["what"]} for p in C["pending"]]
 publish_state(ST, "etat")
 

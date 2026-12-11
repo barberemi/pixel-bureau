@@ -166,7 +166,7 @@ def parts(cat):
 ACTIVE = ("Running", "WaitingApproval", "Pending", "WaitingQuota")
 
 
-def statuses(ags, workflows, gates):
+def statuses(ags, workflows, gates, since=""):
     """L'état de chaque agent d'après le dernier run de ses workflows : wait (une gate l'attend), run (il travaille,
     avec de quoi l'arrêter), fail (son dernier run a échoué), idle."""
     waiting = {g["wf"] for g in gates}
@@ -182,20 +182,31 @@ def statuses(ags, workflows, gates):
                 break
             if lr.get("status") in ACTIVE and cur is None:
                 st, cur = "run", {"wf": w["id"], "id": lr.get("id"), "n": str(w.get("name") or "")[:60], "at": lr.get("started_at")}
-        if st == "idle" and mine and (mine[0].get("last_run") or {}).get("status") == "Failed":
-            st = "fail"  # seul le dernier run compte : un échec réparé depuis ne reste pas rouge
+        lr0 = (mine[0].get("last_run") or {}) if mine else {}
+        if st == "idle" and lr0.get("status") == "Failed" and str(lr0.get("finished_at") or lr0.get("started_at") or "") >= since:
+            st = "fail"  # seul le dernier run compte, et seulement du jour (since : minuit, comme la page) : hier est oublié
         last = max((str((w.get("last_run") or {}).get("finished_at") or "") for w in mine), default="")
         out.append({"k": a["k"], "st": st, **({"run": cur} if st == "run" and cur else {}), **({"last": last} if last else {})})
     return out
 
 
-def state(ags, workflows, gates_data, quota_blocked):
+# gates des workflows du Bureau sans agent, au personnage qui les porte dans la page (postmanOwns, 48-mail.js ;
+# sandmanOwns, 49-marchand.js) ; les autres sont au boss (loneGates, 55-actions.js)
+GUESTS = {"Le Bureau · règles du courrier": ("facteur", "Le facteur"), "Le Bureau · mémoire du soir": ("marchand", "Le marchand de sable")}
+
+
+def guest(wf_name):
+    """(clé, nom) du personnage d'une gate sans agent : facteur, marchand de sable, sinon le boss."""
+    return GUESTS.get(str(wf_name or "").strip(), ("boss", "Le boss"))
+
+
+def state(ags, workflows, gates_data, quota_blocked, since=""):
     """L'état du Bureau lu par l'appli : agents, gates (haut de carte), questions."""
     gates = gates_data.get("gates") or []
     gs = []
     for g in gates:
         a = owner(g.get("wf"), ags)
-        gs.append({"run": g["run"], "wf": g["wf"], "n": str(g.get("wf_name") or "")[:60], "a": a["k"] if a else None,
+        gs.append({"run": g["run"], "wf": g["wf"], "n": str(g.get("wf_name") or "")[:60], "a": a["k"] if a else guest(g.get("wf_name"))[0],
                    "since": g.get("since"), **card(g.get("message"))})
     qs = []
     for q in gates_data.get("questions") or []:
@@ -203,7 +214,7 @@ def state(ags, workflows, gates_data, quota_blocked):
         qs.append({"id": q["id"], "t": str(q.get("title") or "")[:60], "q": str(q.get("question") or "")[:240],
                    "since": q.get("since"), "form": 1 if form or q.get("multiple") else 0,
                    "o": [{"id": o["id"], "l": str(o.get("label") or o["id"])[:40]} for o in (q.get("options") or [])[:6]]})
-    return {"t": "etat", "agents": statuses(ags, workflows, gates), "gates": gs, "qs": qs, **({"quota": 1} if quota_blocked else {})}
+    return {"t": "etat", "agents": statuses(ags, workflows, gates, since), "gates": gs, "qs": qs, **({"quota": 1} if quota_blocked else {})}
 
 
 def fit(obj):

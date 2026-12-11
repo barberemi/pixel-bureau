@@ -7,7 +7,7 @@ la marche de face, tête et épaules.
 
 Les agents dont la clé n'a pas de recette prennent « p_<clé> » s'il existe, sinon l'appli montre leurs initiales.
 """
-import io, json, os, sys
+import base64, io, json, os, sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,6 +25,14 @@ def heads():
     for key, spec in cast.items():
         sheet = Image.open(io.BytesIO(build_sprites.build(spec))).convert("RGBA")
         out[key] = sheet.crop((16, 128 + 7, 48, 128 + 39)).resize((64, 64), Image.NEAREST)  # rangée 2 : marche de face
+    with open(os.path.join(ROOT, "sprites", "common.json"), encoding="utf-8") as f:
+        common = json.load(f)  # planches communes fournies (facteur, marchand de sable, Palpatine…) : même découpe
+    for key, src in common.items():
+        if key.endswith("_cast") or not str(src).startswith("data:image/png;base64,"):
+            continue
+        sheet = Image.open(io.BytesIO(base64.b64decode(src.split(",", 1)[1]))).convert("RGBA")
+        if sheet.size == (576, 384):  # planche de marche 9 × 6 (les autres poses, Balrog ou Nazgûl en vol, n'ont pas de face)
+            out[key] = sheet.crop((16, 128 + 7, 48, 128 + 39)).resize((64, 64), Image.NEAREST)
     return out
 
 

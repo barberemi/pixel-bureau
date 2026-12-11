@@ -21,10 +21,13 @@ PORT = 9341
 # puis sa tenue (mtKit) ou son casque de chantier (drawGear), comme drawChar ; ctx est remplacé le temps du dessin
 JS = r"""(async()=>{
   const wait=ms=>new Promise(r=>setTimeout(r,ms)), keys=(CFG.agents||[]).map(a=>a.key);
+  // et les personnages des gates sans agent (_poche.GUESTS) : le facteur, le marchand de sable, le boss (« g:… »)
+  const guests=()=>[['g:facteur',byKey.g_facteur||{key:'g:facteur',sprite:'facteur'}],['g:marchand',byKey.g_marchand||{key:'g:marchand',sprite:'marchand'}],
+    ['g:boss',byKey[OWNER]]].filter(([,c])=>c&&SPR[c.sprite]!==undefined||c&&RECIPES[c.sprite]);
   const list=()=>keys.map(k=>byKey[k]).filter(Boolean);
-  for(let i=0;i<80&&!(list().length&&list().every(c=>ready(spriteOf(c))));i++)await wait(250);
+  for(let i=0;i<80&&!(list().length&&[...list(),...guests().map(x=>x[1])].every(c=>ready(spriteOf(c))));i++)await wait(250);
   const out={}, old=ctx, oldSel=sel;
-  for(const c of list()){
+  for(const [k,c] of [...list().map(c=>[c.key,c]),...guests()]){
     const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;
     const save={pos:c.pos,dir:c.dir,pose:c.pose,moving:c.moving,_st:c._st,tile:c.tile};
     Object.assign(c,{pos:{x:32,y:60},dir:'down',pose:'stand',moving:false,_st:{st:'idle'},tile:null});
@@ -35,8 +38,8 @@ JS = r"""(async()=>{
       const m=METIERS[c.metier];
       if(m)mtKit(c,m);
       else if(typeof drawGear==='function'){const gr=c.gear!==undefined?c.gear:typeof atIsLauncher==='function'&&atIsLauncher(c)?'chantier':null;if(gr)drawGear(c,gr);}
-      out[c.key]=cv.toDataURL('image/png').split(',')[1];
-    }catch(e){out[c.key]=null;}
+      out[k]=cv.toDataURL('image/png').split(',')[1];
+    }catch(e){out[k]=null;}
     finally{ctx=old;sel=oldSel;Object.assign(c,save);}
   }
   return JSON.stringify(out);
