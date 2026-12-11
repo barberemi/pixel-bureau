@@ -25,3 +25,13 @@ test('le panneau ne pose plus de style en ligne sur les titres de groupe ni sur 
   const pix = fs.readFileSync(path.join(SRC, 'pixel.css'), 'utf8');
   assert.doesNotMatch(pix, /div:not\(\[class\]\)\{margin:0 0 8px!important\}/, 'le contournement du thème pixel n\'a plus lieu d\'être');
 });
+
+// lot A du tour UI (2026-12) : traits fins par --rule (le Darkmode a des cadres noirs, ses traits restent visibles)
+test('traits fins : --rule, jamais --line, pour les séparateurs de 1 px', () => {
+  assert.doesNotMatch(css, /1px (solid|dashed|dotted) var\(--line\)/);
+  assert.match(css, /--rule:var\(--line\)/);
+  assert.match(fs.readFileSync(path.join(SRC, 'theme-darkmode.css'), 'utf8'), /--rule:#[0-9a-f]{6}/);
+  const pix = fs.readFileSync(path.join(SRC, 'pixel.css'), 'utf8');
+  assert.match(pix, /\.whoboard h3\.who-sub[^{]*\{[^}]*'BureauLabel'/, 'titres courts en Silkscreen');
+  assert.match(pix, /\.im-tag[^{]*\{[^}]*'BureauLabel'[^}]*border:2px solid var\(--btn-line\)/, 'pastilles pixel à bord noir');
+});

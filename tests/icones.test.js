@@ -36,3 +36,30 @@ test('une chaîne se coupe en texte et icônes, variante d\'emoji comprise ; 12 
   assert.equal(J("pixHas('BUREAU 1 · DM-7305')"), false);
   assert.deepEqual(J('[pixSize(6), pixSize(12), pixSize(14), pixSize(24)]'), [6, 12, 12, 24]);
 });
+
+// lot A du tour UI (2026-12) : les émojis fréquents du panneau ont leur icône, et le texte de la page les reçoit en <img>
+test('icônes ajoutées pour le texte de la page : canard, ✅, fusée, caserne, usine, calendrier…', () => {
+  for (const k of ['🦆', '✅', '🚀', '⏳', '🚒', '☕', '🧹', '⚙', '⚠', '🎉', '⛔', '🔥', '☀', '📝', '🏆', '🏭', '🏁', '📊', '🎓', '⏰', '📮', '🏠', '📅', '🗓'])
+    assert.ok(J(`'${k}' in PIX_ICONS`), k);
+  assert.deepEqual(J("PIX_ICONS['🗓']"), J("PIX_ICONS['📅']"));
+});
+
+test('pixHtml : un émoji qui a son icône devient une image (alt = l\'émoji), le reste du texte est gardé ; zones exclues intactes', () => {
+  p.run(`globalThis.__made=[];
+    PIX_URL['✋']='data:image/png;base64,main';PIX_URL['🚒']='data:image/png;base64,camion';
+    globalThis.document={
+      createTreeWalker:r=>{let i=0;return {nextNode:()=>r.__texts[i++]||null};},
+      createDocumentFragment:()=>({parts:[],appendChild(x){this.parts.push(x);}}),
+      createTextNode:v=>({text:v}),
+      createElement:t=>{const e={tag:t};__made.push(e);return e;},
+    };
+    globalThis.__fake=(v,skip)=>{const parent={got:null,replaceChild(f,n){this.got=f;}};
+      return {nodeType:3,nodeValue:v,parentElement:{closest:()=>skip?{}:null},parentNode:parent};};`);
+  const out = J(`(()=>{const a=__fake('✋ Toi · 🚒 baie 1 ⌨'), b=__fake('✋ Valider', true), c=__fake('rien ici');
+    pixHtml({nodeType:1,__texts:[a,b,c]});
+    return {a:a.parentNode.got&&a.parentNode.got.parts.map(x=>x.text!==undefined?x.text:x.tag+':'+x.alt+':'+x.className+':'+x.src),
+      b:b.parentNode.got, c:c.parentNode.got};})()`);
+  assert.deepEqual(out.a, ['img:✋:pxi:data:image/png;base64,main', ' Toi · ', 'img:🚒:pxi:data:image/png;base64,camion', ' baie 1 ⌨']);
+  assert.equal(out.b, null, 'bouton d\'action, champ, écran mural : pas touché');
+  assert.equal(out.c, null, 'sans émoji : pas touché');
+});
