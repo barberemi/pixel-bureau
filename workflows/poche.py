@@ -9,8 +9,10 @@
 3. exécute les commandes dont le délai est passé (en attendant au plus 40 s dans ce passage) : décision de gate
    (API decide, comme gate_decide.py), réponse à une question et lancement (les actions « answer » et « relaunch »
    du Bureau, qui revérifient tout), arrêt d'un run d'agent (API cancel) ;
-4. publie l'état (agents, gates, questions) quand il change, et le catalogue (agents et leurs workflows) ;
-   l'appli (poche/index.html) les lit sur <topic>-etat.
+4. publie l'état (agents avec l'étape en cours, gates, questions) quand il change, le catalogue (agents et leurs
+   workflows) et le journal du jour (runs des agents et tes décisions, au plus toutes les 10 min) ; l'appli
+   (poche/index.html) les lit sur <topic>-etat ;
+5. le soir (poche.recap, 21 h par défaut), une notification avec le récap de la journée, une fois.
 ntfy.sh limite à 250 messages par jour : au-delà de 180, l'état n'est plus republié, les notifications gardent la
 réserve. Rien n'entre sur le Mac : il publie et va lire, jamais l'inverse. Sans poche.topic ni poche.secret : rien.
 Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur stderr.
@@ -18,7 +20,7 @@ Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur
 import json, os as _os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, send, write_json
-from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, guest, label, owner, parts, state, verify
+from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, guest, journal, label, owner, parts, state, verify
 
 P = CFG.get("poche") or {}
 if not (P.get("topic") and P.get("secret")):
@@ -34,6 +36,8 @@ LIMIT_STATE, LIMIT_ALL = 180, 240  # messages par jour (ntfy.sh : 250)
 REFRESH_S = 8 * 3600  # l'état est republié au moins toutes les 8 h (ntfy.sh garde 12 h)
 BEAT_S = 1800  # l'état seul, même inchangé, toutes les 30 min : l'appli sait que le Mac tourne (orange au-delà de 45 min)
 MIN_GAP_S = 120  # un changement d'état seul (un run qui démarre) attend 2 min depuis la dernière publication
+GAP_S = {"etat": MIN_GAP_S, "journal": 600}  # le journal : au plus toutes les 10 min (budget ntfy)
+RECAP_H = int(P.get("recap", 21))  # heure du Mac du récap de la journée
 START = time.monotonic()
 warnings, done, sent = [], [], []
 
@@ -62,6 +66,7 @@ C.setdefault("used", {})
 C.setdefault("pending", [])
 C.setdefault("seen", [])
 C.setdefault("fails", [])
+C["me"] = [m for m in C.get("me") or [] if str(m.get("h") or "") >= TODAY][-30:]  # tes décisions du jour (journal)
 
 
 def publish(msg, kind="notif"):
@@ -112,6 +117,8 @@ try:
 except (OSError, ValueError, KeyError) as e:
     warn(f"page du Bureau illisible : {str(e)[:120]}")
 G = datasets.get("gates") or {}
+LIVE = (datasets.get("live") or {}).get("runs") or []
+RUNS = LIVE + ((datasets.get("office") or {}).get("runs") or [])  # live d'abord : le plus frais (journal)
 AG = agents(CFG.get("agents"), (datasets.get("agents") or {}).get("agents"))
 try:
     WFS = get("/workflows", timeout=30) or []
@@ -290,6 +297,7 @@ while C["pending"]:
         try:
             execute(p)
             done.append(p["c"])
+            C["me"].append({"h": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "n": p["what"]})
             notify(f"✓ {p['what']}", "C'est fait.", priority=2)
         except Exception as e:
             warn(f"{p['c']} pas fait : {str(e)[:160]}")
@@ -306,7 +314,7 @@ def publish_state(obj, key):
     age = t - last.get("at", 0)
     if h == last.get("h") and age < (BEAT_S if key == "etat" else REFRESH_S):
         return
-    if h != last.get("h") and ids == last.get("ids") and age < (MIN_GAP_S if key == "etat" else 0):
+    if h != last.get("h") and ids == last.get("ids") and age < GAP_S.get(key, 0):
         return
     if publish({"topic": ETAT, "title": key, "message": canon(dict(body, at=int(t)))}, "etat"):
         C[key] = {"h": h, "at": t, "ids": ids}
@@ -325,11 +333,20 @@ publish_catalogue(CAT)
 _inv = {k[2:]: v for k, v in (CFG.get("poche_heads") or {}).items() if k.startswith("g:") and isinstance(v, str)}
 if _inv:  # têtes des personnages des gates sans agent (facteur, marchand, boss) : _poche.guest
     publish_state({"t": "invites", "x": _inv}, "invites")
-if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, poche_icon) : republiée avec le reste, ntfy.sh la garde 12 h
-    publish_state({"t": "icone", "png": CFG["poche_icon"]}, "icone")
-ST = state(AG, WFS, G, bool(quota), TODAY)
+if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, poche_icon) et enseigne : ntfy.sh les garde 12 h
+    publish_state({"t": "icone", "png": CFG["poche_icon"], **({"e": CFG["poche_enseigne"]} if CFG.get("poche_enseigne") else {})}, "icone")
+ST = state(AG, WFS, G, bool(quota), TODAY, {r.get("run"): r for r in LIVE})
 ST["busy"] = [{"c": p["c"], "run": p["a"].get("run"), "what": p["what"]} for p in C["pending"]]
 publish_state(ST, "etat")
+J = journal(AG, RUNS, TODAY, C["me"])
+if J["ev"] or C.get("journal"):  # rien du jour et jamais publié : pas de message vide
+    publish_state(J, "journal")
+_local = datetime.fromtimestamp(now()).astimezone()
+if _local.hour >= RECAP_H and C.get("recap") != _local.strftime("%Y-%m-%d") and (J["n"]["runs"] or J["n"]["me"]):
+    C["recap"] = _local.strftime("%Y-%m-%d")
+    n = J["n"]
+    notify("📒 Ta journée au Bureau", f"{n['runs']} run(s) des agents, dont {n['ok']} réussi(s) et {n['ko']} en échec · "
+           f"{n['me']} décision(s) depuis le téléphone.", None, [opener("Voir le journal", "journal")], priority=2)
 
 try:
     _os.makedirs(_os.path.dirname(CACHE), exist_ok=True)
