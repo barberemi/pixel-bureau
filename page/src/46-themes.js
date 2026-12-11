@@ -48,6 +48,9 @@ const PIX={
     R(ctx,x-3,y-5,6,10,col);R(ctx,x-4,y-4,8,8,col);R(ctx,x-2,y-4,2,2,'rgba(255,255,255,.6)');R(ctx,x-1,y+5,2,1,col);},
   disco:(x,y)=>{[x,y]=px8(x,y);R(ctx,x-4,y-5,8,10,'#8a8f9a');R(ctx,x-5,y-4,10,8,'#8a8f9a');
     for(let j=0;j<4;j++)for(let i=0;i<4;i++)R(ctx,x-4+i*2+(j%2),y-4+j*2,1,1,(i+j)%2?'#e8ecf2':'#5a5f6a');},
+  cane:(x,y)=>{[x,y]=px8(x,y);const P=['.###.','#...#','#...#','....#','....#','....#','....#','....#','....#']; // sucre d'orge : crosse rayée rouge et blanc
+    P.forEach((r,j)=>[...r].forEach((c,i)=>{if(c==='#')R(ctx,x-3+i,y-5+j,1,1,'#3a1a1a');}));
+    P.forEach((r,j)=>[...r].forEach((c,i)=>{if(c==='#')R(ctx,x-2+i,y-5+j,1,1,(i+j)%3?'#d8304a':'#fbf6f0');}));},
   confetti:(x,y)=>{const C=['#e53950','#f2c314','#42a5f5','#7cc46a','#d46fb0'];for(let i=0;i<6;i++)R(ctx,Math.round(x-6+i*2.4),Math.round(y-3+((i*5)%7)),2,2,C[i%5]);},
 };
 const EMAP={'💝':PIX.heart,'💗':PIX.heart,'💕':PIX.heart,'💘':PIX.heart,'❤':PIX.heart,'💌':PIX.heart,'💐':['flowers',0,32],'🌹':['flowers',32,0],'🍫':null,'👼':null,
@@ -56,7 +59,7 @@ const EMAP={'💝':PIX.heart,'💗':PIX.heart,'💕':PIX.heart,'💘':PIX.heart,
   '🎃':PIX.pumpkin,'🪦':PIX.tomb,'🕷️':PIX.spider,
   '⭐':null,'🧦':null,'☃️':null,'🦌':null,'❄️':null,'🛷':null,'🎅':null,'☕':null,'🍪':null,'🦇':null,'👻':null,'🌕':null,'🍬':PIX.pumpkin};
 function E(e,x,y,size,alpha){
-  const m=themeNow()&&e in EMAP?EMAP[e]:undefined;
+  const m=themeNow()&&e in EMAP?(e==='🍬'&&themeIs('noel')?PIX.cane:EMAP[e]):undefined; // 🍬 : sucre d'orge à Noël, citrouille à Halloween
   if(m===null)return;
   if(alpha!=null)ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
   if(typeof m==='function')m(x,y);

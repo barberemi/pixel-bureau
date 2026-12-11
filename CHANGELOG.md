@@ -54,6 +54,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Les scènes de la galerie vont au bout** : une publication arrivée pendant la démonstration (le cron live, chaque minute) l'arrêtait net, si bien que le Balrog (36 s) était souvent coupé ou semblait ne jamais se lancer ; les données attendent maintenant la fin de la scène.
+- **Noël en pixel art partout** : le sapin LPC au 1er, un sucre d'orge (et non plus une citrouille) au bout des îlots du RDC, la fontaine du 2e sortie du ruban de l'entrepôt.
 - **Pixel Noël : « IL RECULE ! » et « K.O. ! LA HOTTE S'OUVRE » s'affichaient dès le début des phases 1 et 3 du Père Noël** (même famille de régression : le texte de victoire était le « else » du bouton MEP de la phase 2).
 - **Pixel Noël : un boss sans musique « sax » s'affichait K.O. dès le début du combat** (régression de la revue de décembre, le dessin du saxophone s'était glissé entre le boss et son K.O.).
 

@@ -878,11 +878,14 @@ function atCorridor(now){
    atPill(s,AT_W-.6*T-(ctx.measureText(s).width+10)/2,15*T,n?'#2f7a45':'#5a4636','#fff',f);}
   atPlant(19.9*T,16.6*T);atPlant(31.6*T,16.6*T);
   atChantier(T);
-  if(themeIs('noel')){xmasTreeAt(33*T,16.7*T,now);}
+  if(themeIs('noel')){xmasTreeAt(32.7*T,16.7*T,now);}
   if(themeIs('nouvel-an')||themeIs('saint-valentin'))[[19.9*T,14.9*T],[33*T,14.9*T]].forEach(([x,y],k)=>balloon(themeIs('nouvel-an')?'🎈':'💗',x,y,now,k));
 }
-function xmasTreeAt(x,y,now){ctx.fillStyle='#2f7a3a';for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(x,y-46+k*12);ctx.lineTo(x-14-k*4,y-22+k*10);ctx.lineTo(x+14+k*4,y-22+k*10);ctx.fill();}
-  R(ctx,x-3,y-4,6,6,'#6b4a2e');E('⭐',x,y-48,10);for(let k=0;k<6;k++){ctx.fillStyle=['#ff4a4a','#ffd84a','#4ac8ff'][(k+Math.floor(now/500))%3];ctx.beginPath();ctx.arc(x-10+((k*7)%20),y-34+k*5,2,0,7);ctx.fill();}}
+function xmasTreeAt(x,y,now){ // le sapin LPC du RDC (20-decor.js), aux trois quarts pour tenir dans le couloir, ses boules qui clignotent
+  const f=REDUCED_MOTION?0:Math.floor(now/700)%2, im=DIMG.xtree;
+  ctx.fillStyle='rgba(20,12,6,.25)';ctx.beginPath();ctx.ellipse(x,y+2,26,5,0,0,7);ctx.fill();
+  if(im&&im.complete&&im.naturalWidth)ctx.drawImage(im,f*96,0,96,128,Math.round(x-36),Math.round(y+6-96),72,96);
+  tuile(ctx,'presents',32,0,32,32,x-40,y-16);}
 // ---------- Bernard : il apporte les tickets de l'entrepôt et emporte ceux qui sortent ----------
 // Un vrai personnage (pas un hologramme) : homme âgé, dégarni, lunettes, blouse de travail. Un seul Bernard, à la demande : il
 // n'entre par la porte de sortie que pour une livraison (l'une après l'autre) et repart par elle ; sinon il n'est pas sur le plan.

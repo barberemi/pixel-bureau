@@ -126,6 +126,7 @@ function demoEnd(){
   LOUPE.queue=[];LOUPE.resume=false;if(LOUPE.cur)loupeHide();
   T=v.T;setSpeed(v.SPEED);setMode(v.mode);needTeleport=true;
   const b=document.getElementById('demoban');if(b)b.remove();
+  if(DATA_LATER){const e=DATA_LATER;DATA_LATER=null;onPageData(e);} // 90-boot.js : les données arrivées pendant la scène
 }
 // à chaque image : la démonstration finit quand sa scène est passée et que la loupe et les petites scènes sont terminées
 function galleryFrame(now){
