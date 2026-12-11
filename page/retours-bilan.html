@@ -122,6 +122,10 @@ svg .bar{fill:var(--info)}svg .cost{stroke:var(--warn);fill:none;stroke-width:2.
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 tr.grp{cursor:pointer}tr.grp:hover td,tr.grp:focus-visible td{background:var(--chip)}tr.sub td{background:var(--chip);font-size:12px}tr.sub.on td{font-weight:600}
 .traj i{display:inline-block;width:10px;height:10px;margin-right:3px;vertical-align:-1px}
+
+/* style A (2026-12, comme la page du Bureau et l'appli de poche) : coins nets, bord plus marqué, ombre dure décalée */
+header{border-radius:0}
+.kpi,.box,details.analyse{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));box-shadow:4px 4px 0 color-mix(in srgb,#000 55%,var(--bg))}
 </style>
 </head>
 <body>

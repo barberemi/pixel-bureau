@@ -107,6 +107,10 @@ tr.row td{color:var(--muted);font-size:12px}tr.row.on td{color:var(--ink)}
 .hb .bar i.tour{background:var(--err)}
 details.analyse{border:3px solid var(--line);background:var(--panel);padding:8px 12px}details.analyse>summary{cursor:pointer;font:700 12px system-ui;text-transform:uppercase;letter-spacing:.06em}
 details.analyse[open]>summary{margin-bottom:10px}details.analyse .grid2+.grid2,details.analyse .box+.grid2,details.analyse .grid2+.box{margin-top:14px}
+
+/* style A (2026-12, comme la page du Bureau et l'appli de poche) : coins nets, bord plus marqué, ombre dure décalée */
+header{border-radius:0}
+.kpi,.box,details.analyse{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));box-shadow:4px 4px 0 color-mix(in srgb,#000 55%,var(--bg))}
 </style>
 </head>
 <body>

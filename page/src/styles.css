@@ -461,7 +461,7 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--line
 /* couleurs du mode TV (celles du thème Darkmode) ; un thème de page peut les redéfinir sur body.tv (son mode TV de nuit) */
 body.tv{--tv-bg:#111216;--tv-bar:#191b22;--tv-deep:#15161b;--tv-card:#1d1f26;--tv-chip:#242732;--tv-line:#2a2d36;--tv-line2:#3a3e4a;--tv-btnline:#353946;
   --tv-ink:#ece8df;--tv-muted:#a29c90;--tv-h2:#8d877b;--tv-hint:#7d786e;--tv-ok:#4cc27c;--tv-warn:#f0b03a;--tv-err:#f06a5f;--tv-mep:#a98cf0;
-  --tv-stand:#2e9e9b;--tv-stand-ink:#0d1b1b;--tv-btn-bevel:#cfd5e0}
+  --tv-stand:#2e9e9b;--tv-stand-ink:#0d1b1b}
 body.tv{--tvw:clamp(320px,25vw,480px)}
 body.tv{padding:0;overflow:hidden;background:var(--tv-bg)}
 body.tv header,body.tv .kpis,body.tv .side,body.tv .feed,body.tv .whoboard,body.tv footer,body.tv .bar,body.tv .legend{display:none!important}

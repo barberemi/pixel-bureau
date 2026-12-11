@@ -1,14 +1,20 @@
-/* Habillage pixel commun à tous les thèmes de page (theme-*.css) : cadres crénelés, boutons en relief, barres de titre,
+/* Habillage pixel commun à tous les thèmes de page (theme-*.css) : cadres nets et ombre dure décalée (style A, 2026-12 :
+   le relief doux de l'appli de poche), boutons à plat qui s'enfoncent au clic, colorés selon leur sens (46-boutons.js), barres de titre,
    police pixel, mode TV et son bandeau « EN DIRECT ». Assemblé après styles.css et avant les thèmes, qui n'y mettent que
    leurs couleurs (variables) : --line (cadres, barres de titre), --on-line, --line-hover, --brand, --on-brand, --brand-lo,
-   --brand-hi, --btn-hover, --sel-bg, --h1-shadow, --appr-ink, --appr-bg, --on-warn, --select-arrow, --drop, --bevel, et en
+   --brand-hi, --btn-hover, --sel-bg, --h1-shadow, --appr-ink, --appr-bg, --on-warn, --select-arrow, --drop (l'ombre dure), les aplats
+   des boutons --b-ok, --b-warn, --b-err et leur texte --on-b-ok, --on-b-warn, --on-b-err (par défaut : couleurs d'état), et en
    mode TV --tv-* (valeurs par défaut dans styles.css).
    Police pixel (Press Start 2P, OFL, page/fonts/) : seulement aux tailles où elle est nette, sur des éléments courts. */
 @font-face{font-family:'BureauPixel';src:url(data:font/woff2;base64,@@font:page/fonts/PressStart2P-latin.woff2@@) format('woff2')}
 :root[data-skin]{
   --px:3px;
-  /* bordure pixel : 4 ombres pleines décalées = coins « crénelés », sans border-radius */
-  --frame:0 calc(-1*var(--px)) 0 0 var(--line),0 var(--px) 0 0 var(--line),calc(-1*var(--px)) 0 0 0 var(--line),var(--px) 0 0 0 var(--line);
+  /* cadre : une ombre pleine de --px tout autour, coins nets (le style A a quitté les coins « crénelés ») ; même encombrement
+     qu'avant (--px de chaque côté), les écarts mesurés entre les blocs ne bougent pas */
+  --frame:0 0 0 var(--px) var(--line);
+  /* aplats des boutons selon leur sens (46-boutons.js) : vert oui, lancer, ouvrir ; jaune modifier ; rouge refuser, arrêter.
+     Un thème qui ne les définit pas garde ses couleurs d'état et leurs textes, déjà vérifiés par tools/theme.py */
+  --b-ok:var(--ok); --on-b-ok:var(--on-accent); --b-warn:var(--warn); --on-b-warn:var(--on-warn); --b-err:var(--err); --on-b-err:var(--on-err);
 }
 :root[data-skin] body:not(.tv) *{border-radius:0!important}
 :root[data-skin] body:not(.tv){background:var(--bg)}
@@ -51,14 +57,20 @@
 :root[data-skin] .whoboard h2:hover{color:var(--on-line);background:var(--line-hover)}
 :root[data-skin] .side h2 .cnt,:root[data-skin] .feed h2 .cnt,:root[data-skin] .whoboard h2 .cnt{background:var(--brand);color:var(--on-brand)}
 
-/* boutons : relief 3D qui s'enfonce au clic, texte normal */
+/* boutons : à plat, cadre net et ombre dure décalée (--drop) qui disparaît quand on appuie (le bouton s'enfonce), texte normal */
 :root[data-skin] body:not(.tv) button:not(.who),:root[data-skin] body:not(.tv) select{
-  border:0;background:var(--chip);color:var(--ink);font-weight:600;box-shadow:var(--frame),var(--bevel);margin:var(--px);
+  border:0;background:var(--chip);color:var(--ink);font-weight:600;box-shadow:var(--frame),var(--drop);margin:var(--px);
 }
 :root[data-skin] body:not(.tv) button:not(.who):hover{background:var(--btn-hover);color:var(--ink)}
-:root[data-skin] body:not(.tv) button.on{background:var(--brand);color:var(--on-brand);box-shadow:var(--frame),inset -3px -3px 0 0 var(--brand-lo),inset 3px 3px 0 0 var(--brand-hi)}
-:root[data-skin] body:not(.tv) button:not(.who):active{transform:translate(1px,2px);box-shadow:var(--frame)}
-:root[data-skin] body:not(.tv) .waitlist button{background:var(--warn);color:#1c1c1c} /* ce qui t'attend (69-attente.js) : la couleur des ✋ des onglets */
+:root[data-skin] body:not(.tv) button.on{background:var(--brand);color:var(--on-brand);box-shadow:var(--frame),var(--drop)}
+:root[data-skin] body:not(.tv) button:not(.who):active{transform:translate(calc(2*var(--px)),calc(2*var(--px)));box-shadow:var(--frame)}
+/* le sens d'un bouton (data-tone, posé par 46-boutons.js d'après son libellé) : vert oui, jaune modifier, rouge refuser ;
+   il l'emporte sur .on (« ✅ Approuver » de la carte d'une gate était en aplat de la marque) */
+:root[data-skin] body:not(.tv) button[data-tone="ok"],:root[data-skin] body:not(.tv) button[data-tone="ok"]:hover{background:var(--b-ok);color:var(--on-b-ok)}
+:root[data-skin] body:not(.tv) button[data-tone="warn"],:root[data-skin] body:not(.tv) button[data-tone="warn"]:hover{background:var(--b-warn);color:var(--on-b-warn)}
+:root[data-skin] body:not(.tv) button[data-tone="err"],:root[data-skin] body:not(.tv) button[data-tone="err"]:hover{background:var(--b-err);color:var(--on-b-err)}
+:root[data-skin] body:not(.tv) button[data-tone]:hover{filter:brightness(1.08)}
+:root[data-skin] body:not(.tv) button:disabled{opacity:.5;cursor:not-allowed;transform:none}
 :root[data-skin] body:not(.tv) button.im-fl{background:var(--chip);color:var(--ink);box-shadow:none;padding:0 6px;margin:0;height:20px;min-height:0;font:500 var(--fs-sec)/20px var(--font-ui)} /* lignes de L'immeuble (69-immeuble.js) : pas de relief */
 :root[data-skin] body:not(.tv) button.im-fl:hover{background:var(--btn-hover)}:root[data-skin] body:not(.tv) button.im-fl:active{transform:none;box-shadow:none}
 :root[data-skin] body:not(.tv) button.rv{background:none;box-shadow:none;color:var(--accent);padding:0 4px} /* ⏪ revoir du fil : tertiaire, sans relief */
@@ -68,7 +80,6 @@
 :root[data-skin] body:not(.tv) button.in-chip{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 2px var(--line)} /* choix de l'adresse de l'écran mural (47-installation.js) : bascules du fil */
 :root[data-skin] body:not(.tv) button.in-chip[aria-pressed="true"]{background:color-mix(in srgb,var(--brand) 22%,var(--panel));color:var(--ink);box-shadow:inset 0 0 0 2px var(--accent)}
 :root[data-skin] body:not(.tv) .feedtypes button.on::before{content:'✓ ';color:var(--ok)}
-:root[data-skin] body:not(.tv) .waitlist button:hover{background:#ffcf4a;color:#1c1c1c}
 
 /* badges, sélection, portraits */
 :root[data-skin] .badge{border:0;background:var(--chip);box-shadow:var(--frame);margin:var(--px)}
@@ -111,10 +122,10 @@
 /* anneaux de la légende (« En panne », « Attend ta validation »…) : ronds et en pointillés comme dans le thème Darkmode,
    malgré les coins carrés du thème (ring-dash, ring-dot : pas « dash » seul, que prennent les cartes KPI) */
 :root[data-skin] body:not(.tv) i.ring{border-radius:50%!important}
-/* cadres pixel du mode TV (même principe que --frame de la page, couleur --tv-line2) */
+/* cadres du mode TV (même principe que --frame de la page, couleur --tv-line2) */
 :root[data-skin] body.tv{
-  --tv-frame:0 calc(-1*var(--px)) 0 0 var(--tv-line2),0 var(--px) 0 0 var(--tv-line2),calc(-1*var(--px)) 0 0 0 var(--tv-line2),var(--px) 0 0 0 var(--tv-line2);
-  --tv-wframe:0 calc(-1*var(--px)) 0 0 #ffffff,0 var(--px) 0 0 #ffffff,calc(-1*var(--px)) 0 0 0 #ffffff,var(--px) 0 0 0 #ffffff;
+  --tv-frame:0 0 0 var(--px) var(--tv-line2);
+  --tv-wframe:0 0 0 var(--px) #ffffff;
 }
 :root[data-skin] body.tv *{border-radius:0!important}
 :root[data-skin] body.tv i.ring{border-radius:50%!important}
@@ -124,7 +135,7 @@
 :root[data-skin] body.tv #tvkpi .tk b{font:400 48px/1 'BureauPixel',ui-monospace,monospace}
 /* barre du haut : pastilles carrées, boutons blancs cadrés, l'étage affiché en couleur */
 :root[data-skin] body.tv #tvbar .chip{margin:0 var(--px)}
-:root[data-skin] body.tv #tvbar button{background:#ffffff;color:var(--tv-bar);border:0;font-weight:700;margin:0 var(--px);box-shadow:var(--tv-wframe),inset -3px -3px 0 0 var(--tv-btn-bevel)}
+:root[data-skin] body.tv #tvbar button{background:#ffffff;color:var(--tv-bar);border:0;font-weight:700;margin:0 var(--px);box-shadow:var(--tv-wframe)}
 :root[data-skin] body.tv #tvbar .tvfl.on{background:var(--tv-stand);color:var(--tv-stand-ink);box-shadow:var(--tv-wframe)}
 /* cartes : cadre pixel, ombre décalée pour les chiffres, liseré d'état gardé ; 16 px visibles entre deux cartes de chiffres et
    jusqu'aux bords (cadre 3 px, ombre 6 px), 14 px entre deux cartes de « Qui fait quoi » (mesuré par le relevé des écarts) */
@@ -144,7 +155,7 @@
 :root[data-skin] #loupefly{border-radius:0;margin:var(--px);box-shadow:var(--frame),6px 6px 0 0 rgba(0,0,0,.35)}
 :root[data-skin] #loupefly .lx{box-shadow:none;margin:0}
 :root[data-skin] body.tv #loupefly{box-shadow:var(--tv-frame),6px 6px 0 0 rgba(0,0,0,.45)}
-/* fenêtres (openDialog, 47-fenetre.js, et celle d'une carte Kronn) : cadre crénelé et ombre décalée des cartes, barre de
+/* fenêtres (openDialog, 47-fenetre.js, et celle d'une carte Kronn) : cadre net et ombre dure des cartes, barre de
    titre pleine à la couleur du cadre, titre en police pixel (16 px, taille nette), × dans la barre ; le corps défile sous
    la barre (6 px de marge en haut : l'anneau de focus du premier élément n'est pas rogné) */
 :root[data-skin] .bp-modal{border:0;margin:var(--px);padding:0 0 14px;box-shadow:var(--frame),var(--drop)}
