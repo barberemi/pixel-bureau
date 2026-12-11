@@ -70,6 +70,11 @@ class CardTest(unittest.TestCase):
         c = _poche.card("## Valider le plan ?\nDétails…")
         self.assertIsNone(c["p"])
         self.assertEqual(c["ver"], "Valider le plan ?")
+        self.assertEqual(c["txt"], "Détails…")  # la suite du texte : de quoi décider depuis le téléphone
+        long = _poche.card("Règles ?\n\n\n\nGarder : " + "x" * 3000)
+        self.assertEqual(long["txt"][:12], "Garder : xxx")
+        self.assertLessEqual(len(long["txt"]), _poche.TXT_MAX + 1)
+        self.assertNotIn("txt", _poche.card("Une seule ligne"))
         self.assertEqual(_poche.light("🔴 RISQUÉ · MEP"), "rouge")
 
 
@@ -173,7 +178,11 @@ class IconeTest(unittest.TestCase):
         """tools/poche_tetes.py dessine chaque agent avec les fonctions de la page : un renommage la casserait sans bruit."""
         import re
         import poche_tetes
-        src = "".join(open(os.path.join(ROOT, "page", "src", f), encoding="utf-8").read() for f in sorted(os.listdir(os.path.join(ROOT, "page", "src"))) if f.endswith(".js"))
+        src = ""
+        for f in sorted(os.listdir(os.path.join(ROOT, "page", "src"))):
+            if f.endswith(".js"):
+                with open(os.path.join(ROOT, "page", "src", f), encoding="utf-8") as fh:
+                    src += fh.read()
         for name in ("spriteOf", "ready", "mtKit", "drawGear", "atIsLauncher", "METIERS", "byKey", "sel", "ctx", "CFG"):
             self.assertIn(name, poche_tetes.JS)
             self.assertTrue(re.search(r"function " + name + r"\b|\b" + name + r"\s*=[^=]", src), name + " : plus défini par la page")
