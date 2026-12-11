@@ -196,6 +196,7 @@ function gateCard(g){
     <div class="who">${ag?avatar(ag):''}<div class="say">${esc(ag?ag.n:g.n)}${g.p==='rouge'?' : à lire avant de décider.':' attend ta décision.'}</div></div>
     <div class="gate"><div class="ref"><span>${dot} ${esc(g.ref||g.n)}</span><span>${esc(ago(g.since))}</span></div>
       ${g.ver?`<div class="ver">${esc(g.ver)}</div>`:''}
+      ${g.txt?`<div class="txt">${esc(g.txt)}</div>`:''}
       ${(g.ess||[]).length?`<div class="ess">${g.ess.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
       <div class="src">${esc(g.n)}</div></div>${acts}</article>`;
 }

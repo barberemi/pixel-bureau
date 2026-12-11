@@ -61,6 +61,9 @@ def light(message):
     return next((v for k, v in LIGHTS.items() if first.startswith(k)), None)
 
 
+TXT_MAX = 1200  # texte d'une gate sans carte : de quoi décider, sous la limite d'un message avec le reste
+
+
 def card(message):
     """Le haut de la carte d'une gate (docs/conventions/gates.md) : pastille, référence, verdict, trois lignes de
     l'essentiel. Un message sans pastille (texte libre) donne sa première ligne en verdict."""
@@ -69,8 +72,11 @@ def card(message):
     p = light(message)
     if not full:
         return {"p": None, "ref": "", "ver": "", "ess": []}
-    if not p:
-        return {"p": None, "ref": "", "ver": full[0].lstrip("#>*- ").strip()[:200], "ess": []}
+    if not p:  # texte libre (le facteur, la mémoire…) : la première ligne en verdict, la suite telle quelle (txt)
+        rest = "\n".join(x for x in lines[lines.index(next(y for y in lines if y.strip())) + 1:]).strip()
+        rest = _re.sub(r"\n{3,}", "\n\n", rest)
+        return {"p": None, "ref": "", "ver": full[0].lstrip("#>*- ").strip()[:200], "ess": [],
+                **({"txt": rest[:TXT_MAX] + ("…" if len(rest) > TXT_MAX else "")} if rest else {})}
     head = full[0][1:].strip()
     ref = head.split(" · ", 1)[1].strip() if " · " in head else head
     ver = full[1] if len(full) > 1 and not full[1].startswith(("◦", "⚠", "▶", "──")) else ""
@@ -209,6 +215,8 @@ def fit(obj):
     o = _json.loads(canon(obj))
     for g in o.get("gates") or []:
         g["ess"] = g.get("ess", [])[:1]
+        if len(g.get("txt") or "") > 300:
+            g["txt"] = g["txt"][:300] + "…"
     for a in o.get("agents") or []:
         for w in a.get("w") or []:
             for v in w.get("v") or []:
