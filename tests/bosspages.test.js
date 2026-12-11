@@ -28,8 +28,8 @@ test('rien sans pages ni en mode TV ; sinon l\'écran mural est une zone cliquab
   assert.equal(J('bossPagesOn()'), true);
   run('TV=true;');
   try { assert.equal(J('bossPagesOn()'), false); } finally { run('TV=false;'); }
-  const r = J('wallRect()'); // l'écran mural, centré sur le tableau blanc du plan type (case 20, rangée 1)
-  assert.deepEqual(r, {x: 20 * 32 + 48 - 56, y: 32 + 5, w: 112, h: 21});
+  const r = J('wallRect()'); // l'écran mural, centré sur le tableau blanc du plan type (case 21, rangée 1)
+  assert.deepEqual(r, {x: 21 * 32 + 48 - 56, y: 32 + 5, w: 112, h: 21});
   run('BOSS_PAGES=[];ACTIONS.pages=true;');
   try { assert.equal(J('bossPagesOn()'), true, 'sans page mais avec le workflow : la case « + » suffit'); } finally { run('ACTIONS.pages=false;'); }
 });

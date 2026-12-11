@@ -79,7 +79,7 @@ function softSpot(g,x,y,r,a,col){
   rg.addColorStop(0,col?col:`rgba(0,0,0,${a})`);rg.addColorStop(.55,col?col.replace(/[\d.]+\)$/,m=>(parseFloat(m)*.45).toFixed(3)+')'):`rgba(0,0,0,${a*.45})`);rg.addColorStop(1,'rgba(0,0,0,0)');
   g.fillStyle=rg;g.fillRect(x-r,y-r,r*2,r*2);
 }
-function drawLight(now){
+function nightVeil(now){
   const d=daylight(T), dark=(1-d.k)*NIGHT_MAX; LIGHT_D=dark;
   if(dark<.02){ROOM_LV.fill(0);LIGHT_AT=0;return;}
   if(!LIGHT_CV){LIGHT_MASK=lightCanvas(W/LQ,H/LQ);LIGHT_CV=lightCanvas(W/LQ,H/LQ);LIGHT_HALO=lightCanvas(W,H);}
@@ -116,6 +116,20 @@ function drawLight(now){
   // panneau « Sortie » au-dessus de l'entrée, net
   ctx.fillStyle='#1d7a3c';ctx.fillRect(EXIT[0]*TS-10,EXIT[1]*TS-14,26,9);
   ctx.fillStyle='#d8ffe2';ctx.font=`bold 6px ${FONT_MONO}`;ctx.fillText('SORTIE',EXIT[0]*TS-8,EXIT[1]*TS-7);
+}
+// lumière du RDC : étalonnage chaud léger, voile du soir et de la nuit, lumière des appliques murales (40-floor.js), vignette
+function drawLight(now){
+  ctx.save();ctx.globalCompositeOperation='soft-light';ctx.fillStyle='rgba(255,170,90,.12)';ctx.fillRect(0,0,W,H);ctx.restore();
+  nightVeil(now);
+  if(!SCONCE_CV){SCONCE_CV=document.createElement('canvas');SCONCE_CV.width=W;SCONCE_CV.height=H;const a=SCONCE_CV.getContext('2d');
+    for(const [x,y] of SCONCES){
+      let rg=a.createRadialGradient(x,y,0,x,y,64);rg.addColorStop(0,'rgba(255,196,110,.42)');rg.addColorStop(.5,'rgba(255,170,80,.14)');rg.addColorStop(1,'rgba(255,160,70,0)');
+      a.fillStyle=rg;a.fillRect(x-64,y-64,128,128);
+      a.save();a.translate(x,y+30);a.scale(1.6,.7);rg=a.createRadialGradient(0,0,0,0,0,30);rg.addColorStop(0,'rgba(255,200,120,.30)');rg.addColorStop(1,'rgba(255,200,120,0)');
+      a.fillStyle=rg;a.fillRect(-30,-30,60,60);a.restore();}}
+  ctx.save();ctx.globalAlpha=Math.min(1,.75+LIGHT_D*1.2);ctx.globalCompositeOperation='lighter';ctx.drawImage(SCONCE_CV,0,0);ctx.restore();
+  const rg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.45,W/2,H/2,Math.max(W,H)*.72);
+  rg.addColorStop(0,'rgba(20,10,4,0)');rg.addColorStop(1,'rgba(20,10,4,.38)');ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
 }
 // étoiles dans les fenêtres la nuit
 function drawStars(x,y,w,h,now){

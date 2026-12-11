@@ -31,13 +31,17 @@ function mailboxTile(){
   return [d[0]+1,d[1]+1];
 }
 let MAIL_HITS=[];
-function drawMailbox(bx,by,a){
+function drawMailbox(bx,by,a){ // en pixel art : contour sombre, lumière du haut, poteau en bois
   const col=a.color||'#1f3f8f', badge=mailBadge(a), up=a.ok&&mailCount(a)>0;
-  R(ctx,bx+9,by+14,4,18,'#4a4a52');                                 // pied
-  R(ctx,bx,by,22,16,col);R(ctx,bx+1,by+1,20,3,'rgba(255,255,255,.28)'); // caisson, reflet
-  R(ctx,bx+4,by+7,14,2,'#0c1a3d');                                  // fente
-  R(ctx,bx+22,by+2,2,9,'#6b6b6b');                                  // mât
-  if(up)R(ctx,bx+24,by+2,6,4,'#d8342c');else R(ctx,bx+16,by+11,6,3,'#d8342c'); // drapeau levé : du courrier
+  ctx.fillStyle='rgba(20,12,6,.28)';ctx.beginPath();ctx.ellipse(bx+11,by+32,10,3,0,0,7);ctx.fill();   // ombre
+  R(ctx,bx+8,by+14,6,18,'#2a1a10');R(ctx,bx+9,by+14,4,18,'#6b4a2e');R(ctx,bx+9,by+14,1,18,'#8a6440'); // poteau en bois
+  R(ctx,bx,by-1,22,1,'#0f0f14');R(ctx,bx-1,by,24,16,'#0f0f14');                                    // contour, dessus arrondi
+  R(ctx,bx+1,by,20,1,col);R(ctx,bx,by+1,22,14,col);
+  R(ctx,bx+1,by+1,20,3,'rgba(255,255,255,.32)');R(ctx,bx,by+11,22,4,'rgba(0,0,0,.28)');           // lumière du haut, ombre du bas
+  R(ctx,bx+17,by+2,1,12,'rgba(0,0,0,.35)');R(ctx,bx+4,by+6,11,2,'#0c1a3d');R(ctx,bx+4,by+8,11,1,'rgba(255,255,255,.18)'); // porte, fente
+  R(ctx,bx+22,by+1,3,11,'#0f0f14');R(ctx,bx+23,by+2,1,9,'#8a8f9a');                               // mât
+  if(up){R(ctx,bx+23,by,8,6,'#0f0f14');R(ctx,bx+24,by+1,6,4,'#d8342c');R(ctx,bx+24,by+1,6,1,'#ff6a5a');} // drapeau levé : du courrier
+  else{R(ctx,bx+15,by+10,8,5,'#0f0f14');R(ctx,bx+16,by+11,6,3,'#d8342c');}
   ctx.font=`bold 12px ${FONT_UI}`;const w=ctx.measureText(badge).width+8, bg=!a.ok?'#7a7f8a':badge==='?'?'#6b6f7a':up?'#d8342c':'#4a8a5a';
   R(ctx,bx+11-w/2,by-16,w,13,bg);R(ctx,bx+10,by-3,2,2,bg);
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(badge,bx+11,by-9);ctx.textAlign='start';ctx.textBaseline='alphabetic';

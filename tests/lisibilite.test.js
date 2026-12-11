@@ -27,7 +27,7 @@ const DECOR = {
   drawPassion: 'le score et les « SWISH! » « POW! » des passions', rolePile: 'le nombre de documents d\'une pile',
   boss_desk: 'la plaque du boss', atBossDesk: 'la plaque du boss (étages)', toilets: 'le rouleau des toilettes',
   stage_closure: 'le panneau « FERMÉ » du plateau (l\'écran TV le dit en 12 px)', PAY_ENVELOPE: 'le « $ » de l\'enveloppe de paie',
-  KANBAN_WALL: 'les nombres du mur Kanban', drawNote: 'les post-it des crons', drawLight: 'le panneau Sortie', exitSign: 'le panneau Sortie (étages)',
+  KANBAN_WALL: 'les nombres du mur Kanban', drawNote: 'les post-it des crons', nightVeil: 'le panneau Sortie', exitSign: 'le panneau Sortie (étages)',
   fxDrawDuck: 'le « POUF » du canard', tombs: 'les tombes d\'Halloween', supportScreen: 'l\'écran Support du boss',
   DEPARTS_BOARD: 'le tableau des départs (la fenêtre donne tout)', atChantier: 'le casque', rvfDraw: 'les dossiers du casier',
 };

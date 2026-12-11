@@ -34,11 +34,11 @@ test('les mains : celles de palpatine-cast.json (decoupe.py eclairs)', () => {
   assert.deepEqual(J('PALP_HANDS'), hands);
 });
 
-test('sa place : la salle des serveurs, la case la plus à droite ; la baie de gauche en face, la pièce éclairée autour', () => {
+test('sa place : la salle des serveurs, la case la plus à droite (puis la plus basse) ; la baie de gauche en face, la pièce éclairée autour', () => {
   const pl = J('palpPlace()');
-  assert.deepEqual(pl.tile, [15, 3]);
+  assert.deepEqual(pl.tile, [16, 4]);
   assert.equal(pl.face, 'left');
-  assert.deepEqual(pl.room, {x: 13 * 32, y: 2 * 32, w: 3 * 32, h: 3 * 32});
+  assert.deepEqual(pl.room, {x: 13 * 32, y: 2 * 32, w: 4 * 32, h: 3 * 32});
   assert.equal(pl.rack.x, 13 * 32 + 2);
 });
 
@@ -47,7 +47,7 @@ test('sans rejeu : il attend à sa place, de face, sans bulle', () => {
   const s = S('11:00');
   assert.equal(s.st, 'idle');
   assert.equal(s.zone, 'visit');
-  assert.deepEqual(s.visit, [15, 3, 'down']);
+  assert.deepEqual(s.visit, [16, 4, 'down']);
   assert.equal(s.bubble, null);
   assert.equal(s.mode, 'attend');
   assert.equal(s.label, 'Attend un ticket à rejouer');
@@ -57,7 +57,7 @@ test('pendant un run impl_rejeu : tourné vers la baie, sa bulle suit l\'étape 
   run(`AT_RUNS = [${row('Running', null)}];`);
   const s = S('10:20');
   assert.equal(s.st, 'work');
-  assert.deepEqual(s.visit, [15, 3, 'left']);
+  assert.deepEqual(s.visit, [16, 4, 'left']);
   assert.equal(s.mode, 'cast');
   assert.equal(s.bubble, '⚡ DM-2041 · ⌨ Code');
   assert.equal(S('10:45').bubble, '⚡ DM-2041 · note');
@@ -84,7 +84,7 @@ test('fini : sa note 5 min (run.res), cible ou pas, puis il attend ; une ligne a
   run(`AT_RUNS = [${row('Success', '10:50', ", res: {ticket: 'DM-2041', pr: 2041, note: 82, cible: 80, atteint: true, parts: {tests: 100, fichiers: 67, lignes: 40, juge: 70}}")}];`);
   const s = S('10:52');
   assert.equal(s.mode, 'note');
-  assert.deepEqual(s.visit, [15, 3, 'down']);
+  assert.deepEqual(s.visit, [16, 4, 'down']);
   assert.equal(s.bubble, '⚡ DM-2041 · 82/100 · cible atteinte');
   assert.equal(S('10:56').mode, 'attend', 'après 5 min');
   const ev = J(`palpFeedEvents(Date.parse('${at('12:00')}')).map(e => e.txt)`);

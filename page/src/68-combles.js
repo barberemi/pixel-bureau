@@ -382,7 +382,7 @@ function drawBossPostit(x,y){
   if(comblesOn())return;
   R(ctx,x,y,9,9,'#f7e26b');R(ctx,x,y,9,2,'#e8c83a');R(ctx,x+2,y+4,5,1,'#5a4a10');R(ctx,x+2,y+6,4,1,'#5a4a10');
 }
-function bossPostitRect(){const o=furnAt('boss_desk');return o&&!comblesOn()?{x:21*TS-2+26+o.dx,y:9*TS-20+4+o.dy,w:9,h:9}:null;}
+function bossPostitRect(){const o=furnAt('boss_desk');return o&&!comblesOn()?{x:21*TS-2+26+o.dx,y:9*TS-20+4+BOSS_DY+o.dy,w:9,h:9}:null;}
 // au RDC, avant le reste : l'infobulle du digicode et du post-it
 function comblesRdcTip(e){
   const m=digiXY(e);
