@@ -42,6 +42,11 @@
        "value": "request_changes",
        "label": "✏️ Demander des changements",
        "enabled": true
+      },
+      {
+       "value": "discuss",
+       "label": "💬 Discuter (gate du plan d'un ticket)",
+       "enabled": true
       }
      ],
      "default_value": "approve"
@@ -50,7 +55,7 @@
    {
     "name": "comment",
     "label": "Commentaire",
-    "placeholder": "Facultatif (obligatoire pour demander des changements)",
+    "placeholder": "Facultatif (obligatoire pour demander des changements, sauf après une discussion) ; pour Discuter : ta question à l'agent",
     "description": null,
     "required": false,
     "source": null,
@@ -66,7 +71,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Applique la décision via l'API locale (0 token). Relance ensuite le cron live (sauf s'il tourne déjà) : la page le montre tout de suite.",
+    "description": "Applique la décision via l'API locale (0 token ; après une discussion, le résumé de Kronn en coûte un peu). Discuter : ouvre ou reprend la discussion du plan. Relance ensuite le cron live (sauf s'il tourne déjà) : la page le montre tout de suite.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -83,7 +88,7 @@
      "{{decision}}",
      "{{comment}}"
     ],
-    "exec_timeout_secs": 60
+    "exec_timeout_secs": 180
    }
   ],
   "actions": [],

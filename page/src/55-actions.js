@@ -199,8 +199,11 @@ function gateCard(parent,run,who){
   const g=GATES.find(x=>x.run===run.run);
   const box=document.createElement('div');box.className='gatecard';
   const since=g&&g.since?ms(g.since):run._s, mins=Math.max(0,Math.round((T-since)/60e3)); // à l'heure de la page (rejeu compris)
+  const dsc=g&&g.disc, writing=!!(dsc&&dsc.writing); // 💬 la gate du plan d'un ticket en discussion (gates.gates[].disc)
+  if(dsc)box.className+=' gdisc';
   box.innerHTML=`<div class="gt">✋ Validation demandée${who?' · '+esc(who):''}</div><div class="gw">${esc(clean(run.wf_name))}${g?' · étape <b>'+esc(g.gate)+'</b>':''}</div>`+
-    (g&&g.message?gateFmt(g.message)||`<div class="gm">${esc(g.message)}</div>`:'')+`<div class="gs">En attente depuis ${hm(since)}${mins?' ('+fmtDur(mins*60e3)+')':''}</div>`;
+    (g&&g.message?gateFmt(g.message)||`<div class="gm">${esc(g.message)}</div>`:'')+`<div class="gs">En attente depuis ${hm(since)}${mins?' ('+fmtDur(mins*60e3)+')':''}</div>`+
+    (dsc?`<div class="gdl"><b>💬 ${writing?'L\'agent écrit…':'Discussion en cours'}</b> · ${dsc.n} message${dsc.n>1?'s':''}${dsc.last?' · dernier à '+hm(ms(dsc.last)):''} · ${discLink(dsc.id,'Ouvrir la discussion')}</div>`:'');
   const decided=gateDecided(g); // cette ouverture du tampon seulement (gateDecided)
   if(decided){
     const n=document.createElement('div');
@@ -221,12 +224,19 @@ function gateCard(parent,run,who){
     st.className='note';
     st.style.margin='6px 0 0';
     const tk=isTicketWf(g.wf); // créer un ticket (#77) : un refus ne crée rien ; Changements : la rédaction reprend avec tes retours
-    st.textContent='Le bouton ouvre la carte Kronn : un commentaire si tu veux (obligatoire pour des changements), puis Lancer.'+(tk?' Rejeter : rien n\'est créé dans Jira.':'');
+    st.textContent=writing?'L\'agent répond dans la discussion : décide quand il a fini (la décision emporte toute la discussion).'
+      :dsc?'Ce que vous avez dit part avec ta décision (résumé et derniers messages). Le bouton ouvre la carte Kronn : un commentaire si tu veux, puis Lancer.'
+      :'Le bouton ouvre la carte Kronn : un commentaire si tu veux (obligatoire pour des changements), puis Lancer.'+(tk?' Rejeter : rien n\'est créé dans Jira.':'')
+      +(g.discutable?' Discuter : une discussion Kronn sur ce plan, la gate reste ouverte.':'');
     const row=document.createElement('div');row.className='gq';
     // un emplacement par bouton (comme les réponses aux questions) : la fenêtre centrée montre la décision choisie (what)
-    for(const [d,label,cls] of [['approve','✅ Approuver','on'],['reject','⛔ Rejeter',''],['request_changes','✏️ Changements…','']]){
+    const ds=[['approve','✅ Approuver','on'],['reject','⛔ Rejeter',''],['request_changes','✏️ Changements…','']];
+    if(g.discutable)ds.push(['discuss',dsc?'💬 Reprendre…':'💬 Discuter…','']); // la gate du plan d'un ticket (_discussion.py) ; court : le panneau d'étage est étroit
+    for(const [d,label,cls] of ds){
       const w=document.createElement('div');w.className='qslot';w.setAttribute('data-kronn-action-slot-host','');
       const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;
+      if(writing&&d!=='discuss'){b.disabled=true;b.title='L\'agent répond encore dans la discussion';}
+      if(d==='discuss'&&dsc)b.title='Reprendre la discussion : l\'agent garde ce qui a été dit et reçoit le plan du moment';
       w.append(b);
       let clicked=false;
       b.addEventListener('click',()=>{clicked=true;});
@@ -235,12 +245,15 @@ function gateCard(parent,run,who){
       b.setAttribute('data-kronn-bindings',JSON.stringify({run_id:row_id,decision:row_id}));
       new MutationObserver(()=>{
         const v=b.getAttribute('data-kronn-action-state');
-        if(v==='succeeded'){
+        if(v==='succeeded'&&d==='discuss')st.innerHTML='<b style="color:var(--ok)">✓ Discussion '+(dsc?'reprise':'ouverte')+'.</b> Son lien arrive ici d\'ici une minute ; la gate reste ouverte.';
+        else if(v==='succeeded'){
           st.innerHTML='<b style="color:var(--ok)">✓ Décision appliquée.</b> L\'agent reprend d\'ici une minute sur le plan.';
           if(clicked)gateMark(g);
-        }else if(v==='failed')st.innerHTML='<b style="color:var(--err)">Décision refusée par Kronn</b> (gate déjà décidée ?). Détail dans la carte.';
+        }else if(v==='failed')st.innerHTML=d==='discuss'?'<b style="color:var(--err)">Discussion pas ouverte.</b> Détail dans la carte.'
+          :'<b style="color:var(--err)">Décision refusée par Kronn</b> (gate déjà décidée, ou l\'agent répond encore ?). Détail dans la carte.';
       }).observe(b,{attributes:true,attributeFilter:['data-kronn-action-state']});
-      kronnModal(w,b,'Décision de gate',()=>({c:who&&chars.find(x=>x.name===who),ico:'✋',name:clean(run.wf_name)+(g.gate?' · étape '+g.gate:''),small:who?'Validation demandée par '+who:''}));row.appendChild(w);
+      kronnModal(w,b,d==='discuss'?'Discuter le plan':'Décision de gate',()=>({c:who&&chars.find(x=>x.name===who),ico:d==='discuss'?'💬':'✋',name:clean(run.wf_name)+(g.gate?' · étape '+g.gate:''),
+        small:d==='discuss'?'Ta question à l\'agent dans le commentaire (facultatif)':who?'Validation demandée par '+who:''}));row.appendChild(w);
     }
     box.append(row,st);}
   else{

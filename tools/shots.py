@@ -302,6 +302,16 @@ SHOTS = {
     "atelier-menage": (1600, 1100, AT(11) + "ATELIER={...ATELIER,rooms:[],queue:[],pannes:[]};{const c=atCleaner(),u=atCleanVisit(c,DAY0+12*36e5);"
                       "T=u.s+AT_CLEAN_DUR/(atCleanStops().length-1)*1.6;}setFloor(1);", None),
     # une panne : sa cause, le conseil, le lien vers l'étape en échec ; un bureau repris (postes ↻ repris)
+    # 💬 la gate du plan du bureau 1 (_discussion.py) : « Discuter… » en 4e bouton, puis la discussion en cours, l'agent qui répond
+    "atelier-discuter": (1600, 1500, AT(11) + "ACTIONS.gate=true;GATES=[{run:'demo-a1',wf:'demo-chaine',wf_name:'Le Bureau · implémenter un ticket (chaîne)',"
+                         "gate:'gate_plan',since:new Date(T-6*60e3).toISOString(),discutable:true,message:'🟠 TON PLAN · DM-7305 · mode complet\\n"
+                         "Ajouter le lien « Gérer mon consentement » au pied de page : 1 lot, 2 fichiers.\\n\\n▶ On part sur ce plan ?\\n"
+                         "  ✅ Approuver : le code commence\\n  ✏️ Changements : le poste Plan repart avec ton message\\n  ⛔ Rejeter : on arrête'}];"
+                         "setFloor(1);ATSEL='demo-a1';renderSide(true);", "#side"),
+    "atelier-discussion": (1600, 1500, AT(11) + "ACTIONS.gate=true;GATES=[{run:'demo-a1',wf:'demo-chaine',wf_name:'Le Bureau · implémenter un ticket (chaîne)',"
+                           "gate:'gate_plan',since:new Date(T-14*60e3).toISOString(),discutable:true,disc:{id:'d-demo',n:4,last:new Date(T-60e3).toISOString(),writing:true},"
+                           "message:'🟠 TON PLAN · DM-7305 · mode complet\\nAjouter le lien « Gérer mon consentement » au pied de page : 1 lot, 2 fichiers.'}];"
+                           "setFloor(1);ATSEL='demo-a1';renderSide(true);", "#side"),
     "atelier-panne": (1600, 1100, AT(11) + "setFloor(1);AT_PICK={kind:'panne',run:'demo-p1'};renderSide(true);", None),
     "atelier-reprise": (1600, 1100, AT(11) + "setFloor(1);ATSEL='demo-a2';renderSide(true);", None),
     # l'orchestrateur écrit le plan : il vient au bureau 1, sa bulle dit ce qu'il fait (act du relevé)
@@ -587,7 +597,7 @@ def team_js(js):
 
 # aux étages, un clic sur un bureau ou un agent rouvre le panneau replié : ces captures choisissent la fiche par script, sans
 # clic, et ouvrent donc le panneau elles-mêmes
-for _n in ("atelier-fiche", "atelier-panne", "atelier-reprise", "fait-code", "fait-fini", "fait-controles", "fait-retours", "fait-revue", "fait-caserne"):
+for _n in ("atelier-fiche", "atelier-discuter", "atelier-discussion", "atelier-panne", "atelier-reprise", "fait-code", "fait-fini", "fait-controles", "fait-retours", "fait-revue", "fait-caserne"):
     SHOTS[_n] = (*SHOTS[_n][:2], SHOTS[_n][2] + "SIDE_FOLDED=false;renderSide(true);", *SHOTS[_n][3:])
 
 # pages Kronn à part (templates.SIDE_PAGES) avec leur dataset de démo (data/<dataset>.json, équipe fictive) :

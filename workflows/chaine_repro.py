@@ -452,6 +452,22 @@ def liste(items):
     return "\n".join(f"- {x}" for x in items if x) or "- (rien)"
 
 
+DIT = "### 💬 Ce qu'on s'est dit"  # en tête d'un commentaire de gate après une discussion (_discussion.MARQUE)
+
+
+def dit_retours():
+    """Le dernier retour humain, s'il vient d'une discussion du plan : son résumé, ou ses derniers messages sans résumé."""
+    path = dossier("retours.md")
+    txt = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+    last = re.split(r"^## Retour humain ", txt, flags=re.M)[-1]
+    if DIT not in last:
+        return ""
+    body = last.split(DIT, 1)[1]
+    m = re.search(r"Résumé :\n(.*?)(?:\n\nLes \d+ derniers messages :|\Z)", body, re.S)
+    out = m.group(1).strip() if m else "\n".join(body.strip().splitlines()[-2:])
+    return out if len(out) <= 1500 else out[:1500].rstrip() + " […]"
+
+
 def cmd_compris():
     """« ✋ Ce que j'ai compris », en tête de ta gate du plan (une seule gate avant le code, à chaque ticket) : la
     compréhension du poste Plan, ce qui est à trancher, les chemins qu'il cite et qui n'existent pas. Changements = ta
@@ -462,6 +478,9 @@ def cmd_compris():
     qs = [q for q in c.get("questions") or [] if isinstance(q, dict) and q.get("question")]
     absents = (r.get("critique") or {}).get("absents") if isinstance(r.get("critique"), dict) else None
     parts = []
+    dit = dit_retours()
+    if dit:
+        parts.append("**💬 Ce qu'on s'est dit** (ta discussion du plan, repartie avec ta décision : vérifie que c'est bien retenu)\n" + dit)
     if c.get("concerne") is False:
         parts.append(f"**🚫 Rien à faire dans {etat().get('repo')} ?** {c.get('hors_perimetre') or '(sans raison)'}\n"
                      "Rejeter : ce bureau s'arrête sans PR. Approuver : on continue quand même.")

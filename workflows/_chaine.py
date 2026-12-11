@@ -597,13 +597,14 @@ def retours_bilan():
     for m in re.finditer(r"^## Retour humain \(([^,]+), [^)]*\)[^\n]*\n(.*?)(?=^## Retour humain |\Z)", txt, re.S | re.M):
         body = " ".join(m.group(2).split())
         low = body.lower()
-        cause = next((c for c, kws in CAUSES if any(k in low for k in kws)), "autre")
+        disc = "💬 ce qu'on s'est dit" in low  # décision prise après une discussion du plan (_discussion.py)
+        cause = "discussion" if disc else next((c for c, kws in CAUSES if any(k in low for k in kws)), "autre")
         items.append({"gate": GATE_DE.get(m.group(1).strip(), m.group(1).strip()), "cause": cause, "texte": body[:160]})
     par_gate, par_cause = {}, {}
     for x in items:
         par_gate[x["gate"]] = par_gate.get(x["gate"], 0) + 1
         par_cause[x["cause"]] = par_cause.get(x["cause"], 0) + 1
-    return {"n": len(items), "par_gate": par_gate, "par_cause": par_cause, "liste": items[-10:]}
+    return {"n": len(items), "par_gate": par_gate, "par_cause": par_cause, "discussions": par_cause.get("discussion", 0), "liste": items[-10:]}
 
 
 def issue_de(e):

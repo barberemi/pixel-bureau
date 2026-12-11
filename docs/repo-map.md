@@ -31,7 +31,7 @@ pixel-bureau/
 │   ├── _cfg.py                # la config seule, pour un script qui ne lit que ses réglages et se relit en entier (deploy.py, fastly_purge.py, traductions.py)
 │   ├── *_snapshot.py          # producteurs des datasets (office, live, gates, payroll, duck, absences, pages, github, gitfut, actions, statuts, oeil)
 │   ├── memoire.py, rejeu.py, rejeu_bilan.py # mémoire du soir (gates boss et boss_rejeu, écrit <rejeu.dossier>/lecons.json), rejeu de Palpatine, bilan du rejeu (datasets rejeu_bilan et rejeu_resume)
-│   ├── *.py                   # autres étapes (team_shape, duck_start, todos, gate_decide, question_answer, relaunch, layout_save, agent_save…)
+│   ├── *.py                   # autres étapes (team_shape, duck_start, todos, gate_decide et _discussion (💬 discuter la gate du plan), question_answer, relaunch, layout_save, agent_save…)
 │   └── templates/*.json       # modèles des workflows et Quick Prompts (team, live, office, canard, absences, duck, gate…)
 ├── arcade/sprint-quest/       # source de l'artefact claude.ai Sprint Quest (borne des Combles) et ses capacités ; republié par la skill .claude/skills/sprint-quest
 ├── skills/*.md                # skills du Bureau, partagés par la revue de PR et la chaîne (publiés par publish.py, install.py et upgrade.py)
