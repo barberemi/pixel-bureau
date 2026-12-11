@@ -10,8 +10,9 @@
   --bg:#e8f0fb; --panel:#ffffff; --ink:#0a1420; --muted:#566880; --line:#0b2350; --chip:#e8f0fb;
   --accent:#0355b0; --ok:#087a3f; --warn:#a14a08; --err:#d11f3c; --info:#0355b0; --idle:#566880; --on-accent:#ffffff;
   --shadow:none;
-  --drop:calc(2*var(--px)) calc(2*var(--px)) 0 0 rgba(11,35,80,.25);
-  --bevel:inset -3px -3px 0 0 #c5d6ee,inset 3px 3px 0 0 #ffffff;
+  --drop:calc(2*var(--px)) calc(2*var(--px)) 0 0 #0b2350; /* ombre dure, bleu marine (style A) */
+  /* aplats des boutons : vert oui, jaune modifier (texte marine), rouge refuser (46-boutons.js) */
+  --b-ok:#087a3f; --on-b-ok:#ffffff; --b-warn:#ffc83d; --on-b-warn:#0b2350; --b-err:#d11f3c; --on-b-err:#ffffff;
   --brand:#0172f0; /* bleu vif : en aplat, texte blanc (4,5:1) */
   --on-brand:#ffffff; --brand-lo:#0150a8; --brand-hi:#4d9cf5;
   --on-line:#ffffff; --line-hover:#14316b; --on-warn:#ffffff; --on-err:#ffffff;
@@ -29,5 +30,5 @@
 :root[data-skin="newsroom"] body.tv{
   --tv-bg:#071a3d; --tv-bar:#0b2350; --tv-deep:#081f48; --tv-card:#0e2a5c; --tv-chip:#183464; --tv-line:#1d3f7a; --tv-line2:#2f6fd0; --tv-btnline:#2f6fd0;
   --tv-ink:#ffffff; --tv-muted:#a9bdde; --tv-h2:#a9bdde; --tv-hint:#a9bdde; --tv-ok:#4cc27c; --tv-warn:#f0b03a; --tv-err:#ff7a6e; --tv-mep:#b39cf5;
-  --tv-stand:#0172f0; --tv-stand-ink:#ffffff; --tv-retro:#c25a9e; --tv-retro-ink:#1b0d17; --tv-btn-bevel:#c5d6ee;
+  --tv-stand:#0172f0; --tv-stand-ink:#ffffff; --tv-retro:#c25a9e; --tv-retro-ink:#1b0d17;
 }

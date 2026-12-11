@@ -13,7 +13,8 @@ from pathlib import Path
 
 TEXT = ("ink", "muted", "accent", "ok", "warn", "err")  # couleurs de texte
 GROUNDS = ("panel", "chip", "bg")                      # fonds sur lesquels elles s'affichent
-FILLS = ("line", "err", "warn", "brand")               # aplats qui portent du texte (--on-<aplat>, blanc par défaut ; brand : facultatif)
+FILLS = ("line", "err", "warn", "brand", "b-ok", "b-warn", "b-err")  # aplats qui portent du texte (--on-<aplat>, blanc par défaut) ; brand et
+# les aplats des boutons (b-ok, b-warn, b-err, style A : vert oui, jaune modifier, rouge refuser) facultatifs
 STATES = ("ok", "warn", "err", "info", "idle")         # fonds d'état des badges et étiquettes, texte en --on-accent
 DEEP = tuple(s + "-deep" for s in STATES)            # tons foncés des états (02-etats.js, ST_FONCE), texte blanc
 # mode TV (bloc :root[data-skin="<id>"] body.tv, facultatif) : textes sur les fonds de l'écran mural, et texte des aplats
