@@ -206,6 +206,28 @@ test('validation : trois boutons directs, chacun lié à sa ligne de gates.grows
   assert.match(run('P.kids[0].innerHTML'), /En attente depuis .* \(12 min\)/, 'durée à l\'heure de la page');
 });
 
+test('💬 gate du plan d\'un ticket : Discuter en 4e bouton ; discussion en cours : Reprendre, et décisions grisées pendant que l\'agent écrit', () => {
+  const {run} = load();
+  run(`document.createElement = t => ({tag: t, attrs: {}, kids: [], className: '', style: {}, setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k]; }, appendChild(x) { this.kids.push(x); }, append(...x) { this.kids.push(...x); }, addEventListener() {}});
+    MutationObserver = function () { return {observe() {}}; }; DECIDED = {}; ACTIONS.gate = true;
+    var G0 = {run: 'r1', wf: 'w1', wf_name: 'Le Bureau · implémenter un ticket (chaîne)', gate: 'gate_plan', since: new Date(T - 6 * 60e3).toISOString(), message: 'Plan', discutable: true};
+    var card = () => { var P = {kids: [], appendChild(x) { this.kids.push(x); }}; gateCard(P, {run: 'r1', wf_name: G0.wf_name, _s: T}, null); return P.kids[0]; };
+    var buttons = c => { const out = [], walk = e => { if (e.tag === 'button') out.push([e.textContent, !!e.disabled, JSON.parse(e.attrs['data-kronn-bindings']).decision]); (e.kids || []).forEach(walk); }; walk(c); return out; };`);
+  run('GATES = [G0]');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(buttons(card()))')), [['✅ Approuver', false, 'r1|approve'], ['⛔ Rejeter', false, 'r1|reject'],
+    ['✏️ Changements…', false, 'r1|request_changes'], ['💬 Discuter…', false, 'r1|discuss']]);
+  run(`GATES = [Object.assign({}, G0, {disc: {id: 'd9', n: 4, last: new Date(T - 60e3).toISOString(), writing: true}})]`);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(buttons(card()).map(b => b.slice(0, 2)))')), [['✅ Approuver', true], ['⛔ Rejeter', true],
+    ['✏️ Changements…', true], ['💬 Reprendre…', false]]);
+  assert.match(run('card().innerHTML'), /L'agent écrit…<\/b> · 4 messages · dernier à .*Ouvrir la discussion/);
+  assert.match(run('card().className'), /gdisc/);
+  run(`GATES = [Object.assign({}, G0, {disc: {id: 'd9', n: 4, last: null, writing: false}})]`);
+  assert.ok(JSON.parse(run('JSON.stringify(buttons(card()).every(b => !b[1]))')));
+  run(`GATES = [Object.assign({}, G0, {gate: 'gate_pr', discutable: undefined})]`);
+  assert.equal(JSON.parse(run('JSON.stringify(buttons(card()).length)')), 3, 'les autres gates gardent leurs trois décisions');
+});
+
 test('validation rouverte après « Changements » : la réponse d\'avant ne cache plus les boutons (même run, même étape)', () => {
   const {run} = load();
   run(`document.createElement = t => ({tag: t, attrs: {}, kids: [], className: '', style: {}, setAttribute(k, v) { this.attrs[k] = v; },

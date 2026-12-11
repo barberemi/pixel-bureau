@@ -1,7 +1,7 @@
 """Gates en attente de validation, pour que la page Le Bureau puisse les décider (page action « bureau-gate »).
 
 Sortie (stdout, JSON parsé par l'étape CollectApiData) :
-  {generated_at, gates: [{run, wf, wf_name, gate, message, since}], workflows: [{wf, name, trigger, bureau?, params}], askable: [{wf, name}],
+  {generated_at, gates: [{run, wf, wf_name, gate, message, since, discutable?, disc?: {id, n, last, writing}}], workflows: [{wf, name, trigger, bureau?, params}], askable: [{wf, name}],
    projects: [{id, name}], ducks: [{id, title, project, updated, created, awaiting}],
    questions: [{id, disc, title, agent, bureau, since, question, context, options, rec, multiple, items, more_items}], qrows: [{id, q, disc}],
    grows: [{id, run, decision}], warnings: [texte]}
@@ -14,6 +14,8 @@ chaque ligne porte params = "" (liée au bouton, pour que la carte ne demande ri
 « Attend ta réponse » des visiteurs).
 `warnings` (#8) = lectures en échec dont la partie reste vide (projets, canard, questions) : le dataset est publié
 quand même, chaque échec est écrit sur stderr (visible dans le run Kronn) et affiché par le panneau Fraîcheur.
+`discutable` : la gate du plan de la chaîne, que « 💬 Discuter » ouvre en discussion Kronn (_discussion.py) ; `disc` : sa
+discussion quand elle existe (nombre de messages, dernier passage, writing = l'agent répond : la page grise les décisions).
 Le dataset doit être un vrai objet : Kronn y retrouve la ligne cliquée (find(run)) côté serveur.
 Avec notify_mac (config), une notification du Mac par osascript pour chaque nouvelle validation ou question en attente.
 """
@@ -21,6 +23,7 @@ import json, os as _os, shutil, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from _lib import CFG, get, get_all, is_bureau, is_bureau_disc, read_json, write_json
 from _defs import DEFS_CACHE, definition, save_definitions
+from _discussion import discutable, etat as disc_etat, trouve as disc_trouve
 
 
 
@@ -145,6 +148,18 @@ try:
     discs = get_all("/discussions", since=since)
 except Exception as e:
     warn("discussions Kronn illisibles : canard et questions en attente absents", e)
+# 💬 la gate du plan d'un ticket se discute : sa discussion (titre lié au run) et si l'agent y répond en ce moment
+try:
+    running = set(get("/discussions/running") or []) if any(discutable(g) for g in gates) else set()
+except Exception as e:
+    running = set()
+    warn("discussions en cours illisibles", e)
+for g in gates:
+    if discutable(g):
+        g["discutable"] = True
+        d = disc_trouve(discs, g["run"])
+        if d:
+            g["disc"] = disc_etat(d, running)
 ducks = []
 try:
     ducks = [{"id": d["id"], "title": str(d.get("title") or "")[:100], "project": names.get(d.get("project_id")), "updated": d.get("updated_at"), "created": d.get("created_at"),
@@ -228,7 +243,9 @@ def notify_mac():
 notify_mac()
 # une ligne par décision possible de chaque gate (#45) : les boutons directs de la page (approuver, rejeter, changements)
 # en désignent une, Kronn y relit run_id et decision (page action « bureau-gate »), jamais saisis
-grows = [{"id": f"{g['run']}|{d}", "run": g["run"], "decision": d} for g in gates for d in ("approve", "reject", "request_changes")]
+# (discuss : ouvrir ou reprendre la discussion de la gate du plan d'un ticket)
+grows = [{"id": f"{g['run']}|{d}", "run": g["run"], "decision": d} for g in gates
+         for d in ("approve", "reject", "request_changes") + (("discuss",) if g.get("discutable") else ())]
 print(json.dumps({"generated_at": datetime.now(timezone.utc).isoformat(), "gates": gates, "workflows": relaunch, "launchable": launchable, "askable": askable,
                   "projects": projects, "ducks": ducks, "questions": questions, "qrows": qrows, "grows": grows,
                   "warnings": warnings}, ensure_ascii=False))

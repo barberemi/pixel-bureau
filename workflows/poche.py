@@ -20,6 +20,7 @@ Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur
 import json, os as _os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from _lib import ACTIVE, CFG, get, read_json, refresh, send, write_json
+from _discussion import conclusion, ecrit, range_copie
 from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, guest, journal, label, owner, parts, state, verify
 
 P = CFG.get("poche") or {}
@@ -261,8 +262,15 @@ def execute(p):
         g = next((g for g in G.get("gates") or [] if g.get("run") == a.get("run")), None)
         if not g:
             raise RuntimeError("cette gate n'attend plus (déjà décidée ?)")
+        m, dit = str(a.get("m") or "")[:2000], ""
+        if (g.get("disc") or {}).get("id"):  # 💬 la gate du plan discutée : comme gate_decide.py, la décision emporte la discussion
+            if ecrit(g["disc"]["id"]):
+                raise RuntimeError("l'agent répond encore dans la discussion : décide quand il a fini")
+            dit = conclusion(g["disc"]["id"])
         send("POST", f"/workflows/{g['wf']}/runs/{g['run']}/decide",
-             {"decision": a["d"], "gate_step": g.get("gate") or None, "comment": str(a.get("m") or "")[:2000] or None})
+             {"decision": a["d"], "gate_step": g.get("gate") or None, "comment": "\n\n".join(x for x in (m, dit) if x) or None})
+        if dit:
+            range_copie(g["disc"]["id"])
         refresh("live")
     elif p["c"] == "answer":
         if a.get("choice") not in {r.get("id") for r in G.get("qrows") or []}:

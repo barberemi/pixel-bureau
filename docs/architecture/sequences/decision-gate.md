@@ -30,7 +30,8 @@ sequenceDiagram
 
 - Ni `run_id` ni `decision` ne sont saisis : Kronn les relit dans la ligne cliquée de `gates.grows` (`dynamic_binding`, `find(id)`, une ligne par gate et par décision) [src: file: page/office_template.html:95] [src: file: workflows/gates_snapshot.py:131].
 - Le script retrouve workflow et étape dans le même dataset et envoie `gate_step` : Kronn refuse une décision périmée (le run n'attend plus cette gate) [src: file: workflows/gate_decide.py:7].
-- `request_changes` sans commentaire échoue avant tout appel [src: file: workflows/gate_decide.py:38].
+- `request_changes` sans commentaire échoue avant tout appel, sauf si la gate a une discussion [src: file: workflows/gate_decide.py].
+- 💬 La gate du plan de la chaîne a une 4e ligne `discuss` : elle ouvre ou reprend une discussion Kronn sans décider la gate. Une décision prise ensuite est refusée tant que l'agent répond, puis porte « ### 💬 Ce qu'on s'est dit » en tête du commentaire [src: file: workflows/_discussion.py:1].
 - La page observe `data-kronn-action-state` pour mettre à jour la carte [src: file: page/src/55-actions.js:103].
 
 Les questions de discussion (KT-27) suivent la même séquence : bouton `data-kronn-action="bureau-answer"`, ligne relue dans `gates.qrows`, workflow « Le Bureau · réponse à une question » et `question_answer.py`, qui relit la question dans Kronn puis appelle `POST /api/discussions/{d}/questions/{q}/answer` ou `/decline` [src: file: workflows/question_answer.py:1].

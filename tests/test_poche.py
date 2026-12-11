@@ -273,6 +273,9 @@ class Kronn(FakeKronn):
         if p.endswith("/decide") or p.endswith("/cancel"):
             self.posts.append((p, body))
             return {"new_status": "Running"}
+        if p.endswith("/summarize") or p.endswith("/worktree-unlock"):  # 💬 gate du plan discutée (_discussion.py)
+            self.posts.append((p, body))
+            return {"summary": "un seul lot"} if p.endswith("/summarize") else None
         return super().post(path, body)
 
 
@@ -314,6 +317,29 @@ class PocheScriptTest(unittest.TestCase):
 
     def notifs(self):
         return [m for m in self.nt.posts if m["topic"] == "bureau-test"]
+
+    def discussed(self, writing):
+        self.gates()
+        self.kr.datasets[0]["current"]["gates"][0]["disc"] = {"id": "d9", "n": 2, "last": iso(1), "writing": writing}
+        self.kr.disc_details["d9"] = {"id": "d9", "awaiting_agent": writing, "messages": [
+            {"role": "User", "channel": "main", "content": "pourquoi ?"}, {"role": "Agent", "channel": "main", "content": "parce que"}]}
+        self.run_poche()
+        self.nt.replies.append(self.notifs()[0]["actions"][0]["body"])  # ✅ Oui depuis le téléphone
+        return self.run_poche()
+
+    def test_a_discussed_plan_gate_carries_its_discussion_from_the_phone(self):
+        """💬 Comme sur la page (gate_decide.py) : Oui depuis le téléphone emporte « Ce qu'on s'est dit »."""
+        self.discussed(writing=False)
+        dec = [b for p, b in self.kr.posts if p.endswith("/decide")]
+        self.assertEqual(len(dec), 1)
+        self.assertTrue(dec[0]["comment"].startswith("### 💬 Ce qu'on s'est dit"), dec[0]["comment"])
+        self.assertIn("Résumé :\nun seul lot", dec[0]["comment"])
+        self.assertIn("/discussions/d9/worktree-unlock", [p for p, _ in self.kr.posts])
+
+    def test_a_discussed_plan_gate_is_not_decided_while_the_agent_answers(self):
+        self.discussed(writing=True)
+        self.assertFalse([p for p, _ in self.kr.posts if p.endswith("/decide")])
+        self.assertIn("l'agent répond encore", " ".join(m.get("message", "") + m.get("title", "") for m in self.notifs()) + self.stderr)
 
     def test_without_settings_nothing_happens(self):
         self.assertIn("skipped", self.run_poche(poche=False))

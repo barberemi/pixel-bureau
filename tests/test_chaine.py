@@ -499,7 +499,16 @@ class ChaineScriptTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("À trancher", q)
         self.assertNotIn("introuvables", q)
+        # après une discussion du plan (💬 Discuter, _discussion.py) : « Ce qu'on s'est dit » en tête de la gate suivante
+        dit = ("Garde aussi Mastodon\n\n### 💬 Ce qu'on s'est dit\n(discussion Kronn d9, 4 messages)\n\nRésumé :\n"
+               "- réutiliser UrlHelper::withQuery()\n- un seul lot\n\nLes 4 derniers messages :\n- Humain : pourquoi un helper ?")
+        self.sh("entree", "cadrage", "AB-12", dit)
+        q = self.sh("compris")[1]
+        self.assertTrue(q.startswith("**💬 Ce qu'on s'est dit**"), q[:200])
+        self.assertIn("- réutiliser UrlHelper::withQuery()\n- un seul lot", q)
+        self.assertNotIn("Les 4 derniers messages", q)
         code, ctx = self.sh("entree", "cadrage", "AB-12", "Pas de Bluesky")  # « Changements » à la gate du plan
+        self.assertNotIn("Ce qu'on s'est dit", self.sh("compris")[1], "seul le dernier retour compte")
         self.assertIn("Ton rapport précédent", ctx)
         self.assertIn("comme app/Share.php", ctx)
         code, dos = self.sh("dossier")  # l'orchestrateur lit le rapport du poste Plan, rien d'autre
