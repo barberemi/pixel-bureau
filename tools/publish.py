@@ -7,7 +7,7 @@
 
 Pour une mise à jour du dépôt, tools/upgrade.py crée d'abord ce qui manque (datasets, pages à part, workflows), puis publie.
 """
-import json, os, sys, urllib.request
+import json, os, subprocess, sys, urllib.request
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +43,19 @@ def page():
             print(f"page « {title} »", call("PUT", f"/pages/{pid}/html", {"html": html}).get("success"))
 
 
+def poche_heads():
+    """tools/poche_tetes.py avec le Python du venv du dépôt (Pillow, websocket-client) et Chrome : les têtes rangées dans
+    son cache, lues par le rendu du cron poche. Sans venv ni Chrome, ou en échec : les têtes d'avant (ou celles du dépôt)."""
+    py = os.path.join(ROOT, ".venv", "bin", "python")
+    if not os.path.exists(py):
+        return
+    try:
+        r = subprocess.run([py, os.path.join(ROOT, "tools", "poche_tetes.py"), "--config", CFG_PATH], capture_output=True, text=True, timeout=180)
+        print((r.stdout.strip() or r.stderr.strip()[-300:]) or "têtes : rien")
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"têtes du Bureau de poche : {e}")
+
+
 def workflows():
     """Pousse dans Kronn le rendu de chaque modèle (workflows/templates) avec bureau.config.json.
     Les modèles sont la source : étapes, scripts (config injectée), déclencheur et programmes autorisés.
@@ -51,6 +64,8 @@ def workflows():
     pour que chaque script connaisse les ids de tous les workflows du Bureau (BUREAU_IDS de _lib.py : un workflow créé
     après le rendu d'un cron passerait sinon pour un agent, « Intérimaire 1 »)."""
     # skills du Bureau d'abord : le rendu des workflows nomme leurs ids (skills.<clé>), rangés dans la config s'ils sont créés
+    if (CFG.get("poche") or {}).get("topic"):  # Bureau de poche : les têtes des agents telles que la page les dessine
+        poche_heads()
     templates.sync_skills(lambda m, p, b=None: call(m, p, b).get("data"), CFG)
     Path(CFG_PATH).write_text(json.dumps(CFG, ensure_ascii=False, indent=1))
     tpls = templates.load_templates()

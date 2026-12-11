@@ -32,6 +32,7 @@ DELAY = int(P.get("delay", 30))
 CACHE = _os.path.join(_os.path.expanduser("~"), ".cache", "pixel-bureau", "poche.json")
 LIMIT_STATE, LIMIT_ALL = 180, 240  # messages par jour (ntfy.sh : 250)
 REFRESH_S = 8 * 3600  # l'état est republié au moins toutes les 8 h (ntfy.sh garde 12 h)
+BEAT_S = 1800  # l'état seul, même inchangé, toutes les 30 min : l'appli sait que le Mac tourne (orange au-delà de 45 min)
 MIN_GAP_S = 120  # un changement d'état seul (un run qui démarre) attend 2 min depuis la dernière publication
 START = time.monotonic()
 warnings, done, sent = [], [], []
@@ -122,6 +123,9 @@ except urllib.error.HTTPError as e:
 except (OSError, ValueError) as e:
     warn(f"quota non relu : {str(e)[:120]}")
 CAT = catalogue(AG, G)
+for _a in CAT["agents"]:  # têtes dessinées par la page (tools/poche_tetes.py, rangées par tools/templates.py)
+    if isinstance((CFG.get("poche_heads") or {}).get(_a["k"]), str):
+        _a["i"] = CFG["poche_heads"][_a["k"]]
 
 
 # ---------- 1. les réponses du téléphone ----------
@@ -294,7 +298,7 @@ def publish_state(obj, key):
     h, t, last = canon(body), now(), C.get(key) or {}
     ids = [g["run"] for g in body.get("gates") or []] + [q["id"] for q in body.get("qs") or []] + [b.get("run") for b in body.get("busy") or []]
     age = t - last.get("at", 0)
-    if h == last.get("h") and age < REFRESH_S:
+    if h == last.get("h") and age < (BEAT_S if key == "etat" else REFRESH_S):
         return
     if h != last.get("h") and ids == last.get("ids") and age < (MIN_GAP_S if key == "etat" else 0):
         return

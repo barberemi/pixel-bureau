@@ -125,8 +125,11 @@ function toast(text,n){
 // envoyé il y a moins de 3 min et pas encore vu partir dans l'état : « en cours » au lieu des boutons
 function pending(id){return sent.some(s=>s.run===id&&Date.now()-s.at<180e3);}
 
-function avatar(s,cls){
-  const k=String(s||'temp');
+// tête d'un agent : celle que la page dessine (tenue de son métier, planche fournie…), envoyée par le Mac avec le catalogue
+// (i, tools/poche_tetes.py) ; sinon celle du dépôt (avatars/<sprite>.png, puis p_<sprite>, puis l'intérimaire)
+function avatar(a,cls){
+  const k=String(a&&a.s||'temp'), ag=a&&(data.catalogue&&data.catalogue.agents||[]).find(x=>x.k===a.k), i=ag&&ag.i;
+  if(typeof i==='string'&&/^[A-Za-z0-9+/=]+$/.test(i))return `<img class="av ${cls||''}" alt="" src="data:image/png;base64,${i}">`;
   return `<img class="av ${cls||''}" alt="" src="avatars/${esc(k)}.png" data-k="${esc(k)}" data-step="0">`;
 }
 document.addEventListener('error',e=>{
@@ -141,8 +144,8 @@ function agentsList(){
 }
 function top(title){
   const e=data.etat, age=e&&e.at?Date.now()/1000-e.at:Infinity;
-  const fresh=!e?'en attente du Mac…':age>900?`⚠ dernier état ${ago(e.at)}`:`à jour ${ago(e.at)}`;
-  return `<header class="top"><h1>${esc(title)}</h1><small class="${age>900?'stale':''}">${esc(fresh)}</small></header>`
+  const fresh=!e?'en attente du Mac…':age>2700?`⚠ dernier état ${ago(e.at)}`:`à jour ${ago(e.at)}`;
+  return `<header class="top"><h1>${esc(title)}</h1><small class="${age>2700?'stale':''}">${esc(fresh)}</small></header>`
     +(data.err?`<p class="err">${esc(data.err)}</p>`:'');
 }
 function nav(){
@@ -155,7 +158,7 @@ function bureau(){
   const alert=g||q?`<button type="button" class="alert" data-tab="${g?'gates':'questions'}"><b>✋ ${g}</b> gate${g>1?'s':''} t'attend${g>1?'ent':''}${q?` · ${q} question${q>1?'s':''}`:''}</button>`:'';
   const quota=e.quota?'<p class="alert bad">🔥 Plus de jetons : les agents attendent.</p>':'';
   const seats=ags.map(a=>{const d=decor(a.st);return `<button type="button" class="seat ${a.st==='wait'?'hl':''}" data-agent="${esc(a.k)}">
-    <span class="bub ${d.c}">${d.b}</span>${avatar(a.s)}<span class="dk"></span><span class="nm">${esc(a.n)}</span></button>`;}).join('');
+    <span class="bub ${d.c}">${d.b}</span>${avatar(a)}<span class="dk"></span><span class="nm">${esc(a.n)}</span></button>`;}).join('');
   return top('Le Bureau')+quota+alert+`<div class="floor">${seats||'<p class="empty">Le Mac n\'a encore rien publié. Le cron « Le Bureau · poche » tourne-t-il ?</p>'}</div>`;
 }
 function agentView(k){
@@ -173,11 +176,11 @@ function agentView(k){
       return lab+(v.multi?`<textarea id="${esc(id)}" data-var="${esc(v.name)}" rows="3" placeholder="${esc(v.placeholder||'')}"></textarea>`
         :`<input id="${esc(id)}" data-var="${esc(v.name)}" placeholder="${esc(v.placeholder||'')}" ${v.req?'required':''}>`);
     }).join('');
-    return `<form class="wf launch" data-wf="${esc(w.id)}"><div class="tx">${esc(w.n)}<small>${w.v&&w.v.length?'demande une valeur':'sans paramètre'}</small>
+    return `<form class="wf launch${fields?' has-f':''}" data-wf="${esc(w.id)}"><div class="tx">${esc(w.n)}<small>${w.v&&w.v.length?'demande une valeur':'sans paramètre'}</small>
       ${fields?`<div class="fields">${fields}</div>`:''}</div>${busy?'<span class="bt gh">…</span>':'<button class="bt" type="submit">▶ LANCER</button>'}</form>`;
   }).join('')||'<p class="hint">Rien à lancer d\'ici pour cet agent.</p>';
   return `<header class="top"><button type="button" class="back" data-back>← PLATEAU</button></header>
-    <div class="hero">${avatar(a.s,'big')}<div><h2>${esc(a.n)}</h2><p>${esc(a.r)}</p><p class="st ${d.c}">${d.b} ${esc(d.t)}${a.last&&a.st!=='run'?` · fini ${esc(ago(a.last))}`:''}</p></div></div>
+    <div class="hero">${avatar(a,'big')}<div><h2>${esc(a.n)}</h2><p>${esc(a.r)}</p><p class="st ${d.c}">${d.b} ${esc(d.t)}${a.last&&a.st!=='run'?` · fini ${esc(ago(a.last))}`:''}</p></div></div>
     ${cur}<div class="lab">SES WORKFLOWS</div>${wfs}`;
 }
 function gateCard(g){
@@ -190,7 +193,7 @@ function gateCard(g){
     <div class="change" id="ch-${esc(g.run)}" hidden><label for="m-${esc(g.run)}">Ce qu'il faut changer</label>
       <textarea id="m-${esc(g.run)}" rows="3"></textarea><button type="button" class="bt ch" data-gate="${esc(g.run)}|request_changes">Envoyer</button></div>`;
   return `<article class="gcard" id="gate-${esc(g.run)}">
-    <div class="who">${ag?avatar(ag.s):''}<div class="say">${esc(ag?ag.n:g.n)}${g.p==='rouge'?' : à lire avant de décider.':' attend ta décision.'}</div></div>
+    <div class="who">${ag?avatar(ag):''}<div class="say">${esc(ag?ag.n:g.n)}${g.p==='rouge'?' : à lire avant de décider.':' attend ta décision.'}</div></div>
     <div class="gate"><div class="ref"><span>${dot} ${esc(g.ref||g.n)}</span><span>${esc(ago(g.since))}</span></div>
       ${g.ver?`<div class="ver">${esc(g.ver)}</div>`:''}
       ${(g.ess||[]).length?`<div class="ess">${g.ess.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
