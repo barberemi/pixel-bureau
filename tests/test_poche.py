@@ -11,7 +11,8 @@ os.environ.setdefault("BUREAU_CONFIG", os.path.join(ROOT, "tests", "fixtures", "
 import _poche  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import poche_icone  # noqa: E402
-from test_scripts import CLOCK, FIXTURE, FakeKronn, iso, serve  # noqa: E402
+from datetime import timezone  # noqa: E402
+from test_scripts import CLOCK, FIXTURE, NOW, FakeKronn, iso, serve  # noqa: E402
 
 SECRET = "s3cr3t-de-test"
 DWIGHT_WF = "0c20b83e-0000-4000-8000-000000000001"  # préfixe d'un workflow de Dwight (fixture)
@@ -103,6 +104,28 @@ class StateTest(unittest.TestCase):
         self.assertEqual(st["phyllis"]["st"], "wait")
         yesterday = {s["k"]: s for s in _poche.statuses(ags, wfs, [], since=iso(7))}  # l'échec est d'avant minuit
         self.assertEqual(yesterday["jim"]["st"], "idle")
+
+    def test_running_agent_tells_its_step_and_ticket(self):
+        wfs = [{"id": DWIGHT_WF, "name": "MEP", "step_count": 20, "last_run": {"id": "r1", "status": "Running", "started_at": iso(3)}}]
+        live = {"r1": {"run": "r1", "steps": [{"n": "a"}] * 6 + [{"n": "Attendre la CI"}], "vars": {"jira_ticket_key": "AB-123"}}}
+        run = next(s for s in _poche.statuses(self.ags(), wfs, [], live=live) if s["k"] == "dwight")["run"]
+        self.assertEqual((run["x"], run["of"], run["sn"], run["tk"]), (7, 20, "Attendre la CI", "AB-123"))
+        pr = {"r1": {"run": "r1", "steps": [], "vars": {"pr": "2081"}}}
+        run = next(s for s in _poche.statuses(self.ags(), wfs, [], live=pr) if s["k"] == "dwight")["run"]
+        self.assertEqual(run["tk"], "PR #2081")
+        self.assertNotIn("x", run)  # sans étape connue : pas de x/of
+
+    def test_journal_of_the_day(self):
+        runs = [{"run": "r1", "wf": DWIGHT_WF, "wf_name": "MEP", "status": "Running", "start": iso(1)},
+                {"run": "r1", "wf": DWIGHT_WF, "wf_name": "MEP", "status": "Success", "start": iso(1)},  # office, plus vieux : ignoré
+                {"run": "r2", "wf": DWIGHT_WF, "wf_name": "MEP", "status": "Failed", "start": iso(5)},
+                {"run": "r3", "wf": DWIGHT_WF, "wf_name": "Étape", "status": "Success", "start": iso(2), "parent": "r1"},  # sous-run
+                {"run": "r4", "wf": "622338c5-x", "wf_name": "office", "status": "Success", "start": iso(2)},  # sans agent
+                {"run": "r5", "wf": DWIGHT_WF, "wf_name": "Hier", "status": "Success", "start": iso(30)}]
+        j = _poche.journal(self.ags(), runs, since=iso(10), me=[{"h": iso(3), "n": "✅ Oui · PR #1"}, {"h": iso(40), "n": "vieux"}])
+        self.assertEqual([(e["a"], e["s"]) for e in j["ev"]], [("dwight", "run"), ("boss", "me"), ("dwight", "ko")])
+        self.assertEqual(j["n"], {"runs": 2, "ok": 0, "ko": 1, "me": 1})
+        self.assertEqual(len(_poche.journal(self.ags(), [dict(runs[0], run=f"x{i}") for i in range(30)], n=15)["ev"]), 15)
 
     def test_gate_without_agent_goes_to_its_character(self):
         gates = {"gates": [{"run": "r1", "wf": "aaaa0000-x", "wf_name": "Le Bureau · règles du courrier", "message": "📮 Règles ?\nGarder : a"},
@@ -271,7 +294,7 @@ class PocheScriptTest(unittest.TestCase):
                                                                     "message": message, "since": iso(4)}],
                                                          "questions": [], "qrows": [], "workflows": [], "launchable": []}}]
 
-    def run_poche(self, poche=True, delay=0, icon=None, heads=None):
+    def run_poche(self, poche=True, delay=0, icon=None, heads=None, clock=None):
         cfg = dict(FIXTURE, kronn=dict(FIXTURE["kronn"], api=f"http://127.0.0.1:{self.ksrv.server_address[1]}/api"))
         if icon:
             cfg["poche_icon"] = icon
@@ -283,7 +306,8 @@ class PocheScriptTest(unittest.TestCase):
         with open(path, "w") as fh:
             json.dump(cfg, fh)
         r = subprocess.run([sys.executable, os.path.join(ROOT, "workflows", "poche.py")], capture_output=True, text=True, timeout=60,
-                           env={"BUREAU_CONFIG": path, "HOME": self.tmp, "PATH": os.environ.get("PATH", ""), **CLOCK})
+                           env={"BUREAU_CONFIG": path, "HOME": self.tmp, "PATH": os.environ.get("PATH", ""), **CLOCK,
+                                **({"BUREAU_TEST_NOW": clock} if clock else {})})
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         self.stderr = r.stderr
         return json.loads(r.stdout)
@@ -319,6 +343,21 @@ class PocheScriptTest(unittest.TestCase):
         self.run_poche()
         self.assertEqual(self.kr.posts, [])
         self.assertIn("déjà reçue", self.stderr)
+
+    def test_journal_is_published_and_the_evening_recap_rings_once(self):
+        self.gates()
+        self.kr.datasets.append({"name": "office", "current": {"runs": [{"run": "r9", "wf": DWIGHT_WF, "wf_name": "Revue", "status": "Success", "start": iso(30)}]}})
+        self.run_poche()
+        js = [json.loads(m["message"]) for m in self.nt.posts if m["topic"] == "bureau-test-etat" and m["title"] == "journal"]
+        self.assertEqual([(e["a"], e["n"], e["s"]) for e in js[-1]["ev"]], [("dwight", "Revue", "ok")])
+        self.assertNotIn("📒 Ta journée au Bureau", [m["title"] for m in self.notifs()])  # midi : pas de récap
+        evening = NOW.replace(hour=23, minute=30).isoformat()  # 21 h passées à l'heure du Mac, en CI (UTC) comme ici
+        self.kr.datasets[-1]["current"]["runs"][0]["start"] = NOW.replace(hour=18).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        for _ in range(2):
+            self.run_poche(clock=evening)
+        recap = [m for m in self.notifs() if m["title"] == "📒 Ta journée au Bureau"]
+        self.assertEqual(len(recap), 1)
+        self.assertIn("1 run(s) des agents, dont 1 réussi(s) et 0 en échec", recap[0]["message"])
 
     def test_heads_ride_with_the_catalogue(self):
         self.gates()

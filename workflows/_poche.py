@@ -166,9 +166,10 @@ def parts(cat):
 ACTIVE = ("Running", "WaitingApproval", "Pending", "WaitingQuota")
 
 
-def statuses(ags, workflows, gates, since=""):
+def statuses(ags, workflows, gates, since="", live=None):
     """L'état de chaque agent d'après le dernier run de ses workflows : wait (une gate l'attend), run (il travaille,
-    avec de quoi l'arrêter), fail (son dernier run a échoué), idle."""
+    avec de quoi l'arrêter et, d'après live (id du run -> sa ligne du dataset live), l'étape en cours (x sur of, sn) et son ticket ou sa PR (tk)),
+    fail (son dernier run a échoué), idle."""
     waiting = {g["wf"] for g in gates}
     out = []
     for a in ags:
@@ -182,6 +183,13 @@ def statuses(ags, workflows, gates, since=""):
                 break
             if lr.get("status") in ACTIVE and cur is None:
                 st, cur = "run", {"wf": w["id"], "id": lr.get("id"), "n": str(w.get("name") or "")[:60], "at": lr.get("started_at")}
+                row = (live or {}).get(lr.get("id")) or {}
+                steps, rv = row.get("steps") or [], row.get("vars") or {}
+                if steps and w.get("step_count"):
+                    cur.update(x=min(len(steps), int(w["step_count"])), of=int(w["step_count"]), sn=str(steps[-1].get("n") or "")[:40])
+                tk = rv.get("jira_ticket_key") or rv.get("ticket") or (f"PR #{rv.get('pr') or rv.get('current_task.number')}" if rv.get("pr") or rv.get("current_task.number") else "")
+                if tk:
+                    cur["tk"] = str(tk)[:20]  # le ticket ou la PR du run : la bulle de pensée de l'appli, comme sur la page
         lr0 = (mine[0].get("last_run") or {}) if mine else {}
         if st == "idle" and lr0.get("status") == "Failed" and str(lr0.get("finished_at") or lr0.get("started_at") or "") >= since:
             st = "fail"  # seul le dernier run compte, et seulement du jour (since : minuit, comme la page) : hier est oublié
@@ -200,7 +208,7 @@ def guest(wf_name):
     return GUESTS.get(str(wf_name or "").strip(), ("boss", "Le boss"))
 
 
-def state(ags, workflows, gates_data, quota_blocked, since=""):
+def state(ags, workflows, gates_data, quota_blocked, since="", live=None):
     """L'état du Bureau lu par l'appli : agents, gates (haut de carte), questions."""
     gates = gates_data.get("gates") or []
     gs = []
@@ -214,7 +222,31 @@ def state(ags, workflows, gates_data, quota_blocked, since=""):
         qs.append({"id": q["id"], "t": str(q.get("title") or "")[:60], "q": str(q.get("question") or "")[:240],
                    "since": q.get("since"), "form": 1 if form or q.get("multiple") else 0,
                    "o": [{"id": o["id"], "l": str(o.get("label") or o["id"])[:40]} for o in (q.get("options") or [])[:6]]})
-    return {"t": "etat", "agents": statuses(ags, workflows, gates, since), "gates": gs, "qs": qs, **({"quota": 1} if quota_blocked else {})}
+    return {"t": "etat", "agents": statuses(ags, workflows, gates, since, live), "gates": gs, "qs": qs, **({"quota": 1} if quota_blocked else {})}
+
+
+RUN_SHORT = {"Success": "ok", "Failed": "ko", "WaitingApproval": "wait"}
+
+
+def journal(ags, runs, since="", me=(), n=15):
+    """Le journal du jour lu par l'appli : les runs des agents commencés depuis since (minuit), sans les sous-runs, et
+    tes décisions faites depuis le téléphone (me : [{h, n}]), du plus récent au plus vieux (n au plus) ; avec les
+    compteurs du jour (runs, ok, ko, me). runs : lignes des datasets office et live (run_row), le même run une fois."""
+    ev, seen = [], set()
+    for r in runs:
+        if r.get("run") in seen or r.get("parent") or str(r.get("start") or "") < since:
+            continue
+        seen.add(r.get("run"))
+        a = owner(r.get("wf"), ags)
+        if a:
+            st = r.get("status")
+            ev.append({"h": r.get("start"), "a": a["k"], "n": str(r.get("wf_name") or "")[:50],
+                       "s": RUN_SHORT.get(st) or ("run" if st in ACTIVE else "stop")})
+    mine = [m for m in me if str(m.get("h") or "") >= since]
+    ev += [{"h": m["h"], "a": "boss", "n": str(m.get("n") or "")[:50], "s": "me"} for m in mine]
+    ev.sort(key=lambda e: str(e["h"] or ""), reverse=True)
+    count = {"runs": sum(e["s"] != "me" for e in ev), "ok": sum(e["s"] == "ok" for e in ev), "ko": sum(e["s"] == "ko" for e in ev), "me": len(mine)}
+    return {"t": "journal", "ev": ev[:n], "n": count}
 
 
 def fit(obj):

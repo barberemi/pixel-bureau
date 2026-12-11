@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const {canon, sign, readState, params, decor} = require(path.join(__dirname, '..', 'poche', 'app.js'));
+const {canon, sign, readState, params, decor, badge, hm, asChips} = require(path.join(__dirname, '..', 'poche', 'app.js'));
 
 test('canon : clés triées, sans espace, unicode tel quel (comme Python)', () => {
   assert.strictEqual(canon({b: 1, a: {'é': '✅', c: [1, 'x']}}), '{"a":{"c":[1,"x"],"é":"✅"},"b":1}');
@@ -31,9 +31,33 @@ test('params : la ligne de relaunch.py, sans « ; » ni retour à la ligne dans 
   assert.strictEqual(params([{name: 'pr'}, {name: 'note'}], {pr: '412', note: 'a ; b\nc'}), 'pr=412 ; note=a b c');
 });
 
-test('decor : une bulle par état, repos par défaut', () => {
-  assert.strictEqual(decor('wait').b, '✋');
-  assert.strictEqual(decor('inconnu').b, 'z');
+test('decor : une phrase par état, repos par défaut', () => {
+  assert.strictEqual(decor('wait').t, 'attend ta validation');
+  assert.strictEqual(decor('inconnu').t, 'au repos');
+});
+
+test('badge : au travail, la bulle de pensée dit le ticket, sinon l\'étape, sinon RUN (comme la page)', () => {
+  assert.strictEqual(badge({st: 'run', run: {tk: 'AB-123', x: 7, of: 20}}), 'AB-123');
+  assert.strictEqual(badge({st: 'run', run: {x: 7, of: 20}}), '7/20');
+  assert.strictEqual(badge({st: 'run'}), 'RUN');
+  assert.strictEqual(badge({st: 'wait'}), '!');
+  assert.strictEqual(badge({st: 'fail'}), 'KO');
+  assert.strictEqual(badge({st: 'idle'}), '');
+});
+
+test('readState garde le dernier journal', () => {
+  const line = (id, v) => JSON.stringify({id, event: 'message', title: 'journal', message: JSON.stringify(v)});
+  const st = readState([line('a', {t: 'journal', at: 1, ev: [], n: {runs: 0}}), line('b', {t: 'journal', at: 2, ev: [{h: 'x'}], n: {runs: 1}})].join('\n'), null);
+  assert.strictEqual(st.journal.n.runs, 1);
+  assert.strictEqual(readState('', st).journal.at, 2);
+});
+
+test('hm et pastilles : heure courte, pastilles jusqu\'à 6 options', () => {
+  assert.match(hm('2026-12-11T08:12:00Z'), /^\d\d:12$/);
+  assert.strictEqual(hm(''), '');
+  assert.strictEqual(asChips({options: [{v: 'a'}, {v: 'b'}]}), true);
+  assert.strictEqual(asChips({options: Array.from({length: 7}, (_, i) => ({v: String(i)}))}), false);
+  assert.strictEqual(asChips({}), false);
 });
 
 test('readState recolle le catalogue en morceaux, quel que soit leur ordre', () => {
