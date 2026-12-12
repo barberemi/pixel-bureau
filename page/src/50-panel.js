@@ -252,7 +252,7 @@ function drawSide(side){
       const nx=famOf(c)==='wf'&&cronTag(c); // agent cron au repos : son prochain passage sous son état
       s.innerHTML=`<span class="dot" style="background:${ST_CSS[st.st]||'var(--idle)'}"></span>${esc(shortSt(st))}${nx?`<small class="nx">${esc(nx)}</small>`:''}`;
       b.appendChild(s);b.title=c.name+' · '+c.role+(nx?' · '+nx:'');box.appendChild(b);
-      whoTile(b,c.name+trophy,sceneTag(c,st)); // 51-scene.js : la ligne devient une tuile de plateau
+      whoTile(b,c.name+trophy,sceneTag(c,st),c.boss?'trone':null); // 51-scene.js : la ligne devient une tuile de plateau
     }
     if(fk==='misc'&&!WHO_Q.trim()){
       for(const r of extra){const k=r.dataset.fid.slice(4);whoTile(r,k==='balrog'?'Le Balrog':'Le Nazgûl',k==='balrog'?['Plus de jetons','err']:null,k==='balrog'?'lave':null);box.appendChild(r);}

@@ -59,9 +59,9 @@ function nazDraw(e,now){
 }
 // ---------- sa place dans le panneau et dans le fil : une ligne et une fiche, comme le canard ; ses parchemins du jour ----------
 const NAZ_FACE=[32,3,26], NAZ_FOND='#59607a'; // sa capuche et ses yeux sur la première case de la planche ; un fond de brume : noir sur sombre, il ne se lisait pas
-function nazPortrait(size){
+function nazPortrait(size,clear){ // clear : sans fond de brume, sur le mur d'une scène ou d'une tuile (51-scene.js)
   const p=document.createElement('canvas');p.width=p.height=40;const x=p.getContext('2d');x.imageSmoothingEnabled=false;
-  x.fillStyle=NAZ_FOND;x.fillRect(0,0,40,40);
+  if(!clear){x.fillStyle=NAZ_FOND;x.fillRect(0,0,40,40);}
   const img=IMG['nazgul_vol'];if(ready(img))x.drawImage(img,NAZ_FACE[0],NAZ_FACE[1],NAZ_FACE[2],NAZ_FACE[2],0,0,40,40);
   p.style.width=p.style.height=size+'px';return p;
 }
@@ -77,14 +77,14 @@ function nazStatus(){
 function nazRow(){
   if(!OEIR)return null; const st=nazStatus();
   const b=document.createElement('button');b.className='who';b.dataset.fid='who:nazgul';b.onclick=()=>select('nazgul');
-  b.appendChild(nazPortrait(36));
+  b.appendChild(nazPortrait(36,true));
   const t=document.createElement('div');t.className='t';t.innerHTML='<div class="n">Le Nazgûl</div><div class="r">Messager de l\'Œil</div>';b.appendChild(t);
   const s=document.createElement('div');s.className='s';s.innerHTML=`<span class="dot" style="background:${st.col}"></span>${esc(st.txt)}`;b.appendChild(s);
   return b;
 }
 function renderNazgul(side){
   const st=nazStatus(), L=nazToday().reverse();
-  sceneBanner(side,{fig:nazPortrait(96),name:'Le Nazgûl · Messager de l\'Œil',say:st.long,tag:st.fly?['En vol','meet']:null}); // 51-scene.js
+  sceneBanner(side,{fig:nazPortrait(96,true),name:'Le Nazgûl · Messager de l\'Œil',say:st.long,tag:st.fly?['En vol','meet']:null}); // 51-scene.js
   const s=document.createElement('div');s.className='stbox';
   s.innerHTML=`<div class="status"><span class="dot" style="background:${st.col}"></span><span class="stt">${esc(st.long)}</span></div>`;side.appendChild(s);
   const n=document.createElement('div');n.className='note';

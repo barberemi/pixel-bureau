@@ -91,9 +91,9 @@ function sceneBanner(side,o){
   const tr=o.bg==='trone'&&sceneArt('trone');
   if(tr)clip.insertAdjacentHTML('beforeend',`<img class="trone" src="${tr}" alt="">`);
   if(o.fig){o.fig.classList.add('av');clip.appendChild(o.fig);}
-  clip.insertAdjacentHTML('beforeend',`<span class="stn">${esc(o.name)}</span><div class="say"><span class="sayt">${esc(o.say||'Rien en cours.')}</span>${o.sub?`<small>${esc(o.sub)}</small>`:''}</div>`);
+  clip.insertAdjacentHTML('beforeend',`<div class="sthead"><span class="stn">${esc(o.name)}</span></div><div class="say"><span class="sayt">${esc(o.say||'Rien en cours.')}</span>${o.sub?`<small>${esc(o.sub)}</small>`:''}</div>`);
   b.insertAdjacentHTML('beforeend',sceneTagHtml(o.tag));
-  if(o.edit)b.appendChild(o.edit);
+  if(o.edit)clip.querySelector('.sthead').appendChild(o.edit); // ✎ collé au nom : la bulle garde toute sa place
   side.appendChild(b);return b;
 }
 // la scène d'un personnage : « Nom · rôle » (« Nom · famille » pour un agent rangé, 32-familles.js), ce qu'il fait maintenant
@@ -161,12 +161,14 @@ function whoSearch(side){
   const f=document.createElement('input');f.type='search';f.className='who-q';f.dataset.fid='who-q';f.value=WHO_Q;
   f.placeholder='Chercher quelqu\'un…';f.setAttribute('aria-label','Chercher quelqu\'un dans la liste');
   f.oninput=()=>{if(WHO_Q===f.value)return;WHO_Q=f.value;renderSide(true);const n=document.querySelector('#side input.who-q');if(n&&n.setSelectionRange){const e=n.value.length;n.setSelectionRange(e,e);}};
-  side.appendChild(f);
+  const w=document.createElement('label');w.className='who-qbox';w.innerHTML='<span class="ico" aria-hidden="true">🔍</span>';w.appendChild(f);
+  side.appendChild(w);
 }
 // une ligne de la liste devient une tuile : fond de mur, portrait en bas, nom en étiquette, état en coin ; le texte d'avant
 // reste pour les lecteurs d'écran
 function whoTile(b,name,tag,bg){
   b.classList.add('tile');sceneBg(b,bg);
+  const tr=bg==='trone'&&sceneArt('trone');if(tr)b.insertAdjacentHTML('afterbegin',`<img class="trone" src="${tr}" alt="">`); // le boss sur son trône, comme dans sa fiche
   const cv=b.querySelector('canvas');if(cv){cv.style.width=cv.style.height='64px';}
   b.insertAdjacentHTML('beforeend',`<span class="stn" aria-hidden="true">${esc(name)}</span>${tag&&tag[0]?`<span class="sctag${tag[1]?' '+tag[1]:''}" aria-hidden="true">${esc(tag[0])}</span>`:''}`);
 }
