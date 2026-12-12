@@ -257,7 +257,6 @@ function drawSide(side){
     if(fk==='misc'&&!WHO_Q.trim()){
       for(const r of extra){const k=r.dataset.fid.slice(4);whoTile(r,k==='balrog'?'Le Balrog':'Le Nazgûl',k==='balrog'?['Plus de jetons','err']:null,k==='balrog'?'lave':null);box.appendChild(r);}
       const d=duckRow();whoTile(d,'Le canard',null,'mare');box.appendChild(d);}
-    tileSpans(box);
     side.appendChild(box);}
     if(WHO_Q.trim()&&!side.querySelector('button.who')){const e=document.createElement('div');e.className='empty';e.textContent='Personne ne s\'appelle comme ça.';side.appendChild(e);}
     return;

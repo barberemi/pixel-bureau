@@ -1200,5 +1200,4 @@ body.tv .mtbar{display:none}
 #side .roster.tiles>button.who.tile .t,#side .roster.tiles>button.who.tile .s{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #side .roster.tiles>button.who.tile .stn{left:4px;top:4px;max-width:calc(100% - 8px);font:400 9px/1.3 'BureauLabel',var(--font-mono);padding:2px 4px}
 #side .roster.tiles>button.who.tile .sctag{right:-6px;top:auto;bottom:-10px;font:400 9px/1.2 'BureauLabel',var(--font-mono);padding:2px 4px;border-width:2px;box-shadow:2px 2px 0 #000}
-#side .roster.tiles>.tile.o2{grid-column:span 2}
-@media (max-width:980px){#side .roster.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}#side .roster.tiles>.tile.o2{grid-column:auto}#side .roster.tiles>.tile.o4a{grid-column:span 4}#side .roster.tiles>.tile.o4b{grid-column:span 2}}
+@media (max-width:980px){#side .roster.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}} /* une tuile = toujours une case */

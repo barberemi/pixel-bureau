@@ -170,13 +170,3 @@ function whoTile(b,name,tag,bg){
   const cv=b.querySelector('canvas');if(cv){cv.style.width=cv.style.height='64px';}
   b.insertAdjacentHTML('beforeend',`<span class="stn" aria-hidden="true">${esc(name)}</span>${tag&&tag[0]?`<span class="sctag${tag[1]?' '+tag[1]:''}" aria-hidden="true">${esc(tag[0])}</span>`:''}`);
 }
-// pas de tuile seule sur sa ligne : la dernière d'une suite impaire s'élargit (2 colonnes ; 4 quand le panneau passe sous le plan)
-function tileSpans(box){
-  let run=[];
-  const flush=()=>{const n=run.length,r4=n%4;
-    if(n%2)run[n-1].classList.add('o2');
-    if(r4===1)run[n-1].classList.add('o4a');else if(r4===2)run.slice(-2).forEach(t=>t.classList.add('o4b'));else if(r4===3)run[n-1].classList.add('o4b');
-    run=[];};
-  for(const e of box.children){if(e.classList.contains('tile'))run.push(e);else flush();}
-  flush();
-}

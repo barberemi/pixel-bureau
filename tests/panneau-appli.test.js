@@ -69,19 +69,13 @@ test('stats d\'un agent en une ligne, ses 30 derniers runs en carrés', () => {
   assert.match(h, /les 30 derniers runs, du plus ancien au plus récent/);
 });
 
-test('liste : recherche sans accents ni majuscules ; pas de tuile seule sur sa ligne (2 colonnes, 4 sous le plan)', () => {
+test('liste : recherche sans accents ni majuscules ; une tuile = une case, même seule sur sa ligne', () => {
   p.run(`WHO_Q = 'cedri'`);
   assert.equal(J(`whoMatch({name: 'Cédric', role: 'Dev'})`), true);
   assert.equal(J(`whoMatch({name: 'Pam', role: 'Design'})`), false);
   p.run(`WHO_Q = ''`);
   assert.equal(J(`whoMatch({name: 'Pam'})`), true);
-  const spans = n => J(`(() => { const el = ${EL}, box = {children: []}; const h = el(); h.className = 'famh'; box.children.push(h);
-    for (let i = 0; i < ${n}; i++) { const t = el(); t.className = 'who tile'; box.children.push(t); }
-    tileSpans(box); return box.children.slice(1).map(t => t.className.replace('who tile', '').trim()); })()`);
-  assert.deepEqual(spans(3), ['', '', 'o2 o4b'], '2 colonnes : la 3e prend la ligne ; 4 colonnes : 1 + 1 + 2');
-  assert.deepEqual(spans(5), ['', '', '', '', 'o2 o4a']);
-  assert.deepEqual(spans(6), ['', '', '', '', 'o4b', 'o4b']);
-  assert.deepEqual(spans(4), ['', '', '', '']);
+  assert.doesNotMatch(read('styles.css'), /\.tile\.o[24]|grid-column:span/, 'une tuile prend toujours une seule case');
 });
 
 test('fiches : plus de « À lancer » chez les agents, ni « Ses tickets » ni « Ses autres PR » chez les collègues, la famille dans l\'étiquette', () => {
