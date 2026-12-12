@@ -78,6 +78,7 @@ function timeUi(){
   if(!RSTART)return;
   const f=Math.max(0,Math.min(1,(T-RSTART)/Math.max(1,REND-RSTART)));
   tbub.textContent=hm(T);tbub.style.left=(f*100)+'%';
+  slider.style.setProperty('--p',(f*100).toFixed(2)+'%'); // la piste se remplit jusqu'à l'heure lue (pixel.css)
   if(document.activeElement!==tgo)tgo.value=hm(T);
   timeHours();
 }

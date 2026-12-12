@@ -4,6 +4,8 @@ Le fil raconte la journée, heure par heure ; le récap la résume en quelques l
 
 ![Fil de la journée](../img/fil.png)
 
+- Chaque ligne porte la tête de qui agit, cadrée de noir comme dans le journal de l'appli de poche, et un trait relie les têtes d'une même heure. Une ligne sans personnage (une version qui part en prod, la PR d'un collègue hors de l'équipe) met son icône dans le cadre. L'heure est en police pixel.
+
 - **En ce moment**, en haut du fil (dans « Important » comme dans « Tout ») : ce qui t'attend, avec depuis quand (« ✋ Dwight attend ta validation « publier_la_revue » · depuis 17:52 · 38 min », un visiteur, le canard ou un agent interrogé qui attend ta réponse, depuis l'heure de sa question), puis une seule ligne de repères déduite du calendrier : « 📌 Dernière MEP de la semaine · Fin du sprint 26-39 demain », « Pas de MEP aujourd'hui (vendredi) », « Premier jour du sprint », « Bon week-end » (le dernier jour ouvré, à partir de 15 h). Le nom du sprint mène à sa tuile en haut de page. Calculé pour l'heure affichée : le rejeu montre ce qui attendait à ce moment-là.
 - Tes actions : en « Important », ce que tu lances à la main (bouton Relancer, lancement depuis une page, ou dans Kronn) : « 🔁 Tu relances Kevin · Migration des blocks », « 🤖 Tu lances Implémentation ticket sur DM-7852 · Ryan s'y met » ; dans « Tout », ce que tu poses depuis Le Bureau : « 💬 Tu commentes DM-7089 », « ❓ Tu interroges Creed », « 🦆 Tu ouvres une discussion avec le canard ». Les commentaires et les questions arrivent avec le cron du bureau (toutes les 10 min).
 - Une validation décidée quitte « En ce moment » et entre dans le fil : « ✅ Tu valides la gate de Dwight · « publier_la_revue » · après 25 min d'attente » (ou « ⛔ Tu refuses »), datée par l'étape Gate du run.
@@ -22,7 +24,7 @@ Le fil raconte la journée, heure par heure ; le récap la résume en quelques l
   - un nom grisé n'a pas de fiche (relecteur hors de l'équipe, par exemple) : la raison s'affiche au survol.
 
   Un clic ailleurs sur la ligne ouvre, comme avant, la fiche de la personne principale (ou celle de la mise en prod).
-- Filtre « Important » (par défaut) ou « Tout », et pastilles par type (allumée : teintée avec ✓ ; éteinte : en contour), avec leur nombre de lignes : 🙋 Toi (tes actions et tes validations), 🤖 Agents (runs, pannes, visiteurs), 📝 Tickets, ⇡ PR, 🚀 MEP, 👥 Équipe (daily, sprint, cérémonies, visites, canard). Un clic éteint ou rallume un type, jusqu'au rechargement dans Kronn ([ce que la page garde](32-memoire.md)). « En ce moment » reste affiché quels que soient les filtres. Le titre dit « hier » quand les données sont celles de la veille.
+- Filtre « Important » (par défaut) ou « Tout », et pastilles par type (allumée : teintée ; éteinte : sur fond vide), avec leur nombre de lignes : 🙋 Toi (tes actions et tes validations), 🤖 Agents (runs, pannes, visiteurs), 📝 Tickets, ⇡ PR, 🚀 MEP, 👥 Équipe (daily, sprint, cérémonies, visites, canard). Un clic éteint ou rallume un type, jusqu'au rechargement dans Kronn ([ce que la page garde](32-memoire.md)). « En ce moment » reste affiché quels que soient les filtres. Le titre dit « hier » quand les données sont celles de la veille.
 
 ![Récap de la journée](../img/recap.png)
 
