@@ -259,8 +259,11 @@ SHOTS = {
                    "{name:'dry_run',label:'Simulation',required:false,options:[{value:'non',label:'Non, la vraie mise en prod'},{value:'oui',label:'Oui, simulation'}],default:'non'}]}];"
                    "COLLAPSED['fiche:added']=true;select('a_darryl_7f9e');const p=document.querySelector('.rl-f input');p.value='16';p.oninput();document.querySelector('#side .rl-form button[data-kronn-action]').click();", ".kmodal"),
     "fiche-agent": (1400, 1400, AT(11) + "select((chars.find(c=>!c.person&&!c.visitor&&c.runs.length)||{}).key);", "#side"),
-    # Gabe, « Ses tickets » et « Ses autres PR ouvertes » dépliés : composant, points, âge (DM-7761 bloqué en review), PR de chaque ticket, un bug
-    "fiche-collegue": (1400, 2000, AT(11) + "COLLAPSED['fiche:tickets']=false;COLLAPSED['fiche:prs']=false;select('p_gabe');", "#side"),
+    # Gabe : sa scène, son état, ses compteurs et le gros bouton « Ses tickets dans le Kanban »
+    "fiche-collegue": (1400, 1200, AT(11) + "select('p_gabe');", "#side"),
+    # le boss sur son trône doré, l'étiquette de son état ; la liste « Toute l'équipe » en tuiles de plateau (51-scene.js)
+    "fiche-boss": (1400, 1200, AT(11) + "select((chars.find(c=>c.boss)||{}).key);", "#side"),
+    "panneau-equipe": (1400, 1400, AT(11) + "FILTER=null;select(null);", "#side"),
     # la testeuse avec 7 tickets en test et son travail Jira de la semaine (simulés) : ligne d'état courte, compteurs, tickets
     "fiche-testeuse": (1400, 1200, AT(11) + "TEAM.people.flatMap(p=>p.tickets).filter(x=>x.cat==='done').slice(0,6).forEach(x=>{x.cat='test';x.status='To Test';});"
                        "const k=chars.find(c=>c.roleKind==='qa');k.jira_id=k.jira_id||'qa';TEAM.work=Object.assign({},TEAM.work,{[k.jira_id]:"

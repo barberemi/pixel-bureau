@@ -46,7 +46,7 @@ test('galerie : « Le Nazgûl messager » parmi les petits moments, avec la tour
 
 test('panneau et fil : sa ligne dans « Et aussi » tant que la tour existe, sa fiche avec ses parchemins du jour, son nom en lien dans le fil', () => {
   setup();
-  const dom = code => J(`(() => { const el = () => ({children: [], style: {}, dataset: {}, innerHTML: '', textContent: '', appendChild(c) { this.children.push(c); return c; },
+  const dom = code => J(`(() => { const el = () => ({children: [], style: {}, dataset: {}, classList: {add() {}, contains: () => false}, innerHTML: '', textContent: '', appendChild(c) { this.children.push(c); return c; },
       insertAdjacentHTML(_, h) { this.innerHTML += h; }, getContext: () => ({drawImage() {}, fillRect() {}})});
     const txt = e => [e.innerHTML || '', e.textContent || '', ...(e.children || []).map(txt)].join(' ');
     const ce = document.createElement, fs = foldSection; document.createElement = el;

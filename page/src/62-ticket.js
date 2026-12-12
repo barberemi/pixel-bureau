@@ -230,7 +230,7 @@ function renderTicket(side,key){
   if(!(ACTIONS.impl||ACTIONS.mep||ACTIONS.mep_pr||ACTIONS.review||ACTIONS.fix||ACTIONS.comment||ACTIONS.ai_time))return;
   const box=foldSection(side,'tk-launch','🤖 Lancer un workflow',null,true);
   const note=t=>{const e=document.createElement('div');e.className='note';e.textContent=t;box.appendChild(e);};
-  if(!ACTS){note('Les boutons arrivent au prochain passage du cron équipe (10 min au plus).');return;}
+  if(!ACTS){waitBtn(box,'Lancer','Les boutons arrivent au prochain passage du cron équipe (10 min au plus).');return;} // 51-scene.js : hachuré, la raison au survol
   const known=ACTS.tickets.some(t=>t.key===key);
   tkChainStrip(box,tkChain(x,prs)); // #86 : où en est le ticket, avec les agents de chaque étape
   const nx=tkNext(x,prs), isNext=(a,id)=>!!nx&&nx.action===a&&(!nx.id||nx.id===id);
@@ -386,7 +386,7 @@ function renderPr(side,id){
   if(x.pr&&!x.pr.merged&&(ACTIONS.review||ACTIONS.fix||ACTIONS.fix_pr||ACTIONS.rebase||ACTIONS.mep_pr)){
     const box=foldSection(side,'pr-launch','🤖 Lancer un workflow',null,true), before=box.childElementCount;
     const note=t=>{const e=document.createElement('div');e.className='note';e.textContent=t;box.appendChild(e);};
-    if(!ACTS)note('Les boutons arrivent au prochain passage du cron équipe (10 min au plus).');
+    if(!ACTS)waitBtn(box,'Lancer','Les boutons arrivent au prochain passage du cron équipe (10 min au plus).');
     else{const p={...x.pr,repo:x.pr.repo||x.repo}, tks=(p.keys||[]).map(ticketOf).filter(Boolean), nx=tkNext(tks[0]||null,[p]);
       prLaunch(box,p,{isNext:(a,id)=>!!nx&&nx.action===a&&(!nx.id||nx.id===id)});
       if(box.childElementCount===before)note(!actPr(p)?'PR pas encore dans les données des boutons : prochain passage du cron équipe.'

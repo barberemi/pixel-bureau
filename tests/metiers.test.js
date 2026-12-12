@@ -49,43 +49,6 @@ test('toujours à sa place : sans run du jour, reparti ou absent, il est au repo
   assert.deepEqual(J(`mtState(byKey.dwight, {st: 'work', zone: 'srv', label: 'x'})`), {st: 'work', zone: 'srv', label: 'x'});
 });
 
-test('à lancer, Revue : les PR ouvertes connues des boutons, ni brouillon ni approuvée', () => {
-  assert.deepEqual(J('mtRows("revue").map(r => r.name)'), ['#12 DM-2 b', '#15 à relire']);
-  run('ACTIONS.review = false;');
-  assert.deepEqual(J('mtRows("revue")'), []);
-});
-
-test('à lancer, Retours : les PR qui ont des fils à traiter (ou des changements demandés, fils inconnus)', () => {
-  run(`TEAM.people[0].name = 'Michael Scott';`); // le boss de la démo : la liste ne montre que ses PR
-  const r = J('mtRows("retours")');
-  assert.deepEqual(r.map(x => x.name), ['#12 DM-2 b']);
-  assert.match(r[0].sub, /^3 fils à traiter/);
-  const t0 = run('JSON.stringify(TEAM)');
-  try { // une PR sans fil mais avec une remarque hors fil (texte d'une review) : à traiter aussi
-    run(`TEAM.people[0].prs.forEach(p => { p.threads = 0; p.remarques = 2; p.review = 'commented'; });`);
-    assert.equal(J('mtRows("retours")[0].sub'), '2 remarques à traiter');
-    run(`TEAM.people[0].prs.forEach(p => { p.threads = 1; p.remarques = 1; });`);
-    assert.equal(J('mtRows("retours")[0].sub'), '1 fil · 1 remarque à traiter');
-  } finally { run(`TEAM = ${t0};`); }
-});
-
-test('à lancer, Retours : seulement les PR du boss (nom sans accents ni ordre, ou son login GitHub)', () => {
-  const t0 = run('JSON.stringify(TEAM)');
-  try {
-    run(`TEAM.people[0].name = 'Scott Michaël'; TEAM.people[0].gh = ['mscott'];
-      TEAM.people.push({name: 'Pam', tickets: [], prs: [{n: 30, title: 'de Pam', review: 'changes', threads: 2, keys: []}]});
-      TEAM.other_prs = [{n: 31, title: 'hors Jira', review: 'changes', threads: 1, author: 'mscott', keys: []},
-        {n: 32, title: 'autre', review: 'changes', threads: 1, author: 'quelqu1', keys: []}];
-      ACTS.prs.push(...[30, 31, 32].map(n => ({id: prId({n})})));`);
-    assert.deepEqual(J('mtRows("retours").map(r => r.name)'), ['#12 DM-2 b', '#31 hors Jira']);
-    assert.equal(J('mtRows("retours")[0].sub'), '3 fils à traiter');
-  } finally { run(`TEAM = ${t0};`); }
-});
-
-test('à lancer, Implé : les tickets à faire ou en cours, sans PR, connus des boutons', () => {
-  assert.deepEqual(J('mtRows("impl").map(r => r.bind.key)'), ['DM-1']);
-});
-
 test('la barre : métier, étage et état ; pas de prénom affiché', () => {
   const h = run('mtBarHtml()');
   assert.match(h, /🚒 Support<span class="mt-fl">-1<\/span>/);

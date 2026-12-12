@@ -237,8 +237,8 @@ function balRow(){
 }
 function renderBalrog(side){
   const st=balStatus(T), day=balBlocks().filter(b=>b.from>=DAY0&&b.from<=T).reverse();
-  const f=document.createElement('div');f.className='face';f.appendChild(balPortrait(64));
-  f.insertAdjacentHTML('beforeend','<div><div class="n">Le Balrog</div><div class="r">Gardien des jetons</div></div>');side.appendChild(f);
+  sceneBanner(side,{fig:balPortrait(96),name:'Le Balrog · Gardien des jetons',say:st.out?'Plus de jetons chez '+balName(st.b.provider):'Dort au fond de sa faille',
+    sub:st.out?'Le canard paye la note au retour des jetons':'',tag:st.out?['Plus de jetons','err']:['Dans sa faille',''],bg:'lave'}); // 51-scene.js : lave et roche
   const s=document.createElement('div');s.className='stbox';
   s.innerHTML=`<div class="status"><span class="dot" style="background:${st.col}"></span><span class="stt">${esc(st.long)}</span></div>`+
     (st.out?`<div class="st-facts"><span><b>${hm(st.b.from)}</b> sorti de la faille</span><span><b>${esc(fmtDur(T-st.b.from))}</b> sans jetons</span>${st.b.reset?`<span><b>${hm(st.b.reset)}</b> retour annoncé</span>`:''}</div>`:'');

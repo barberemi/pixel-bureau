@@ -111,13 +111,13 @@ Sous le plan, la légende suit l'étage affiché : au RDC les états et les holo
 - Clic sur un personnage : sa fiche (voir [Fiches](07-fiches.md)). Survol : son nom et ce qu'il fait.
 - La lumière suit le soleil au bureau : fenêtres, crépuscule, voile de nuit qui s'ouvre autour de chaque personnage, lampes des bureaux occupés.
 - Quand un run en lance un autre, une enveloppe passe d'un agent à l'autre (sous-run, déclenchement, validation, discussion).
-- « Sur le plan » dans le panneau met une famille en avant (équipe, agents ou visiteurs), avec ses noms. Un agent au repos n'y montre que son icône et son prénom ; son métier et l'heure de son prochain passage s'affichent au survol, ou dès qu'il travaille.
+- Le panneau liste tout le monde en tuiles de plateau, comme l'appli de poche : le mur, le personnage, le nom en étiquette noire et son état penché en coin (Au travail, T'attend, En panne…). Deux colonnes, quatre quand le panneau passe sous le plan ; une tuile seule sur sa ligne s'élargit. Le champ « Chercher quelqu'un… » filtre par nom ou rôle, sans accents ni majuscules. Les onglets (Tous, Équipe, Agents, Visiteurs) mettent une famille en avant sur le plan, avec ses noms. Un agent au repos n'y montre que son icône et son prénom ; son métier et l'heure de son prochain passage s'affichent au survol, ou dès qu'il travaille.
 - Chaque étage, RDC compris, a son titre en haut à gauche du plan (« RDC · OPEN SPACE », « 1ER · ATELIER »…). En rejeu, un liseré ambre entoure le plan et « ⏪ Rejeu 11:00 » s'affiche au bout des onglets d'étage.
 - En bas du panneau, « Et aussi » liste les invités du moment (Yoda, Gandalf, un invité de passage…), tant qu'ils sont dans le bureau, et le canard, avec ce qu'il fait (« se promène · cafétéria », « attend ta réponse »). Survol : il ressort sur le plan. Clic : sa fiche. Ce groupe n'apparaît que dans la vue « Tous ».
 
 ![« Et aussi » : un invité de passage et le canard](../img/panneau-et-aussi.png)
 - Le plan prend toute la largeur de l'écran, sans dépasser sa hauteur. Les étages suivent la même règle que le RDC et replient le panneau de droite : un agent y est au moins aussi grand qu'au RDC, à toutes les tailles d'écran (à 1440 × 900 : ×0,79 au RDC, ×0,88 aux étages).
-- « Replier ⟩ » en haut du panneau le réduit à une bande : le plan prend presque toute la largeur (×1 sur un écran de 1440 px au lieu de ×0,8). Un clic sur un personnage le rouvre.
+- « Replier › » en haut du panneau le réduit à une bande : le plan prend presque toute la largeur (×1 sur un écran de 1440 px au lieu de ×0,8). Un clic sur un personnage le rouvre.
 - Au clavier : la première tabulation propose « Aller au plan », « Aller au fil » et « Aller au panneau ». Tab jusqu'à la liste de l'équipe, flèches pour passer d'une personne à l'autre (elle ressort sur le plan), Entrée pour ouvrir sa fiche ; Entrée ou Espace sur un titre de groupe (« L'équipe », « Qui fait quoi »…) le replie ou le déplie.
 
 ![Panneau replié : le plan prend la place](../img/panneau-replie.png)

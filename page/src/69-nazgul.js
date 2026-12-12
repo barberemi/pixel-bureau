@@ -84,8 +84,7 @@ function nazRow(){
 }
 function renderNazgul(side){
   const st=nazStatus(), L=nazToday().reverse();
-  const f=document.createElement('div');f.className='face';f.appendChild(nazPortrait(64));
-  f.insertAdjacentHTML('beforeend','<div><div class="n">Le Nazgûl</div><div class="r">Messager de l\'Œil</div></div>');side.appendChild(f);
+  sceneBanner(side,{fig:nazPortrait(96),name:'Le Nazgûl · Messager de l\'Œil',say:st.long,tag:st.fly?['En vol','meet']:null}); // 51-scene.js
   const s=document.createElement('div');s.className='stbox';
   s.innerHTML=`<div class="status"><span class="dot" style="background:${st.col}"></span><span class="stt">${esc(st.long)}</span></div>`;side.appendChild(s);
   const n=document.createElement('div');n.className='note';

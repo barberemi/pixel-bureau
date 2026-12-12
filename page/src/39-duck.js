@@ -179,14 +179,17 @@ function duckStatus(){
   if(p.call)return {txt:p.moving?'vient te voir':'attend ta réponse',col:ST_CSS.ask};
   return {txt:(p.moving?'se promène':'halte')+' · '+duckRoom(p.tile),col:'var(--idle)'};
 }
+// le canard de face, à son stade et avec ses accessoires (liste, scène de sa fiche)
+function duckFace(size){
+  const p=document.createElement('canvas');p.width=40;p.height=40;const x=p.getContext('2d');x.imageSmoothingEnabled=false;
+  const look=duckLook(T);x.drawImage(duckGameImg('front',look.stage,look.acc),0,-2,40,40);p.style.width=p.style.height=size+'px';return p;
+}
 function duckRow(){
   const b=document.createElement('button');b.className='who';b.dataset.fid='who:duck';
   b.onclick=()=>select('duck');
   b.onmouseenter=b.onfocus=()=>{hoverKey='duck';};
   b.onmouseleave=b.onblur=()=>{if(hoverKey==='duck')hoverKey=null;};
-  const p=document.createElement('canvas');p.width=40;p.height=40;const x=p.getContext('2d');x.imageSmoothingEnabled=false;
-  const look=duckLook(T), pr=duckProgress(T);
-  x.drawImage(duckGameImg('front',look.stage,look.acc),0,-2,40,40);p.style.width=p.style.height='36px';b.appendChild(p);
+  const pr=duckProgress(T);b.appendChild(duckFace(36));
   const t=document.createElement('div');t.className='t';t.innerHTML=`<div class="n">🦆 Le canard</div><div class="r">${pr?esc(pr.stage.name):'Mascotte'}</div>`;b.appendChild(t);
   const st=duckStatus(), s=document.createElement('div');s.className='s';
   s.innerHTML=`<span class="dot" style="background:${st.col}"></span>${esc(st.txt)}`;b.appendChild(s);
@@ -205,7 +208,8 @@ function duckProject(id){
 // questions des discussions du canard qui attendent ta réponse à t (aussi chez le boss, avec les autres)
 const duckQuestions=t=>QUESTIONS.filter(q=>(ms(q.since)||0)<=t&&String(q.title||'').startsWith('🦆'));
 function renderDuck(side){
-  const h=document.createElement('h2');h.textContent='🦆 Le canard';side.appendChild(h);
+  const pr=duckProgress(T), st=duckStatus(); // 51-scene.js : sa scène, au bord de la mare
+  sceneBanner(side,{fig:duckFace(96),name:'Le canard · '+(pr?pr.stage.name:'Mascotte'),say:st.txt.charAt(0).toUpperCase()+st.txt.slice(1),tag:/réponse|vient/.test(st.txt)?['Question','wait']:null,bg:'mare'});
   const intro=document.createElement('div');intro.className='note';intro.style.margin='0 0 12px';
   intro.innerHTML='Méthode du canard en plastique : expliquer son problème, pas à pas, à un canard qui écoute sans juger. '+
     'En le formulant, on trouve souvent la solution soi-même. Ici, il répond dans une discussion Kronn. '+

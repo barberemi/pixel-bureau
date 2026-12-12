@@ -282,7 +282,7 @@ test('fiche d\'un ticket To Deploy avec sa PR à mettre en prod : un seul bouton
 test('fiche du ticket, « Ses PR ouvertes » : sur deux lignes (n° et état, puis le titre entier sans « feat: » ni la clé), pastilles dessous', () => {
   const rows = J(`(() => {
     const got = {}, lb = launchBlock, fs = foldSection, ce = document.createElement;
-    document.createElement = () => ({children: [], style: {}, appendChild(e) { this.children.push(e); }});
+    document.createElement = () => ({children: [], style: {}, dataset: {}, setAttribute() {}, appendChild(e) { this.children.push(e); }});
     launchBlock = () => {};
     foldSection = (side, id) => { const s = {childElementCount: 0, kids: [], appendChild(e) { this.kids.push(e); this.childElementCount++; }}; got[id] = s; return s; };
     TEAM = {people: [{name: 'Pam', tickets: [{key: 'DM-7', cat: 'review', status: 'To Review', summary: 'z'}],

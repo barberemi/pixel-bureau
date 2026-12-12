@@ -174,28 +174,6 @@ function workBlock(side,c){
     d.appendChild(ul);box.appendChild(d);
   }
 }
-// barre en tête de « Ses tickets » : un segment par colonne, aux couleurs des groupes, en points (en tickets si aucun n'est estimé)
-function tkBarHtml(tickets){
-  const byPts=tickets.some(x=>+x.points>0), w=x=>byPts?(+x.points||0):1;
-  const tot=tickets.reduce((a,x)=>a+w(x),0); if(!tot)return '';
-  const unit=n=>byPts?Math.round(n)+' pt'+(Math.round(n)>1?'s':''):n+' ticket'+(n>1?'s':'');
-  const seg=TORDER.map(k=>[k,tickets.filter(x=>x.cat===k).reduce((a,x)=>a+w(x),0)]).filter(([,n])=>n>0);
-  const done=seg.find(([k])=>k==='done');
-  return `<div class="tk-bar" role="img" aria-label="${seg.map(([k,n])=>TCAT[k].t+' : '+unit(n)).join(', ')}">`+
-    seg.map(([k,n])=>`<i style="flex:${n};background:${TCAT[k].c}" title="${TCAT[k].t} : ${unit(n)}"></i>`).join('')+'</div>'+
-    `<div class="tk-bar-cap"><b>${unit(done?done[1]:0)}</b> déployé${byPts?'s':(done&&done[1]>1?'s':'')} sur ${unit(tot)}</div>`;
-}
-// PR ouvertes qui ne citent aucun de ses tickets (les autres sont sur la ligne de leur ticket)
-function loosePrs(p){
-  const mine=new Set(p.tickets.map(x=>x.key));
-  return p.prs.filter(x=>!(x.keys||[]).some(k=>mine.has(k)));
-}
-// « Ses autres PR ouvertes » : mêmes groupes à liseré et mêmes lignes que « Ses tickets », un groupe par état de review
-const PR_GROUPS=[['changes','Changements demandés','var(--err)'],['pending','En attente de review','var(--warn)'],['approved','Approuvées','var(--ok)'],['draft','Brouillons','var(--idle)']];
-const prGroup=x=>x.draft?'draft':PR_GROUPS.some(([k])=>k===x.review)?x.review:'pending';
-const daysAgoTxt=d=>d<1?"aujourd'hui":d<2?'hier':d<60?'il y a '+Math.floor(d)+' j':'il y a '+Math.floor(d/30.4)+' mois';
-// une ligne : n° (lien GitHub), ticket cité (lien Jira, en gris : la PR est l'objet de la ligne), composant ; titre sans « feat(DM-1): » ni « [Composant] » ;
-// dernière activité (orange avec ⏳ si elle attend une review depuis plus de PR_STALE_H heures)
 // état d'une PR dans une liste (#74, #75) : conflit avec sa base, commits de retard, fils de review non résolus
 function prMarks(x){
   const m=[];
@@ -208,18 +186,6 @@ function prMarks(x){
     m.push(e.url?`<a class="prm" href="${esc(e.url)}" target="_blank" rel="noopener" title="Sa branche y est : ouvrir ${esc(e.url)}">${t}</a>`
       :`<span class="prm" title="${e.run?'Déploiement en cours':'Sa branche y est'}">${t}</span>`);}
   return m;
-}
-function prRowHtml(x){
-  let t=String(x.title||'').replace(/^\s*\w+(\([^)]*\))?!?:\s*/,'');
-  const {comp,title}=tkComp(t); t=title;
-  const keys=(x.keys||[]).map(k=>`<a class="tk-key tk-cite" href="${JIRA_BROWSE}${encodeURIComponent(k)}" target="_blank" rel="noopener" title="Ouvrir dans Jira">${esc(k)}</a>`).join('');
-  const meta=[], u=ms(x.updated), s=prSince(x);
-  const stale=!x.draft&&prGroup(x)==='pending'&&s&&T-s>PR_STALE_H*36e5;
-  if(stale)meta.push(`<span class="warn" title="Sans review depuis plus de ${PR_STALE_H} h">⏳ attend une review depuis ${daysAgoTxt((T-s)/864e5).replace(/^il y a /,'')}</span>`);
-  else if(u&&u<=T)meta.push(`<span>activité ${daysAgoTxt((T-u)/864e5)}</span>`);
-  meta.push(...prMarks(x));
-  return `<div class="tk-top"><a class="tk-key" href="#" data-pr="${esc(prId(x))}" title="Fiche de la PR">${esc(prNum(x))}</a><a class="tk-gh" ${hrefOf(x.url)} target="_blank" rel="noopener" title="Ouvrir sur GitHub">↗</a>${keys}`+
-    `${comp?`<span class="tk-comp">${esc(comp)}</span>`:''}</div><div class="tk-t">${esc(t)}</div>${meta.length?`<div class="tk-meta">${meta.join('')}</div>`:''}`;
 }
 function renderPerson(side,c){
   const p=c.team;
@@ -260,29 +226,9 @@ function renderPerson(side,c){
     m.textContent='Sprint '+TEAM.sprint.name+(p.gh.length?' · GitHub : '+p.gh.join(', '):'');
     side.appendChild(m);
   }
-  // « Ses tickets » : la barre par colonne, le compte par colonne et le Mur Kanban filtré sur lui (63-kanban.js), où sont
-  // ses tickets, leurs fiches et leurs actions
-  const tb=foldSection(side,'tickets','Ses tickets',p.tickets.length,true);
-  if(!p.tickets.length){const e=document.createElement('div');e.className='empty';e.textContent='Aucun ticket.';tb.appendChild(e);}
-  else{
-    const n=k=>p.tickets.filter(x=>x.cat===k).length, d=document.createElement('div');
-    d.innerHTML=tkBarHtml(p.tickets)+`<div class="tk-sum">${TORDER.filter(n).map(k=>`<b>${n(k)}</b> ${esc(TCAT[k].t.toLowerCase())}`).join(' · ')}</div>`;
-    const b=document.createElement('button');b.type='button';b.className='tk-go lk-btn';b.textContent='Ses tickets dans le Kanban ›';b.onclick=()=>openKanban({who:c.key});
-    d.appendChild(b);tb.appendChild(d);
-  }
-  const loose=loosePrs(p);
-  if(loose.length){
-    const pb=foldSection(side,'prs',loose.length<p.prs.length?'Ses autres PR ouvertes':'Ses PR ouvertes',loose.length);
-    for(const [k,t,col] of PR_GROUPS){
-      const list=loose.filter(x=>prGroup(x)===k).sort((a,b)=>(ms(b.updated)||0)-(ms(a.updated)||0)); if(!list.length)continue;
-      const d=memoDetails(document.createElement('details'),c.key+':pr:'+k,k!=='draft');
-      d.className='tkg';d.style.setProperty('--c',col);
-      d.innerHTML=`<summary><span class="chev" aria-hidden="true"></span><span class="wn">${t}</span><span class="du">${list.length} PR</span></summary>`;
-      const ul=document.createElement('ul');ul.className='steps';
-      for(const x of list){const li=document.createElement('li');li.className='tkr';li.innerHTML=prRowHtml(x);ul.appendChild(li);}
-      d.appendChild(ul);pb.appendChild(d);
-    }
-  }
+  // ses tickets et ses PR sont dans le Mur Kanban filtré sur lui (63-kanban.js) : un seul gros bouton
+  const kb=document.createElement('button');kb.type='button';kb.className='tk-go big';kb.textContent='Ses tickets dans le Kanban';kb.onclick=()=>openKanban({who:c.key});
+  side.appendChild(kb);
   if(p.merged.length){
     const mb=foldSection(side,'merged',"Mergées aujourd'hui",p.merged.length);
     const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
