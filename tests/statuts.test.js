@@ -61,9 +61,10 @@ test('statuts : survol et clic du bandeau ouvrent la fiche des services', () => 
   run(`T=${H(12)}`);
   assert.match(run('svTip()'), /tout est au vert \(GitHub, Claude, Jira, Confluence\)/);
   // la fiche, dans un panneau de test qui garde ses enfants (le faux DOM ne relit pas innerHTML du vrai panneau)
-  const side = run(`(() => { T=${H(10.75)}; const s = {kids: [], appendChild(x) { this.kids.push(x); }}; renderServices(s);
+  const side = run(`(() => { T=${H(10.75)}; const s = {kids: [], appendChild(x) { this.kids.push(x); }}; const sb = sceneBanner;
+    sceneBanner = (b, o) => b.appendChild({textContent: o.name + ' · ' + o.say}); try { renderServices(s); } finally { sceneBanner = sb; } // la scène (51-scene.js) : son nom et sa bulle
     return s.kids.map(k => k.textContent + (k.innerHTML || '')).join(''); })()`);
-  assert.match(side, /Services extérieurs/);
+  assert.match(side, /Services extérieurs · 1 service en difficulté/);
   assert.match(side, /En cours/);
   assert.match(side, /Taux d&#39;erreurs élevé sur l&#39;API/, 'échappé');
   assert.match(side, /Plus tôt aujourd'hui/);

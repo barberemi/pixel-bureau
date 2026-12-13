@@ -131,7 +131,12 @@ function loneGates(){return GATES.filter(g=>!postmanOwns(g)&&!sandmanOwns(g)&&!a
 function renderLoneGate(side,run){
   const g=GATES.find(x=>x.run===run);
   if(!g){const n=document.createElement('div');n.className='note';n.textContent='Cette validation n\'attend plus (déjà décidée).';side.appendChild(n);return;}
+  // la scène (51-scene.js) : qui la demande s'il a un personnage, sinon la main ; la carte garde le message et ses boutons
+  const c=chars.find(x=>(x.runs||[]).some(r=>r.run===g.run)), since=ms(g.since);
+  sceneBanner(side,{fig:c?portrait(c,96):icoFig('✋'),name:'Validation · '+clean(g.wf_name),say:g.gate?'Étape '+g.gate:'Elle t\'attend',
+    sub:since?'depuis '+hm(since)+' ('+fmtDur(T-since)+')':'',tag:["T'attend",'wait']});
   gateCard(side,{run:g.run,wf_name:g.wf_name,_s:ms(g.since)},null);
+  const gc=side.lastElementChild;if(gc&&gc.classList)gc.classList.add('in-scene');
 }
 // une gate écrite en « carte de décision » (_gate.carte, docs/conventions/gates.md) : 1re ligne « 🟠 À REGARDER · <réf> »,
 // le verdict, les puces « ◦ ✓ a · ⚠ b · c », des alertes, « ▶ <question> » et la conséquence de chaque bouton, puis des
@@ -489,7 +494,9 @@ function payBlock(side,c){
     <div class="payspark">${sparkDays(p.days)}<span class="note" style="margin:0">${p.week.tok?'':'Workflow sans IA : 0 token, '}${p.week.runs} runs sur 7 jours</span></div>`;
 }
 function renderPaie(side){
-  const h=document.createElement('h2');h.textContent='Fiche de paie · 7 derniers jours';side.appendChild(h);
+  const P7=PAYROLL&&chars.filter(c=>!c.person&&!c.visitor).map(payFor).filter(Boolean), tok7=P7?P7.reduce((s,p)=>s+p.week.tok,0):0;
+  sceneBanner(side,{fig:icoFig('💰'),name:'Fiche de paie · 7 derniers jours',say:!PAYROLL?'Pas encore de données':(fmtUsd(usd(tok7))||'?')+' cette semaine',
+    sub:PAYROLL?fmtTok(tok7)+' jetons · '+P7.reduce((s,p)=>s+p.week.fail,0)+' échecs sur '+P7.reduce((s,p)=>s+p.week.runs,0)+' runs':'',tag:['7 jours','meet']}); // 51-scene.js
   if(!PAYROLL){
     const e=document.createElement('div');
     e.className='empty';

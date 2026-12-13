@@ -53,16 +53,22 @@ function svTip(){
 }
 // la fiche : l'état à l'heure affichée, les incidents ouverts, puis ceux de la journée
 function renderServices(side){
-  const h=document.createElement('h2');h.textContent='Services extérieurs';side.appendChild(h);
+  const bad=STATUTS?svAll(T).filter(x=>x.st&&x.st!=='op').length:0, g0=STATUTS&&ms(STATUTS.generated_at);
+  sceneBanner(side,{fig:icoFig('📡'),name:'Services extérieurs',say:!STATUTS?'Pas encore de relevé':bad?plural(bad,'service en difficulté','services en difficulté'):'Tout est opérationnel',
+    sub:g0?'relevé à '+hm(g0):'',tag:!STATUTS?null:bad?['Dégradé','wait']:['OK','work']}); // 51-scene.js
   const box=document.createElement('div');side.appendChild(box);
   if(!STATUTS){box.innerHTML='<div class="empty">Pas encore de relevé des pages de statut.</div>';return;}
   const g=ms(STATUTS.generated_at), link=(u,t)=>`<a ${hrefOf(u)} target="_blank" rel="noopener" style="color:var(--accent)">${esc(t)}</a>`;
-  const rows=svAll(T).map(({s,st})=>`<li><span class="dot" style="background:${st?SV_ST[st][0]:'var(--idle)'}"></span><span>${link(s.url,s.n)}</span><span class="k">${st?SV_ST[st][1]:'injoignable'}</span></li>`).join('');
-  const open=STATUTS.services.flatMap(s=>svOpen(s.k,T)).map(i=>`<li><span class="dot" style="background:${SV_ST[i.impact][0]}"></span><span><b>${esc(svName(i.k))}</b> · ${esc(i.name)} ${link(i.link,'↗')}</span><span class="k">depuis ${hm(ms(i.from))}</span></li>`).join('');
+  // une carte par service : son état en coin, sa page de statut, ses 24 dernières heures ; les incidents en lignes de l'appli
+  const TG={op:'work',maint:'meet',degraded:'wait',partial:'wait',major:'err'}, h0=Math.floor(T/36e5)*36e5;
+  const rows=svAll(T).map(({s,st})=>`<div class="ap-card"><span class="sctag ${st?TG[st]||'wait':''}">${st?SV_ST[st][1]:'injoignable'}</span><span class="ap-t"><b>${esc(s.n)}</b><small>${link(s.url,'page de statut ↗')}</small></span>`+
+    `<div class="sv-h">${svHours(s.k,T).map((x,j)=>`<i style="background:${SV_ST[x][0]}" title="${hm(h0-(23-j)*36e5)} · ${esc(s.n)} : ${SV_ST[x][1]}"></i>`).join('')}</div></div>`).join('');
+  const inc=(i,when)=>`<div class="ap-row"><span class="ap-k">${esc(when)}</span><span class="ap-t"><b>${esc(svName(i.k))}</b> · ${esc(i.name)} ${link(i.link,'↗')}</span><span></span></div>`;
+  const open=STATUTS.services.flatMap(s=>svOpen(s.k,T)).map(i=>inc(i,'depuis '+hm(ms(i.from)))).join('');
   const day=STATUTS.incidents.filter(i=>ms(i.from)<=T&&(!i.to||ms(i.to)>=DAY0)&&!svOpen(i.k,T).includes(i))
-    .map(i=>`<li><span class="dot" style="background:var(--idle)"></span><span><b>${esc(svName(i.k))}</b> · ${esc(i.name)} ${link(i.link,'↗')}</span><span class="k">${hm(ms(i.from))} → ${i.to&&ms(i.to)<=T?hm(ms(i.to)):'…'}</span></li>`).join('');
-  box.innerHTML=`<div class="note" style="margin:0 0 8px">${g?'Relevé à '+hm(g)+', d\'après les pages de statut publiques.':''}</div><ul class="steps">${rows}</ul>`+
-    (open?`<h3>En cours</h3><ul class="steps">${open}</ul>`:'')+(day?`<h3>Plus tôt aujourd'hui</h3><ul class="steps">${day}</ul>`:'')+svBandHtml(T);
+    .map(i=>inc(i,hm(ms(i.from))+' → '+(i.to&&ms(i.to)<=T?hm(ms(i.to)):'…'))).join('');
+  box.innerHTML=`<div class="note sv-note">${g?'D\'après les pages de statut publiques ; une case par heure, sur 24 h.':''}</div>${rows}`+
+    (open?`<div class="ap-band">En cours</div>${open}`:'')+(day?`<div class="ap-band">Plus tôt aujourd'hui</div>${day}`:'');
 }
 // les 24 dernières heures : une case par heure et par service, de la couleur du pire incident ouvert dans l'heure (vert sans
 // incident) ; la dernière case est l'heure en cours, jusqu'à t. Seuls les incidents déclarés y laissent une trace.

@@ -197,17 +197,21 @@ function moveBlock(side,x){
 function renderTicket(side,key){
   const x=ticketOf(key);
   const jira=`<a href="${JIRA_BROWSE}${encodeURIComponent(key)}" target="_blank" rel="noopener" style="color:var(--accent)">Ouvrir dans Jira ↗</a>`;
-  const h=document.createElement('h2');h.textContent=x?tkHead(x):key;side.appendChild(h);
   if(!x){
+    const h=document.createElement('h2');h.textContent=key;side.appendChild(h);
     const e=document.createElement('div');e.className='empty';
     e.innerHTML=`Ce ticket n'est pas dans le sprint en cours. ${jira}`;
     side.appendChild(e);return;
   }
   const cat=TCAT[x.cat]||{t:x.status,c:'var(--idle)'}, age=tkAge(x,T);
-  const head=document.createElement('div');head.style.cssText='margin:0 0 12px';
-  head.innerHTML=prioLine(x)+`<div style="font-size:14px;margin-bottom:6px">${esc(x.summary)}</div>`+
+  // la carte d'en-tête de l'appli : clé et composant en étiquettes, points, titre, le statut penché en coin, le responsable
+  const {comp,title}=tkComp(x.summary), own=x.owner&&chars.find(c=>c.person&&(c.name===x.owner||String(x.owner).startsWith(c.name+' '))), ou=own?portraitUrl(own):'';
+  const head=document.createElement('div');head.className='ap-card tk-headc';
+  head.innerHTML=`<span class="sctag" style="background:${cat.c}">${esc(cat.t)}</span><div class="ap-l"><span class="ap-k">${esc(key)}</span>${comp?`<span class="ap-c">${esc(comp)}</span>`:''}${x.points?`<span class="ap-k ap-r">${esc(x.points)} pts</span>`:''}</div>`+
+    prioLine(x)+`<div class="tk-ht">${esc(title)}</div>`+
+    `<div class="ap-l">${ou?`<img class="ap-av" src="${ou}" alt="">`:''}<span class="ap-t">${x.owner?esc(x.owner):'non assigné'}<small>responsable</small></span></div>`+
     `<div style="font-size:12px;color:var(--muted)"><span class="dot" style="background:${cat.c};display:inline-block;margin-right:6px"></span>${TCAT[x.cat]&&x.status?`<span title="Statut Jira : ${esc(x.status)}">${esc(cat.t)}</span>`:esc(x.status||cat.t)}`+ // en français, le statut Jira brut en infobulle
-    `${age?' depuis '+age:''} · ${x.owner?esc(x.owner):'non assigné'}${x.points?' · '+esc(x.points)+' pts':''} · ${jira}</div>`;
+    `${age?' depuis '+age:''} · ${jira}</div>`;
   side.appendChild(head);
   moveBlock(side,x);
   const prs=prsOf(key);

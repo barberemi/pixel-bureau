@@ -96,6 +96,18 @@ test('employé du sprint : sa scène (socle doré, « 🏆 N° 1 »), le classem
   assert.equal(J("(sceneArt('socle'), sceneArt('podium'), true)"), true, 'le socle et les confettis se dessinent sans erreur');
 });
 
+test('les autres vues : une scène chacune (MEP, services, paie, planning, validation, étages), des lignes et cartes qui se plient à la largeur', () => {
+  for (const [f, ico] of [['60-fiches.js', '🚀'], ['48-statuts.js', '📡'], ['55-actions.js', '💰'], ['60-fiches.js', '📌'], ['55-actions.js', '✋']])
+    assert.match(read(f), new RegExp(`sceneBanner\\(side,\\{fig:[^}]*icoFig\\('${ico}'\\)`), f + ' ' + ico);
+  assert.match(read('50-panel.js'), /if\(FLOOR&&!folded\)floorScene\(nx\)/);
+  assert.deepEqual(J('Object.keys(FLOOR_SCENE).sort()'), ['-1', '1', '2', '3']);
+  const css = read('styles.css');
+  assert.match(css, /\.ap-row\{display:grid;grid-template-columns:auto minmax\(0,1fr\) auto;[^}]*width:calc\(100% - 14px\);box-sizing:border-box;min-width:0/);
+  assert.match(css, /\.sv-h\{display:grid;grid-template-columns:repeat\(24,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.ap-t\{min-width:0;[^}]*overflow-wrap:anywhere\}/);
+  assert.match(read('60-fiches.js'), /r\.onclick=\(\)=>openTicket\(x\.key\)/, 'un ticket déployé ouvre sa fiche');
+});
+
 test('styles : jamais de défilement horizontal, 400 px dès 1600 px, la barre collée en haut, la scène de l\'appli', () => {
   const css = read('styles.css');
   assert.match(css, /#side\{overflow-x:hidden\}/);

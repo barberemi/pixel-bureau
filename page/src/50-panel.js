@@ -104,6 +104,7 @@ function renderSide(force){
   document.body.classList.toggle('sidefold',folded);
   if(!folded)(FLOOR===4?drawComblesSide:FLOOR===1?drawAtelierSide:FLOOR===-1?drawCaserneSide:FLOOR===3?drawRetoursSide:FLOOR===2?drawRedactionSide:drawSide)(nx); // sur le 1er étage, les bureaux de l'atelier (68-atelier.js) ; au -1, les baies (68-caserne.js)
   if(gen!==SIDE_GEN)return; // la construction a changé de vue (fiche du boss ouverte à un étage : retour au RDC) et redessiné
+  if(FLOOR&&!folded)floorScene(nx); // 51-scene.js : la scène de l'étage en tête de sa liste
   sideNav(nx); // 51-scene.js : ‹ retour · ce qu'on regarde · Replier ›, collée en haut
   const sig=sideSig(nx);
   if(sig===SIDE_SIG&&side.firstChild)return;

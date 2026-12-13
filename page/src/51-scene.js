@@ -186,3 +186,21 @@ function whoTile(b,name,tag,bg){
   const cv=b.querySelector('canvas');if(cv){cv.style.width=cv.style.height='64px';}
   b.insertAdjacentHTML('beforeend',`<span class="stn" aria-hidden="true">${esc(name)}</span>${tag&&tag[0]?`<span class="sctag${tag[1]?' '+tag[1]:''}" aria-hidden="true">${esc(tag[0])}</span>`:''}`);
 }
+// ---------- les autres vues du panneau : un objet pixel en figure, la scène d'un étage ----------
+// un objet en pixel (PIX_ICONS, 46-icones.js) agrandi en figure de scène : 🚀 plateau TV, 📡 services, 💰 paie, 📌 post-it, ✋
+function icoFig(e){
+  try{const c=pixIcon(e);if(!c)return null;const k=document.createElement('canvas');k.width=c.width;k.height=c.height;
+    const g=k.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(c,0,0);k.className='ico';return k;}catch(x){return null;}
+}
+// en tête de la liste d'un étage (les bureaux, pas une fiche ouverte) : l'agent du métier en tenue, les bureaux occupés et ceux
+// qui t'attendent ; le titre de l'étage passe dans l'étiquette
+const FLOOR_SCENE={1:['impl',"1er · Atelier d'implémentation"],'-1':['support','-1 · Caserne Support'],2:['revue','2e · Rédaction'],3:['retours','3e · Retours']};
+function floorScene(nx){
+  const fs=FLOOR_SCENE[FLOOR], at=fs&&nx.querySelector(':scope>.atelier');
+  if(!at||at.querySelector('.at-back,.rd-back')||!at.firstElementChild||!at.firstElementChild.matches('h2.at-h'))return;
+  const c=chars.find(x=>x.metier===fs[0]), rooms=[...at.querySelectorAll(':scope>.at-room')], wait=rooms.filter(r=>r.querySelector('.at-tag.wait')).length;
+  const tmp=document.createElement('div');
+  const sc=sceneBanner(tmp,{fig:c?portrait(c,96):null,name:fs[1],say:rooms.length?plural(rooms.length,'bureau occupé','bureaux occupés'):'Personne au travail',
+    sub:wait?plural(wait,"t'attend","t'attendent"):'',tag:wait?[wait+' pour toi','wait']:rooms.length?['Au travail','work']:['Calme','']});
+  at.classList.add('listed');at.before(sc);
+}
