@@ -1278,7 +1278,7 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 #side .ap-band,.kbv .ap-band{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #side .ap-band b,.kbv .ap-band b{background:#000;color:var(--paper);padding:1px 6px;font-weight:400;text-shadow:none}
 #side .ap-band.wk-w{background:var(--wk-w)}#side .ap-band.wk-tr{background:var(--idle-deep)}#side .ap-band.wk-te{background:var(--wk-te)}#side .ap-band.wk-re{background:var(--err-deep)}
-#side a.ap-row{text-decoration:none}#side a.ap-row:hover,#side a.ap-row:focus-visible{outline:3px solid var(--warn);outline-offset:1px}
+#side a.ap-row,.kbv a.ap-row{text-decoration:none;color:var(--ink)}#side a.ap-row:hover,#side a.ap-row:focus-visible,.kbv a.ap-row:hover,.kbv a.ap-row:focus-visible{outline:3px solid var(--warn);outline-offset:1px}
 #side .wk-more{margin:0 14px 8px 0}
 #side .spr-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #side .spr-tiles>div{background:var(--panel);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:6px 8px;min-width:0}
@@ -1292,8 +1292,37 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 
 /* fiche d'un ticket, « Ses PR ouvertes » (62-ticket.js) : une carte par PR, l'état de review penché, ses marques en étiquettes */
 .pr-card .ap-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
-.pr-card .ap-k{text-decoration:none}.pr-card .pr-gh{margin-left:auto}
+.pr-card .ap-k,.pr-headc .ap-k{text-decoration:none}.pr-card .pr-gh,.pr-headc .pr-gh{margin-left:auto}
 .pr-card .tk-ht{font-weight:600;font-size:var(--fs-panel);line-height:1.35;overflow-wrap:anywhere}
 .pr-card .pr-m{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .pr-card .pr-m .prm{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:3px 6px;text-decoration:none;white-space:normal}
 .pr-card .pr-m .prm.err{background:var(--err);color:#000}
+
+/* fiche d'une PR (62-ticket.js) : la carte d'en-tête ; une étiquette d'état de couleur au bout d'une ligne */
+.pr-headc .ap-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pr-headc .tk-ht{font-weight:600;font-size:var(--fs-card);line-height:1.3;overflow-wrap:anywhere}
+.pr-headc .prchips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.pr-headc .prchip{text-transform:uppercase;background:#000;color:var(--paper);white-space:normal}
+.pr-headc .prchip.err{background:var(--err);color:#000}
+.ap-s{font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;padding:2px 5px;border:2px solid #000;color:#000;white-space:nowrap}
+/* Mur Kanban (63-kanban.js) : les cartes des colonnes façon appli, cadre noir et ombre, le filet de la colonne à gauche,
+   la clé et les points en étiquettes noires, « Réouvert » penché ; le ticket ouvert entouré de jaune */
+.kbw-col h3{font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px}
+.kbw-col h3 .dot{border:2px solid #000}
+.kbw-c{position:relative;border:2px solid #000;border-left:6px solid var(--c);box-shadow:2px 2px 0 #000;padding:8px 9px 7px;margin-bottom:10px}
+.kbw-c:hover,.kbw-c:focus-within{border-color:#000;border-left-color:var(--c);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.kbw-c b{display:inline-block;font:400 10px/1.2 'BureauLabel',var(--font-mono);letter-spacing:.5px;background:#000;color:var(--paper);padding:2px 5px}
+.kbw-c em{float:none;display:inline-block;margin-left:6px;font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:2px 5px}
+.kbw-c .kbw-t{margin-top:5px}
+.kbw-cp{font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
+.kbw-c .kb-rot{position:absolute;right:-6px;top:-10px;margin:0;border:2px solid #000;box-shadow:2px 2px 0 #000;transform:rotate(3deg)}
+.kbw-c.kb-ro{padding-top:12px}
+.kbw-c.kb-on{outline:3px solid var(--warn);outline-offset:1px}
+/* « Lancer un workflow » (launchBlock) : chaque bloc en carte de l'appli, « Conseillé » penché en coin, le bouton en pleine largeur */
+.relaunch.la{position:relative;border:3px solid #000;box-shadow:3px 3px 0 #000;background:var(--chip);padding:10px 12px;margin:14px 14px 14px 0;grid-template-columns:44px minmax(0,1fr);gap:4px 10px}
+.relaunch.la>button{grid-column:1/3;grid-row:auto;width:100%;margin-top:6px}
+.relaunch.la>.note{grid-column:1/3}
+.la .la-av{border:2px solid #000}
+.la .la-next{position:absolute;right:-8px;top:-12px;font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;background:var(--warn);color:#000;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:2px 6px;transform:rotate(3deg)}
+.la-h{font:400 10px/1.2 'BureauLabel',var(--font-mono);letter-spacing:.5px;margin:16px 0 4px}
+.kmodal .la-next{display:none}

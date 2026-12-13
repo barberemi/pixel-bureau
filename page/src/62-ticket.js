@@ -133,9 +133,10 @@ function launchBlock(box,{action,bind,name,sub,label,title,off,done,verb,next}){
     host.className='relaunch la'+(next&&!off?' next':'')+(off?' off':'');
     host.appendChild(agentFace(c,'la-av'));
     const t=document.createElement('div');t.className='la-t';
-    t.innerHTML=`<div class="la-n"><b>${esc(c?c.name:'Le Bureau')}</b> ${esc(verb)}${next&&!off?' <span class="la-tag">● conseillé</span>':''}</div>`+
+    t.innerHTML=`<div class="la-n"><b>${esc(c?c.name:'Le Bureau')}</b> ${esc(verb)}</div>`+
       `<div class="rl-s">${esc(busy?off+'.':sub)}${cost?` <span class="la-cost">${esc(cost)}</span>`:''}</div>`;
     host.appendChild(t);
+    if(next&&!off)host.insertAdjacentHTML('afterbegin','<span class="sctag la-next" title="L\'action conseillée à ce point du ticket">Conseillé</span>');
   }else host.innerHTML=`<div class="rl-n">${esc(name)}</div><div class="rl-s">${esc(sub)}</div>`;
   if(off){b.disabled=true;b.title=off;host.appendChild(b);box.appendChild(host);return host;}
   b.setAttribute('data-kronn-action',action);b.setAttribute('data-kronn-bindings',JSON.stringify(bind));
@@ -366,24 +367,28 @@ function prChips(pr){
   return c||b?`<div class="prchips">${c}${b}</div>`:'';
 }
 function renderPr(side,id){
-  const x=prInfo(id);
-  const h=document.createElement('h2');h.textContent=prNum({repo:x.repo,n:x.n});side.appendChild(h);
-  const gh=x.url?`<a ${hrefOf(x.url)} target="_blank" rel="noopener" style="color:var(--accent)">Ouvrir sur GitHub ↗</a>`:'dépôt GitHub inconnu';
-  const rv=x.pr&&(x.pr.merged?['mergée','var(--ok)']:x.pr.draft?['brouillon','var(--idle)']:TK_REV[x.pr.review]);
-  const head=document.createElement('div');head.style.cssText='margin:0 0 12px';
-  head.innerHTML=(x.pr&&x.pr.title?`<div style="font-size:14px;margin-bottom:6px">${esc(x.pr.title)}</div>`:'')+
-    `<div style="font-size:12px;color:var(--muted)">`+(rv?`<span class="dot" style="background:${rv[1]};display:inline-block;margin-right:6px"></span>${esc(rv[0])} · `:'')+
-    (x.owner||x.ownerName?'de '+refWho(x.owner,x.ownerName)+' · ':'')+(x.repo?esc(x.repo)+' · ':'')+gh+`</div>`+prChips(x.pr);
+  const x=prInfo(id), pr=x.pr||{};
+  // la carte d'en-tête de l'appli, comme celle du ticket : n°, dépôt et composant en étiquettes, l'état de review penché,
+  // le titre (sans « feat: »), l'auteur et son portrait, ↗ GitHub, conflit et retard en étiquettes
+  const rv=x.pr&&(pr.merged?['mergée','var(--ok)']:pr.draft?['brouillon','var(--idle)']:TK_REV[pr.review]||TK_REV.pending);
+  const {comp,title}=tkComp(String(pr.title||'').replace(/^\s*\w+(\([^)]*\))?!?:\s*/,''));
+  const ou=x.owner?portraitUrl(x.owner):'', repo=String(x.repo||'').split('/').pop();
+  const head=document.createElement('div');head.className='ap-card tk-headc pr-headc';
+  head.innerHTML=(rv?`<span class="sctag" style="background:${rv[1]}">${esc(rv[0])}</span>`:'')+
+    `<div class="ap-l"><span class="ap-k">${esc(prNum({repo:x.repo,n:x.n}))}</span>${repo?`<span class="ap-c">${esc(repo)}</span>`:''}${comp?`<span class="ap-c">${esc(comp)}</span>`:''}</div>`+
+    (title?`<div class="tk-ht">${esc(title)}</div>`:'')+
+    `<div class="ap-l">${ou?`<img class="ap-av" src="${ou}" alt="">`:''}<span class="ap-t">${x.owner||x.ownerName?refWho(x.owner,x.ownerName):'auteur inconnu'}<small>auteur</small></span>`+
+    (x.url?`<a class="ap-k pr-gh" ${hrefOf(x.url)} target="_blank" rel="noopener" title="Ouvrir sur GitHub">↗ GitHub</a>`:`<span class="ap-k pr-gh">dépôt inconnu</span>`)+`</div>`+
+    prChips(x.pr);
   side.appendChild(head);
-  const keys=(x.pr&&x.pr.keys)||[];
+  // son ticket : un bandeau plein, une ligne de l'appli (clé, titre, composant, le statut en étiquette de sa couleur)
+  const keys=pr.keys||[];
   if(keys.length){
-    const tb=foldSection(side,'pr-tk','Son ticket',keys.length,true);
-    const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
-    for(const k of keys){const t=ticketOf(k);const li=document.createElement('li');
-      li.innerHTML=t?`<span class="dot" style="background:${(TCAT[t.cat]||{c:'var(--idle)'}).c}"></span><a href="#" data-tk="${esc(k)}" style="color:var(--accent);white-space:nowrap">${esc(k)}</a><span>${esc(t.summary)}</span><span class="k">${esc(t.status||'')}</span>`
-        :`<span class="dot" style="background:var(--idle)"></span><a href="${JIRA_BROWSE}${encodeURIComponent(k)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(k)} ↗</a><span>hors du sprint</span>`;
-      ul.appendChild(li);}
-    tb.appendChild(ul);
+    side.insertAdjacentHTML('beforeend',`<div class="ap-band"><span>Son ticket</span><b>${keys.length}</b></div>`);
+    for(const k of keys){const t=ticketOf(k);
+      if(t){const c=TCAT[t.cat]||{t:t.status||'',c:'var(--idle)'}, tc=tkComp(t.summary);
+        side.insertAdjacentHTML('beforeend',`<a class="ap-row" href="#" data-tk="${esc(k)}" title="Fiche du ticket"><span class="ap-k">${esc(k)}</span><span class="ap-t">${esc(tc.title)}${tc.comp?`<small><span class="ap-c">${esc(tc.comp)}</span></small>`:''}</span><span class="ap-s" style="background:${c.c}" title="Statut Jira : ${esc(t.status||'')}">${esc(c.t)}</span></a>`);}
+      else side.insertAdjacentHTML('beforeend',`<a class="ap-row" href="${JIRA_BROWSE}${encodeURIComponent(k)}" target="_blank" rel="noopener"><span class="ap-k">${esc(k)}</span><span class="ap-t">hors du sprint</span><span class="ap-k">↗</span></a>`);}
   }
   if(x.pr&&!x.pr.merged&&(ACTIONS.review||ACTIONS.fix||ACTIONS.fix_pr||ACTIONS.rebase||ACTIONS.mep_pr)){
     const box=foldSection(side,'pr-launch','🤖 Lancer un workflow',null,true), before=box.childElementCount;
@@ -395,14 +400,12 @@ function renderPr(side,id){
         :p.review==='approved'?'Rien à lancer : PR approuvée.':'Rien à lancer sur cette PR.');
       else note(KM_NOTE);}
   }
-  const rb=foldSection(side,'pr-runs','Les agents dessus aujourd\'hui',x.runs.length,true);
-  if(!x.runs.length){const e=document.createElement('div');e.className='empty';e.textContent='Aucun run d\'agent sur cette PR aujourd\'hui.';rb.appendChild(e);return;}
-  const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
+  // les agents dessus aujourd'hui : un bandeau plein, une ligne par run (l'heure, l'agent et son workflow, le résultat)
+  side.insertAdjacentHTML('beforeend',`<div class="ap-band"><span>Les agents dessus aujourd'hui</span><b>${x.runs.length}</b></div>`);
+  if(!x.runs.length){side.insertAdjacentHTML('beforeend','<div class="ap-cap">Aucun run d\'agent sur cette PR aujourd\'hui.</div>');return;}
   for(const {r,c} of x.runs){const ok=r.status==='Success', ko=r.status==='Failed';
-    const li=document.createElement('li');
-    li.innerHTML=`<span class="dot" style="background:${ok?'var(--ok)':ko?'var(--err)':'var(--warn)'}"></span><span class="k" style="white-space:nowrap">${esc(hm(r._s))}</span>`+
-      `<a href="#" data-who="${esc(c.key)}" style="color:var(--accent)">${esc(c.name)}</a><span>${esc(clean(r.wf_name))}</span>`;
-    ul.appendChild(li);}
-  ul.addEventListener('click',e=>{const a=e.target.closest('[data-who]');if(a){e.preventDefault();e.stopPropagation();winGo(a.dataset.who);}});
-  rb.appendChild(ul);
+    side.insertAdjacentHTML('beforeend',`<a class="ap-row" href="#" data-who="${esc(c.key)}" title="Fiche de ${esc(c.name)}"><span class="ap-k">${esc(hm(r._s))}</span>`+
+      `<span class="ap-t">${esc(c.name)}<small>${esc(clean(r.wf_name))}</small></span><span class="ap-s" style="background:${ok?'var(--ok)':ko?'var(--err)':'var(--warn)'}">${ok?'Réussi':ko?'Échec':'En cours'}</span></a>`);}
+  for(const a of side.querySelectorAll?side.querySelectorAll('a.ap-row[data-who]'):[])
+    a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();winGo(a.dataset.who);});
 }

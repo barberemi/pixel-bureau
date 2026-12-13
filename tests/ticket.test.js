@@ -127,7 +127,7 @@ function prButtons(id, {fixAnyRepo = false, acts = true} = {}) {
     CFG.fix_any_repo = ${fixAnyRepo};
     ${TWO16}
     ${acts ? '' : 'ACTS = null;'}
-    try { renderPr({appendChild() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; CFG.fix_any_repo = f0; }
+    try { renderPr({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; CFG.fix_any_repo = f0; }
     return calls;
   })()`);
 }
@@ -315,7 +315,7 @@ test('env de branche : bouton sur les PR des dépôts de launch.env, brouillons 
     ACTIONS.env = ${on}; CFG.env_repos = ['dunder-mifflin/front_api'];
     ${TWO16}
     TEAM.people[0].prs[1].draft = ${draft};
-    try { renderPr({appendChild() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.env = a0; CFG.env_repos = r0; }
+    try { renderPr({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.env = a0; CFG.env_repos = r0; }
     return calls.filter(c => c[0] === 'bureau-env');
   })()`);
   assert.deepEqual(envCalls('dunder-mifflin/front_api#16'), [['bureau-env', {id: 'dunder-mifflin/front_api#16'}, "🌿 Générer l'env de branche", false]]);
@@ -341,4 +341,17 @@ test('boutons libres (lot 7 des habillages) : sur la fiche d\'un ticket et sur c
   })()`);
   assert.deepEqual(calls, [['bureau-libre-recette', {key: 'DM-9'}, '🧪 Recette'], ['bureau-libre-desc', {id: 'dunder-mifflin/site-web#12'}, '📝 Description']]);
   assert.equal(J(`actKey('bureau-libre-recette')`), 'libre-recette'); // l'agent qui le porte : CFG.action_wf['libre-recette']
+});
+
+test('Mur Kanban façon appli : fiche d\'une PR en carte, son ticket et ses agents en lignes, « Conseillé » penché, cartes des colonnes cadrées', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', '62-ticket.js'), 'utf8');
+  assert.match(src, /head\.className='ap-card tk-headc pr-headc'/);
+  assert.match(src, /<div class="ap-band"><span>Son ticket<\/span>/);
+  assert.match(src, /<div class="ap-band"><span>Les agents dessus aujourd'hui<\/span>/);
+  assert.match(src, /<span class="sctag la-next"[^>]*>Conseillé<\/span>/);
+  assert.doesNotMatch(src, /foldSection\(side,'pr-tk'|foldSection\(side,'pr-runs'|la-tag/);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8');
+  assert.match(css, /\.kbw-c\{position:relative;border:2px solid #000;border-left:6px solid var\(--c\);box-shadow:2px 2px 0 #000/);
+  assert.match(css, /\.relaunch\.la\{position:relative;border:3px solid #000;box-shadow:3px 3px 0 #000/);
+  assert.match(css, /\.kmodal \.la-next\{display:none\}/);
 });
