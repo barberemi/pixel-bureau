@@ -10,6 +10,12 @@ Clic sur un personnage (plan, panneau ou « Qui fait quoi ») : sa fiche s'ouvre
 | --- | --- |
 | ![Fiche du boss : son trône, À valider](../img/fiche-boss.png) | ![La liste en tuiles de plateau](../img/panneau-equipe.png) |
 
+**Les autres vues du panneau** ont la même scène et les mêmes cartes : le plateau TV 🚀 et une carte par mise en prod (portrait de l'auteur, version, heure, état en coin, ticket, étapes en carrés) ; les services extérieurs 📡, une carte par service avec son état et ses 24 dernières heures, les incidents en lignes ; la fiche de paie 💰, le coût de la semaine dans la bulle, les chiffres en tuiles, un agent par ligne ; le planning des crons 📌, le prochain passage dans la bulle et encadré de jaune, les passés grisés ; une validation ✋ (ou le personnage qui la demande), la carte et ses boutons dessous ; la fiche d'un ticket, une carte d'en-tête (clé, composant, points, titre, responsable, statut en coin) ; et la liste de chaque étage, l'agent du métier en scène et chaque bureau en carte, les étapes de la chaîne en carrés. Les tickets déployés de l'employé du sprint sont des lignes qui ouvrent la fiche du ticket. Rien ne déborde : le panneau ne défile jamais de côté.
+
+| Fiche de paie | Une validation |
+| --- | --- |
+| ![La fiche de paie : le coût de la semaine dans la scène, un agent par ligne](../img/fiche-paie.png) | ![Une validation : la main dans la scène, la carte et ses boutons](../img/validation.png) |
+
 **Les étapes du run**, sous la scène d'un agent : un carré par étape de son dernier run, vert fait, jaune en cours (ou qui t'attend), rouge en échec, gris à venir, d'après le run le plus long du même workflow ; dessous « workflow · 3/8 étapes ». En panne, la ligne d'état devient un bandeau rouge juste dessous, avec l'erreur.
 
 ![« ← Fiche de paie » : la fiche d'un agent ouverte depuis la Fiche de paie](../img/retour-panneau.png)

@@ -385,6 +385,11 @@ SHOTS = {
                  "'current_task.repo':CFG.github_repo});const all=TEAM.people.flatMap(p=>p.tickets),prs=TEAM.people.flatMap(p=>p.prs);"
                  "ACTS={tickets:all.map(t=>({key:t.key})),prs:prs.map(x=>({id:prId(x),n:String(x.n),repo:prRepo(x)}))};openPr(CFG.github_repo+'#2016');", ".kbv"),
     "planning": (1400, 1400, AT(11) + "select('planning');", "#side"),
+    # la fiche de paie (paie simulée : les agents de la démo, 7 jours) et une validation sans personnage (« Le Bureau · plan »)
+    "fiche-paie": (1400, 1400, AT(11) + "PAYROLL={rate_usd_per_mtok:3,rate_source:'mesuré',generated_at:new Date(T-20*60e3).toISOString(),agents:chars.filter(c=>!c.person&&!c.visitor&&c.wf&&c.wf.length)"
+                   ".map((c,i)=>({wf:c.wf[0],name:c.name,today:{tok:(i*37%9+1)*21e3,runs:i%4+1,fail:i%5?0:1},week:{tok:(i*53%11+2)*96e3,runs:(i%6+2)*5,fail:i%3?0:2},days:[]}))};select('paie');", "#side"),
+    "validation": (1400, 1000, AT(11) + "ACTIONS.gate=true;GATES=[{run:'g-plan',wf:'demo-plan',wf_name:'Le Bureau · plan',gate:'approve',since:new Date(T-35*60e3).toISOString(),"
+                   "message:'Nouveau plan proposé pour l\\'équipe : la salle de réunion passe à droite, deux postes de plus à l\\'open space.'}];select('gate:g-plan');", "#side"),
     # prochains crons en post-it au fond de la salle Serveurs (#60), survolés : la liste en clair (zoom sur la pièce)
     "postit-crons": (1400, 1000, AT(11) + "const r=cronNoteRect(),c=cv.getBoundingClientRect(),k=c.width/W;"
                      "cv.dispatchEvent(new MouseEvent('mousemove',{clientX:c.left+(r.x+r.w/2)*k,clientY:c.top+(r.y+7)*k,bubbles:true}));"

@@ -40,35 +40,37 @@ function renderVisitor(side,c){
   }
 }
 function renderTv(side){
-  const h=document.createElement('h2');h.textContent="Mises en prod du jour";side.appendChild(h);
   const list=mepsAt(T);
-  if(!list.length){
-    const e=document.createElement('div');
-    e.className='empty';
-    e.textContent="Aucune mise en prod à cette heure-ci.";
-    side.appendChild(e);
-    return;
-  }
   const PH={
-    released:['Release publiée','#9a9284'],
-    staging:['Staging en cours','#2f6fd6'],
-    staged:['Validée sur staging','#2e9e9b'],
-    prod:['Prod en cours',MEP_COLOR],
-    done:['En prod','var(--ok)'],
-    failed:['Échec','var(--err)']
+    released:['Release publiée','meet'],
+    staging:['Staging en cours','meet'],
+    staged:['Validée sur staging','meet'],
+    prod:['Prod en cours','wait'],
+    done:['En prod','work'],
+    failed:['Échec','err']
   };
+  const done=list.filter(x=>x.phase==='done').length, last=list[list.length-1];
+  sceneBanner(side,{fig:icoFig('🚀'),name:'Plateau TV · Mises en prod',say:list.length?plural(list.length,'mise en prod aujourd\'hui','mises en prod aujourd\'hui'):'Aucune mise en prod à cette heure-ci.',
+    sub:last?'dernière : '+last.m.tag+' à '+hm(ms(mepStart(last.m))):'',tag:done?[done+' en prod','work']:null}); // 51-scene.js
+  // une carte par MEP : l'auteur, la version, l'heure, l'état en coin, le ticket, ses étapes en carrés
   for(const {m,phase} of list.slice().reverse()){
-    const d=document.createElement('details');d.open=phase!=='done';
-    const step=(lbl,o,url)=>o?((fin)=>`<li><span class="dot" style="background:${!fin?'#2f6fd6':o.conclusion==='success'?'var(--ok)':'var(--err)'}"></span><span>${lbl}</span><span class="k">${hm(ms(o.start))}${fin?' → '+hm(ms(o.end)):' · en cours'}</span>`)(o.end&&ms(o.end)<=T)+`${url?`<a ${hrefOf(url)} target="_blank" rel="noopener" style="color:var(--accent)">run</a>`:''}</li>`:`<li><span class="dot" style="background:var(--line)"></span><span>${lbl}</span><span class="k">à venir</span></li>`;
-    d.innerHTML=`<summary><span class="dot" style="background:${PH[phase][1]}"></span><span class="tm">${esc(m.tag)}</span><span class="wn">${esc(mepName(m)||'?')} · ${esc(PH[phase][0])}</span><span class="du">${hm(ms(mepStart(m)))}</span></summary>`+
-      `<div style="font-size:12px;margin:6px 0 4px 18px">${m.ticket?`<a href="${JIRA_BROWSE}${encodeURIComponent(m.ticket)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">${esc(m.ticket)}</a> `:''}${esc(m.summary||m.name||'')}</div>`+
-      `<ul class="steps">${m.released?`<li><span class="dot" style="background:var(--ok)"></span><span>Release</span><span class="k">${hm(ms(m.released))}</span><a ${hrefOf('https://github.com/'+(m.repo||CFG.github_repo||'')+'/releases/tag/'+encodeURIComponent(m.tag))} target="_blank" rel="noopener" style="color:var(--accent)">release</a></li>`:''}${step('Staging',m.staging&&ms(m.staging.start)<=T?m.staging:null,m.staging&&m.staging.url)}${step('Production',m.prod&&ms(m.prod.start)<=T?m.prod:null,m.prod&&m.prod.url)}</ul>`;
+    const who=mepName(m)||'?', c=chars.find(x=>x.person&&(x.name===who||String(who).startsWith(x.name+' '))), u=c?portraitUrl(c):'';
+    const st=(o,url)=>{if(!o)return null;const fin=o.end&&ms(o.end)<=T;return {cls:!fin?'run':o.conclusion==='success'?'':'ko',t:hm(ms(o.start))+(fin?' → '+hm(ms(o.end)):' · en cours'),url};};
+    const steps=[['Release',m.released?{cls:'',t:hm(ms(m.released)),url:'https://github.com/'+(m.repo||CFG.github_repo||'')+'/releases/tag/'+encodeURIComponent(m.tag)}:null],
+      ['Staging',m.staging&&ms(m.staging.start)<=T?st(m.staging,m.staging.url):null],['Production',m.prod&&ms(m.prod.start)<=T?st(m.prod,m.prod.url):null]];
+    const d=document.createElement('div');d.className='ap-card';
+    d.innerHTML=`<span class="sctag ${PH[phase][1]}">${esc(PH[phase][0])}</span>`+
+      `<div class="ap-l">${u?`<img class="ap-av" src="${u}" alt="">`:''}<span class="ap-k">${esc(m.tag)}</span><span class="ap-t"><b>${esc(who)}</b><small>${hm(ms(mepStart(m)))}</small></span></div>`+
+      `<div class="ap-t">${m.ticket?`<a href="${JIRA_BROWSE}${encodeURIComponent(m.ticket)}" target="_blank" rel="noopener">${esc(m.ticket)}</a> `:''}${esc(m.summary||m.name||'')}</div>`+
+      `<div class="ap-sq">${steps.map(([n,o])=>`<i class="${o?o.cls:'todo'}" title="${esc(n)} : ${o?esc(o.t):'à venir'}"></i>`).join('')}</div>`+
+      `<div class="ap-cap">${steps.map(([n,o])=>o&&o.url?`<a ${hrefOf(o.url)} target="_blank" rel="noopener">${esc(n)} ${esc(o.t)}</a>`:`<span>${esc(n)} ${o?esc(o.t):'à venir'}</span>`).join(' · ')}</div>`;
     side.appendChild(d);
   }
 }
 function renderPlanning(side){
-  const h=document.createElement('h2');h.textContent="Planning des crons aujourd'hui";side.appendChild(h);
-  const list=planningToday();
+  const list=planningToday(), nx=list.filter(p=>!p.hourly&&p.t>=T)[0];
+  sceneBanner(side,{fig:icoFig('📌'),name:"Planning des crons · aujourd'hui",say:nx?'Prochain : '+hm(nx.t)+' · '+(nx.who?nx.who.name:clean(nx.c.name)):'Plus rien aujourd\'hui',
+    sub:nx?clean(nx.c.name):'',tag:[plural(list.filter(p=>!p.hourly&&p.t>=T).length,'à venir','à venir'),'meet']}); // 51-scene.js : le post-it
   if(!list.length){
     const e=document.createElement('div');
     e.className='empty';
@@ -85,21 +87,17 @@ function renderPlanning(side){
     side.appendChild(d);
   }
   const rows=list.filter(p=>!p.hourly).map(p=>({p,r:p.who&&p.who.runs.find(x=>!x.parent&&x._s<=T&&Math.abs(x._s-p.t)<10*60e3),past:p.t<T}));
-  const line=({p,r,past})=>{
-    const col=r?(r.status==='Failed'?'var(--err)':r.status==='Success'?'var(--ok)':'#2f6fd6'):past?'var(--idle)':'var(--line)';
-    const stt=r?(STATUS_TXT[r.status]||r.status):past?'pas vu':'';
-    const li=document.createElement('li');li.className='pl';
-    li.innerHTML=`<span class="dot" style="background:${col}"></span><span class="tm">${hm(p.t)}</span><span class="plw"><b>${esc(p.who?p.who.name:clean(p.c.name))}</b><small>${esc(clean(p.c.name))}</small></span>${stt?`<span class="k">${esc(stt)}</span>`:''}`;
-    if(p.who){li.style.cursor='pointer';li.onclick=()=>select(p.who.key);}
+  // une ligne de l'appli par passage : l'heure en étiquette, le prochain encadré de jaune, les passés grisés, l'état du run
+  const line=({p,r,past},i)=>{
+    const tg=r?(r.status==='Failed'?'err':r.status==='Success'?'work':'meet'):'', stt=r?(STATUS_TXT[r.status]||r.status):past?'pas vu':'';
+    const li=document.createElement(p.who?'button':'div');li.className='ap-row pl'+(!past&&i===0?' now':'')+(past?' past':'');if(p.who)li.type='button';
+    li.innerHTML=`<span class="ap-k">${hm(p.t)}</span><span class="ap-t"><b>${esc(p.who?p.who.name:clean(p.c.name))}</b><small>${esc(clean(p.c.name))}</small></span>${stt?`<span class="ap-c ${tg}">${esc(stt)}</span>`:'<span></span>'}`;
+    if(p.who)li.onclick=()=>select(p.who.key);
     return li;};
   const block=(id,title,items,open)=>{
     if(!items.length)return;
     const box=foldSection(side,id,title,items.length,open);
-    const ul=document.createElement('ul');
-    ul.className='steps';
-    ul.style.marginLeft='0';
-    items.forEach(x=>ul.appendChild(line(x)));
-    box.appendChild(ul);
+    items.forEach((x,i)=>box.appendChild(line(x,i)));
   };
   block('plan-next','À venir',rows.filter(x=>!x.past),true);
   block('plan-past','Déjà passés',rows.filter(x=>x.past).reverse(),false);
@@ -129,13 +127,12 @@ function renderEmp(side){
   });
   side.appendChild(box);
   const db=foldSection(side,'emp-done','Ses tickets déployés',b.tickets.length);
-  const ul2=document.createElement('ul');ul2.className='steps';ul2.style.marginLeft='0';
+  // une ligne par ticket : la clé, le titre et son composant, les points ; un clic ouvre la fiche du ticket (63-kanban.js)
   for(const x of b.tickets.slice().sort((a,z)=>(+z.points||0)-(+a.points||0))){
-    const li=document.createElement('li');
-    li.innerHTML=`<a href="${JIRA_BROWSE}${encodeURIComponent(x.key)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;white-space:nowrap">${esc(x.key)}</a><span>${esc(x.summary)}</span>${x.points?`<span class="k pts">${esc(x.points)} pts</span>`:''}`;
-    ul2.appendChild(li);
+    const {comp,title}=tkComp(x.summary), r=document.createElement('button');r.type='button';r.className='ap-row';
+    r.innerHTML=`<span class="ap-k">${esc(x.key)}</span><span class="ap-t">${esc(title)}${comp?`<small><span class="ap-c">${esc(comp)}</span></small>`:''}</span>${x.points?`<span class="ap-k">${esc(x.points)} pts</span>`:'<span></span>'}`;
+    r.title='Fiche de '+x.key;r.onclick=()=>openTicket(x.key);db.appendChild(r);
   }
-  db.appendChild(ul2);
 }
 // section dépliable de fiche (même style que les groupes de la liste), pliée par défaut ; état mémorisé par section
 function foldSection(side,id,title,count,defOpen){
