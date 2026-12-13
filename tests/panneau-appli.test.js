@@ -108,6 +108,23 @@ test('les autres vues : une scène chacune (MEP, services, paie, planning, valid
   assert.match(read('60-fiches.js'), /r\.onclick=\(\)=>openTicket\(x\.key\)/, 'un ticket déployé ouvre sa fiche');
 });
 
+test('PO, facilitatrice, testeur : « Cette semaine dans Jira » en bandeaux colorés et lignes qui ouvrent Jira, le sprint en carte', () => {
+  const html = J(`(() => { const box = {html: '', insertAdjacentHTML(_, h) { this.html += h; }}, fs = foldSection; foldSection = () => box;
+    const c = {jira_id: 'x'}; const t0 = TEAM; TEAM = {...(TEAM || {}), work: {x: {written: [{key: 'DM-1', summary: '[Stock] Alerter sous 10 ramettes'}], triaged: [],
+      tested: Array.from({length: 17}, (_, i) => ({key: 'DM-' + (10 + i), summary: 'Testé'})), reopened: [{key: 'DM-9', summary: 'Rouvert'}]}}};
+    try { workBlock({}, c); } finally { foldSection = fs; TEAM = t0; } return box.html; })()`);
+  assert.match(html, /<div class="ap-band wk-w"><span>Tickets écrits<\/span><b>1<\/b><\/div>/);
+  assert.match(html, /<a class="ap-row" href="[^"]*DM-1" target="_blank"[^>]*><span class="ap-k">DM-1<\/span><span class="ap-t">Alerter sous 10 ramettes<small><span class="ap-c">Stock<\/span><\/small><\/span><span class="ap-k">↗<\/span><\/a>/);
+  assert.match(html, /wk-te"><span>Testés depuis le dernier daily<\/span><b>17<\/b>/);
+  assert.match(html, /\+ 2 autres/, 'quinze lignes au plus par groupe');
+  assert.match(html, /wk-re"><span>Réouverts/);
+  assert.doesNotMatch(html, /wk-tr/, 'un groupe vide n\'a pas de bandeau');
+  const src = read('60-fiches.js');
+  assert.match(src, /box\.className='ap-card spr-card'/);
+  assert.match(src, /<span class="sctag wait">J-\$\{left\}<\/span>/);
+  assert.doesNotMatch(read('styles.css'), /[^-]\.sp-card\{[^}]*spr/, 'le sprint ne reprend pas les enveloppes du Support (.sp-card)');
+});
+
 test('styles : jamais de défilement horizontal, 400 px dès 1600 px, la barre collée en haut, la scène de l\'appli', () => {
   const css = read('styles.css');
   assert.match(css, /#side\{overflow-x:hidden\}/);
