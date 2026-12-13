@@ -8,7 +8,7 @@
 const TONE_WORD=w=>new RegExp('(?:^|[\\s(«"\'’:·])(?:'+w+')(?![\\p{L}\\p{N}])','iu');
 const TONES=[
   ['err',/^\s*⛔/u,TONE_WORD('Rejeter|Refuser|Arrêter|Supprimer|Stop')],
-  ['warn',/^\s*✏/u,TONE_WORD('Changements|Corriger|Modifier|Faire relire')],
+  ['warn',/^\s*✏/u,TONE_WORD('Changements|Corriger|Modifier|Faire relire|Remettre à jour')],
   ['ok',/^\s*✅/u,TONE_WORD('Approuver|Lancer|Relancer|Valider|Mettre en prod|Implémenter|Ouvrir|Envoyer|Accepter')],
 ];
 function toneOf(label){

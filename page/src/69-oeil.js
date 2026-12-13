@@ -8,7 +8,7 @@
 // range à part. Un faisceau relie l'œil à la cible et une étiquette sous l'œil dit le motif ; l'œil rougit avec l'attente
 // (flammes au-delà de 4 h). Rien ne t'attend : l'œil se ferme. Ses PR sont celles de son relevé : au rejeu, loin de
 // l'heure du relevé, il ne regarde pas. Clic sur la tour : la fiche, par sections ; la carte que l'œil regarde porte son
-// cadre « 👁 L'œil regarde » et le dernier mot du relecteur ; clic sur une carte : l'œil s'y pose OE_FOCUS_MS.
+// sceau 👁, sans changer de hauteur ; clic sur une carte : l'œil s'y pose OE_FOCUS_MS ; la souris dessus : il y reste.
 // Données : dataset oeil (workflows/oeil_snapshot.py, cron office : tes PR de tous tes dépôts, les relectures demandées),
 // GATES (dataset gates), STATUTS (48-statuts.js), MAILS (48-mail.js) ; démo : oeilDemo().
 let OEIL=null, OEIR=null; // OEIR : objects.oeil du plan (40-furniture.js)
@@ -95,6 +95,19 @@ const OEIL_TOWER={get y(){return OEIR?OEIR.y:-1;},draw:()=>{
   g0.addColorStop(0,`rgba(255,140,40,${glow.toFixed(2)})`);g0.addColorStop(1,'rgba(255,80,0,0)');
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g0;ctx.fillRect(cx-90,ey-90,180,180);ctx.restore();
 }};
+// le haut de la tour et son œil, dessinés à part pour la scène de la fiche (60 × 90, affichés en 80 × 120) ; null sans tour
+function oeFace(){
+  const S=OEIR;if(!S)return null;
+  const f=document.createElement('canvas');f.width=60;f.height=90;
+  const s=ctx;
+  try{const g=f.getContext('2d');g.imageSmoothingEnabled=false;ctx=g;OEIR={...S,x:30,y:OE_H+2}; // l'œil en (30, 22)
+    OEIL_TOWER.draw();oeEye(30,22,30,70,oeRound(T).length?.3:null);}catch(e){}
+  finally{ctx=s;OEIR=S;}
+  f.style.width='80px';f.style.height='120px';return f;
+}
+// la souris sur une carte de la fiche : l'œil s'y pose et la ronde s'arrête, la liste reste immobile ; ailleurs, elle reprend
+let OE_HOVER=null;
+if(typeof addEventListener==='function')addEventListener('mouseover',e=>{const r=e.target&&e.target.closest&&e.target.closest('#side [data-oek]');OE_HOVER=r?r.getAttribute('data-oek'):null;});
 // l'œil : amande, pupille fendue tournée vers (tx, ty) ; heat 0..1 = l'attente (orange -> rouge) ; null = fermé
 function oeEye(cx,cy,tx,ty,heat){
   const w=30, h=15;
@@ -132,7 +145,7 @@ function oeilOverlay(now){
   const l=oeRound(T);
   if(!l.length){oeEye(e.x,e.y,0,0,null);oeMark(null);return;}
   // une carte cliquée dans la fiche : l'œil s'y pose OE_FOCUS_MS, sinon la ronde (une cible toutes les OE_DWELL)
-  const fi=OE_FOCUS&&now<OE_FOCUS.until?l.findIndex(x=>x.k===OE_FOCUS.k):-1;
+  const hv=OE_HOVER?l.findIndex(x=>x.k===OE_HOVER):-1, fi=hv>=0?hv:OE_FOCUS&&now<OE_FOCUS.until?l.findIndex(x=>x.k===OE_FOCUS.k):-1;
   const n=l.length, f=REDUCED_MOTION?0:now/OE_DWELL, k=fi>=0?fi:Math.floor(f)%n, u=f-Math.floor(f), prev=l[(k+n-1)%n], g=l[k];
   const m=fi>=0||n<2||REDUCED_MOTION?1:Math.min(1,u/OE_MOVE), s=m<.5?2*m*m:1-Math.pow(-2*m+2,2)/2, tx=prev.x+(g.x-prev.x)*s, ty=prev.y+(g.y-prev.y)*s;
   oeMark(g.k);
@@ -203,15 +216,17 @@ function oeRelaunch(box){
   b.setAttribute('data-kronn-action','bureau-relaunch');b.setAttribute('data-kronn-bindings',JSON.stringify({wf_id:w.wf,params:w.wf}));
   host.appendChild(b);box.appendChild(host);kronnModal(host,b,'Relancer le relevé de l\'Œil',{ico:'👁',tag:'↻ Revoir'});
 }
-function oeHead(box,label,n){box.insertAdjacentHTML('beforeend',`<div class="oe-sec"><span>${esc(label)}</span><span>${n}</span></div>`);}
+function oeHead(box,label,n,k){box.insertAdjacentHTML('beforeend',`<div class="oe-sec${k?' s-'+k:''}"><span>${esc(label)}</span><span>${n}</span></div>`);} // k : la couleur du bandeau
 function renderOeil(side){
   const all=oeRound(T), aside=oeAside(), box=document.createElement('div');
   const vu=OEIL&&OEIL.generated_at?' · vu à '+hm(ms(OEIL.generated_at)):'';
-  box.innerHTML=`<h2>👁 L'Œil</h2><div class="note">${all.length?esc(plural(all.length,'chose t\'attend','choses t\'attendent')):'Rien ne t\'attend.'}${esc(vu)}</div>`;
+  // la scène des fiches (51-scene.js) : la tour sur la lave, ce qui t'attend dans la bulle
+  sceneBanner(box,{fig:oeFace(),name:"L'Œil · Gardien de tes PR",say:all.length?plural(all.length,'chose t\'attend','choses t\'attendent'):'Rien ne t\'attend.',
+    sub:vu.replace(/^ · /,''),tag:all.length?[all.length+' pour toi','wait']:null,bg:'lave'}).classList.add('tour');
   oeRelaunch(box);
   if(!oeLive())box.insertAdjacentHTML('beforeend','<div class="note">Loin de l\'heure de son relevé, l\'Œil ne regarde pas : ses PR sont celles du relevé.</div>');
-  for(const [k,label] of OE_SECS){const l=all.filter(t=>oeSec(t)===k);if(!l.length)continue;oeHead(box,label,l.length);for(const t of l)box.appendChild(oeCard(t));}
-  if(oeLive()&&aside.notReady.length){oeHead(box,'⏸ Pas prêtes',aside.notReady.length);
+  for(const [k,label] of OE_SECS){const l=all.filter(t=>oeSec(t)===k);if(!l.length)continue;oeHead(box,label,l.length,k);for(const t of l)box.appendChild(oeCard(t));}
+  if(oeLive()&&aside.notReady.length){oeHead(box,'⏸ Pas prêtes',aside.notReady.length,'wait');
     for(const p of aside.notReady)box.appendChild(oeCard({k:'n:'+p.id,kind:'notready',ico:'👀',since:ms(p.since),p},true));}
   if(aside.idle.length){const d=document.createElement('details');d.className='oe-idle';
     d.innerHTML=`<summary><span>📝 Brouillons et PR qui dorment</span><span>${aside.idle.length}</span></summary>`+

@@ -106,8 +106,8 @@ function renderPlanning(side){
 }
 function renderEmp(side){
   const rank=bestEmployee(), b=rank[0];
-  const h=document.createElement('h2');h.textContent="Employé du sprint";side.appendChild(h);
   if(!b||!b.pts){
+    const h=document.createElement('h2');h.textContent="Employé du sprint";side.appendChild(h);
     const e=document.createElement('div');
     e.className='empty';
     e.textContent='Aucun point déployé pour le moment.';
@@ -115,20 +115,19 @@ function renderEmp(side){
     return;
   }
   const c=empChar(b);
-  const f=document.createElement('div');f.className='face';if(c)f.appendChild(portrait(c,64));
-  const ft=document.createElement('div');
-  ft.innerHTML=`<div class="n">🏆 ${esc(c?c.name:b.p.name)}</div><div class="r">${Math.round(b.pts)} points déployés · ${b.tickets.length} tickets${rank.sprint?' · sprint '+esc(rank.sprint)+(rank.prev?' (terminé)':''):''}</div>`;
-  f.appendChild(ft);
-  side.appendChild(f);
-  const h2=document.createElement('h2');h2.textContent='Classement';h2.style.marginTop='8px';side.appendChild(h2);
-  const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
+  // la scène des fiches (51-scene.js) : le premier sur son socle doré, sous les confettis
+  sceneBanner(side,{fig:c?portrait(c,96):null,name:(c?c.name:b.p.name)+' · Employé du sprint',say:Math.round(b.pts)+' pts · '+plural(b.tickets.length,'ticket','tickets'),
+    sub:rank.sprint?'sprint '+rank.sprint+(rank.prev?' (terminé)':''):'',tag:['🏆 N° 1','wait'],bg:'podium'});
+  // le classement : une ligne par personne, médaille or, argent, bronze ; un clic ouvre sa fiche
+  const h2=document.createElement('h2');h2.className='emp-h';h2.textContent='Classement';side.appendChild(h2);
+  const box=document.createElement('div');box.className='emp-rank';
   rank.forEach((r,i)=>{
-    const cc=empChar(r);
-    const li=document.createElement('li');
-    li.innerHTML=`<span class="tm" style="min-width:18px;font-weight:600">${i+1}.</span><span>${esc(cc?cc.name:r.p.name)}</span><span class="k">${r.tickets.length} tickets</span><span class="k pts" style="margin-left:6px;padding-left:7px">${Math.round(r.pts)} pts</span>`;
-    ul.appendChild(li);
+    const cc=empChar(r), u=cc?portraitUrl(cc):'', row=document.createElement(cc?'button':'div');
+    row.className='emp-r'+(i<3?' m'+(i+1):'');if(cc){row.type='button';row.onclick=()=>select(cc.key);row.title='Ouvrir la fiche de '+cc.name;}
+    row.innerHTML=`<span class="emp-n">${i+1}</span>${u?`<img src="${u}" alt="">`:'<i></i>'}<span class="emp-w">${esc(cc?cc.name:r.p.name)}<small>${esc(plural(r.tickets.length,'ticket','tickets'))}</small></span><span class="emp-p">${Math.round(r.pts)} pts</span>`;
+    box.appendChild(row);
   });
-  side.appendChild(ul);
+  side.appendChild(box);
   const db=foldSection(side,'emp-done','Ses tickets déployés',b.tickets.length);
   const ul2=document.createElement('ul');ul2.className='steps';ul2.style.marginLeft='0';
   for(const x of b.tickets.slice().sort((a,z)=>(+z.points||0)-(+a.points||0))){

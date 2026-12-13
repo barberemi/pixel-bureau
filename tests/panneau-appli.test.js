@@ -86,6 +86,16 @@ test('fiches : plus de « À lancer » chez les agents, ni « Ses tickets » ni 
   assert.doesNotMatch(read('32-familles.js'), /class="famk"/);
 });
 
+test('employé du sprint : sa scène (socle doré, « 🏆 N° 1 »), le classement en lignes à médailles qui ouvrent la fiche', () => {
+  const src = read('60-fiches.js');
+  assert.match(src, /sceneBanner\(side,\{fig:c\?portrait\(c,96\):null,name:[^}]*tag:\['🏆 N° 1','wait'\],bg:'podium'\}\)/);
+  assert.match(src, /row\.className='emp-r'\+\(i<3\?' m'\+\(i\+1\):''\)/);
+  assert.match(src, /row\.onclick=\(\)=>select\(cc\.key\)/);
+  const css = read('styles.css');
+  for (const m of ['m1', 'm2', 'm3']) assert.match(css, new RegExp(`\\.emp-r\\.${m} \\.emp-n\\{background:`));
+  assert.equal(J("(sceneArt('socle'), sceneArt('podium'), true)"), true, 'le socle et les confettis se dessinent sans erreur');
+});
+
 test('styles : jamais de défilement horizontal, 400 px dès 1600 px, la barre collée en haut, la scène de l\'appli', () => {
   const css = read('styles.css');
   assert.match(css, /#side\{overflow-x:hidden\}/);

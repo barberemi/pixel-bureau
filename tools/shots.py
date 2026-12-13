@@ -262,6 +262,8 @@ SHOTS = {
     # Gabe : sa scène, son état, ses compteurs et le gros bouton « Ses tickets dans le Kanban »
     "fiche-collegue": (1400, 1200, AT(11) + "select('p_gabe');", "#side"),
     # le boss sur son trône doré, l'étiquette de son état ; la liste « Toute l'équipe » en tuiles de plateau (51-scene.js)
+    # l'employé du sprint : le premier sur son socle doré, le classement en lignes à médailles (60-fiches.js)
+    "employe-sprint": (1400, 1200, AT(11) + "select('emp');", "#side"),
     "fiche-boss": (1400, 1200, AT(11) + "select((chars.find(c=>c.boss)||{}).key);", "#side"),
     "panneau-equipe": (1400, 1400, AT(11) + "FILTER=null;select(null);", "#side"),
     # la testeuse avec 7 tickets en test et son travail Jira de la semaine (simulés) : ligne d'état courte, compteurs, tickets
