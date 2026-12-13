@@ -1112,28 +1112,31 @@ body.tv .mtbar{display:none}
 #tvwho .tv-steps span{font:600 var(--fs-sec) var(--font-ui);padding:2px 6px;background:var(--chip);color:var(--muted)}
 #tvwho .tv-steps span.ok{background:color-mix(in srgb,var(--ok) 30%,var(--panel));color:var(--ink)}
 #tvwho .tv-steps span.run{background:color-mix(in srgb,var(--accent) 35%,var(--panel));color:var(--ink)}
-/* L'Œil (69-oeil.js) : la fiche par sections, une carte par cible ; la carte regardée porte le cadre « 👁 L'œil regarde »
-   et le dernier mot du relecteur */
-.oe-sec{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:var(--fs-meta);font-weight:700;border-bottom:2px solid var(--line);padding:2px 0;margin:12px 0 4px}
-.oe-row{border-left:3px solid var(--err);background:var(--chip);padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:4px;cursor:pointer}
-.oe-row.oe-as{border-left-color:var(--info)}
-.oe-row.oe-grey{border-left-color:var(--line);opacity:.7;cursor:default}
-.oe-row.oe-now{outline:2px solid var(--warn);background:var(--appr-bg)}
-.oe-row.oe-now::before{content:"👁 L'œil regarde";font-family:var(--font-mono);font-size:var(--fs-meta);font-weight:700;color:var(--warn)}
-.oe-t{font-size:var(--fs-body);display:flex;justify-content:space-between;gap:8px}
-.oe-t .mut{color:var(--muted);font-size:var(--fs-meta);white-space:nowrap}
-.oe-s{font-size:var(--fs-meta);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.oe-chips{display:flex;flex-wrap:wrap;gap:4px}
-/* pastilles pleines : couleur vive de l'état et texte « sur couleur », deux jetons que chaque thème définit (lisible en
-   Darkmode comme sur le thème clair d'un pack) */
-.oe-chips span{font-family:var(--font-mono);font-size:var(--fs-meta);font-weight:700;padding:1px 5px;background:var(--idle);color:var(--on-accent)} /* sans état (fils) : le gris des états */
-.oe-chips .rq{background:var(--err);color:var(--on-accent)}
-.oe-chips .cf{background:var(--warn);color:var(--on-warn)}
-.oe-chips .as{background:var(--info);color:var(--on-accent)}
-.oe-q{display:none;font-size:var(--fs-meta);color:var(--ink);border-left:2px solid var(--line);padding-left:6px}
-.oe-now .oe-q{display:block}
+/* L'Œil (69-oeil.js) : la fiche par sections, en parchemins de Mordor (l'enveloppe du facteur passée au sombre) : bande de
+   braises, encre claire ; la carte regardée garde sa hauteur, un sceau rouge en coin et un rougeoiement ; mêmes couleurs dans
+   tous les thèmes */
+:root{--mordor:#2a1d17;--mordor-ink:#efe2c0;--mordor-mut:#b49a78;--mordor-q:#d9c79e;--braise:#ff7a2f;--braise-2:#ffb347;--sang:#8a1010;--sang-sec:#5a0f0f;--nuit-sec:#3a2a5a}
+.scene.tour canvas.av{width:80px;height:120px;left:20px}
+.oe-sec{display:flex;justify-content:space-between;align-items:center;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 10px;margin:22px 14px 14px 0;background:var(--mordor);color:#fff;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;text-shadow:2px 2px 0 #000}
+.oe-sec span:last-child{background:#000;color:var(--paper);padding:1px 6px;text-shadow:none}
+.oe-sec.s-fix,.oe-sec.s-gate{background:var(--sang-sec)}.oe-sec.s-asked,.oe-sec.s-wait{background:var(--nuit-sec)}
+.oe-row{--ink:var(--mordor-ink);--muted:var(--mordor-mut);--line:var(--sang);--rule:var(--sang);--chip:var(--sang-sec);position:relative;background:var(--mordor) repeating-linear-gradient(0deg,transparent 0 6px,#ffffff06 6px 7px);color:var(--mordor-ink);
+  border:3px solid #000;box-shadow:3px 3px 0 #000;padding:16px 12px 10px;margin:0 14px 16px 0;display:flex;flex-direction:column;gap:6px;cursor:pointer}
+.oe-row::after{content:'';position:absolute;left:0;right:0;top:0;height:5px;background:repeating-linear-gradient(90deg,var(--braise) 0 12px,var(--mordor) 12px 16px,var(--sang) 16px 28px,var(--mordor) 28px 32px)}
+.oe-row.oe-grey{opacity:.7;cursor:default}
+.oe-row.oe-now{box-shadow:3px 3px 0 #000,0 0 0 2px var(--braise),0 0 14px color-mix(in srgb,var(--braise) 55%,transparent)}
+.oe-row.oe-now::before{content:'👁';position:absolute;right:-10px;top:-14px;z-index:3;font-size:var(--fs-panel);line-height:1;padding:4px 5px;background:var(--sang);border:3px solid #000;border-radius:50%;box-shadow:2px 2px 0 #000}
+.oe-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.oe-t b{font:400 12px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;min-width:0;overflow-wrap:anywhere}
+.oe-t .mut{color:var(--mordor-mut);font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;white-space:nowrap}
+.oe-s{color:var(--mordor-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oe-chips{display:flex;flex-wrap:wrap;gap:6px}
+.oe-chips span{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;border:2px solid #000;padding:2px 6px;background:var(--mordor-ink);color:var(--mordor)}
+.oe-chips .rq{background:var(--braise-2)}.oe-chips .cf{background:var(--sang);color:var(--mordor-ink)}.oe-chips .as{background:var(--env-blue)}
+.oe-q{font-size:var(--fs-sec);color:var(--mordor-q);border-left:2px solid var(--sang);padding-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* toujours là : la carte regardée ne grandit pas */
 .oe-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.oe-acts a{font-size:var(--fs-meta)}
+#side .oe-row button[data-px]:not([data-tone]):not(:disabled){background:var(--mordor-ink);color:var(--mordor)} /* neutre : l'encre claire, lisible sur le parchemin */
+.oe-acts a{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:3px 8px;text-decoration:none;background:var(--mordor-ink);color:var(--mordor)}
 .oe-idle summary{cursor:pointer;display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--muted);margin-top:12px}
 /* L'hyperespace (43-pop.js) : par-dessus le plan, avant une scène de la galerie ou le rejeu ; le titre au centre */
 .hyper{position:absolute;z-index:30;cursor:pointer;overflow:hidden}

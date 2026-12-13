@@ -33,11 +33,14 @@ Toutes tes PR ouvertes comptent, de tous les dépôts que ton `gh` sait lire, pa
 
 ## La fiche
 
-![La fiche de l'Œil : par sections, la carte regardée encadrée](../img/oeil-fiche.png)
+![La fiche de l'Œil : la tour en tête, les parchemins par sections, la carte regardée et son sceau](../img/oeil-fiche.png)
 
 Par sections : ✋ À décider, 🛠 À corriger, 👀 À relire, 📬 Ailleurs (services, courrier), ⏸ Pas prêtes, puis 📝 Brouillons et PR qui dorment (repliés). Une carte par cible : la PR, depuis quand, son titre, des pastilles (changements demandés, nombre de fils, conflit, CI rouge, qui demande la relecture) et ses boutons.
 
-- La carte que l'œil regarde porte le cadre « 👁 L'œil regarde » et le dernier mot du relecteur ; le cadre suit la ronde.
+- En tête, la scène des fiches : la tour et son œil sur la lave, « 5 choses t'attendent · vu à 11:00 » dans la bulle, l'étiquette « 5 pour toi ».
+- Les cartes sont des parchemins de Mordor, de la famille des enveloppes du facteur : parchemin sombre, bande de braises en haut, encre claire, états en étiquettes (changements demandés, conflit, CI rouge, relecture demandée). Les sections sont des bandeaux pleins.
+- La carte que l'œil regarde porte un sceau rouge 👁 en coin et rougeoie ; le sceau suit la ronde sans changer la hauteur de la carte : la liste ne bouge pas. Le dernier mot du relecteur est toujours affiché, sur une ligne.
+- **Souris sur une carte** : l'œil s'y pose et la ronde s'arrête tant que la souris y reste ; elle reprend dès que tu sors de la liste.
 - **Clic sur une carte** : l'œil s'y pose 10 secondes sur le plan, puis reprend sa ronde.
 - **🛠 Corriger** sur une de tes PR avec des retours : le workflow « corriger les commentaires d'une PR », qui la monte au [3e](31-retours-bilan.md). **⟳ Remettre à jour** sur une PR en conflit.
 - **🔎 Faire relire** sur une PR qu'on te demande de relire : la revue du Bureau à la demande, tout de suite, sans attendre le passage du cron ; elle prend un bureau de la salle de revue au [2e](28-redaction.md) et sa review part sur GitHub. Grisé quand une revue de la PR tourne déjà ; si le Bureau l'a déjà relue à son dernier commit, la revue s'arrête sans rien poster. Pas sur les relectures « pas prêtes ».

@@ -13,7 +13,7 @@ test('vert : oui, lancer, ouvrir', () => {
 });
 
 test('jaune : modifier, changer, faire relire', () => {
-  for (const l of ['✏️ Changements…', '🛠 Corriger', 'Modifier', '👁 Faire relire'])
+  for (const l of ['✏️ Changements…', '🛠 Corriger', 'Modifier', '👁 Faire relire', '⟳ Remettre à jour'])
     assert.equal(tone(l), 'warn', l);
 });
 

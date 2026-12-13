@@ -60,8 +60,25 @@ test('clic sur une carte : l\'œil s\'y pose (OE_FOCUS_MS), puis reprend sa rond
   run(`OEIR = null`);
 });
 
+test('souris sur une carte : l\'œil y reste, la ronde s\'arrête ; ailleurs, elle reprend', () => {
+  run(setup + `OEIR = {x: 1160, y: 412};`);
+  run(`OE_HOVER = 'c:acme/api#31'; oeilOverlay(performance.now()); oeilOverlay(performance.now() + 10 * OE_DWELL)`);
+  assert.equal(J(`OE_CUR`), 'c:acme/api#31', 'après 10 tours de ronde, toujours la carte survolée');
+  run(`OE_HOVER = 'inconnue'; oeilOverlay(performance.now())`);
+  assert.equal(J(`typeof OE_CUR`), 'string');
+  run(`OE_HOVER = null; OEIR = null`);
+});
+
+test('la carte regardée ne change pas de hauteur : sceau en coin, dernier mot toujours affiché sur une ligne', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8');
+  assert.doesNotMatch(css, /\.oe-now \.oe-q\{display:block\}/);
+  assert.doesNotMatch(css, /\.oe-q\{display:none/);
+  assert.match(css, /\.oe-row\.oe-now::before\{content:'👁';position:absolute;/);
+  assert.match(css, /\.oe-q\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/);
+});
+
 test('fiche : sections dans l\'ordre, une carte par cible, « 🛠 Corriger », « ⟳ Remettre à jour » et « 🔎 Faire relire » liés, pas prêtes sans bouton', () => {
-  run(setup + `const el = t => ({tag: t, attrs: {}, kids: [], style: {}, dataset: {}, html: '', classList: {toggle() {}},
+  run(setup + `const el = t => ({tag: t, attrs: {}, kids: [], style: {}, dataset: {}, html: '', className: '', classList: {toggle() {}, add(c) { this.c = (this.c || []).concat(c); }},
       set innerHTML(v) { this.html = v; }, get innerHTML() { return this.html; }, insertAdjacentHTML(p, h) { this.kids.push({html: h}); },
       setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, appendChild(x) { this.kids.push(x); }, append(...x) { this.kids.push(...x); },
       getContext() { return {drawImage() {}}; }});
@@ -69,11 +86,13 @@ test('fiche : sections dans l\'ordre, une carte par cible, « 🛠 Corriger », 
     ACTIONS.fix_pr = true; ACTIONS.rebase = true; ACTIONS.review = true; OE_CUR = 'f:acme/site#2051';`);
   const f = J(`(() => { const side = {kids: [], appendChild(x) { this.kids.push(x); }}; renderOeil(side); const box = side.kids[0];
     const flat = n => [n, ...(n.kids || []).flatMap(flat)];
-    return {head: box.html, seq: box.kids.map(k => k.attrs && k.attrs['data-oek'] ? 'carte ' + k.attrs['data-oek'] + (k.className.includes('oe-grey') ? ' (grise)' : '') + (k.className.includes('oe-now') ? ' (regardée)' : '')
+    return {head: flat(box).map(n => n.html || '').join(' '), scene: box.kids[0].className, seq: box.kids.slice(1).map(k => k.attrs && k.attrs['data-oek'] ? 'carte ' + k.attrs['data-oek'] + (k.className.includes('oe-grey') ? ' (grise)' : '') + (k.className.includes('oe-now') ? ' (regardée)' : '')
         : (k.html || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim()),
       links: flat(box).filter(n => n.tag === 'a').map(n => n.textContent),
       acts: flat(box).filter(n => n.attrs && n.attrs['data-kronn-action']).map(n => n.attrs['data-kronn-action'] + ' ' + n.attrs['data-kronn-bindings'])}; })()`);
+  assert.equal(f.scene, 'scene'); // la scène des fiches en tête (51-scene.js), la tour sur la lave
   assert.match(f.head, /4 choses t(&#39;|')attendent/);
+  assert.match(f.head, /4 pour toi/);
   assert.deepEqual(f.seq.slice(0, 9), ['✋ À décider 1', 'carte g:r1', '🛠 À corriger 2', 'carte f:acme/site#2051 (regardée)', 'carte c:acme/api#31',
     '👀 À relire 1', 'carte a:other/web#16', '⏸ Pas prêtes 1', 'carte n:other/web#17 (grise)']);
   assert.match(f.seq[9], /^📝 Brouillons et PR qui dorment 3 api#41 brouillon .* api#42 sans activité depuis 45 j .* web#18 brouillon/);
