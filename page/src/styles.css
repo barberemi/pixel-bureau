@@ -1147,7 +1147,7 @@ body.tv .mtbar{display:none}
 .hyper-t span{font-family:var(--font-mono);font-size:var(--fs-sec);color:var(--ink)}
 .hyper-t i{font-size:var(--fs-meta);color:var(--muted);font-style:normal}
 /* ---------- panneau de droite façon appli de poche (51-scene.js) : couleurs fixes, comme l'appli, dans tous les thèmes ---------- */
-:root{--sc-band:#0b2a4a;--emp-bronze:#d08a4a;--sc-wall:#2b2738;--sc-idle:#c9cce0;--sc-alarm:#3a1a1a;--sc-alarm-ink:#ffb3b3} /* la scène et le bandeau d'alarme de l'appli */
+:root{--wk-w:#1f5fb4;--wk-te:#1d7a6b;--sc-band:#0b2a4a;--emp-bronze:#d08a4a;--sc-wall:#2b2738;--sc-idle:#c9cce0;--sc-alarm:#3a1a1a;--sc-alarm-ink:#ffb3b3} /* la scène et le bandeau d'alarme de l'appli */
 @media (min-width:1600px){.main{grid-template-columns:minmax(0,1fr) 400px}} /* panneau plus large sur grand écran */
 #side{overflow-x:hidden} /* jamais de défilement horizontal dans le panneau */
 #side .stbox,#side .status{max-width:100%;min-width:0}#side .status .stt{white-space:normal;overflow-wrap:anywhere}
@@ -1271,3 +1271,17 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 #side .atelier>.at-room .at-bar i.ok{background:var(--env-green);opacity:1}#side .atelier>.at-room .at-bar i.wait,#side .atelier>.at-room .at-bar i.run{background:var(--env-gold);opacity:1}
 #side .atelier>.at-room .at-bar i.ko,#side .atelier>.at-room .at-bar i.err{background:var(--env-red);opacity:1}
 #side .atelier>.rd-tk{border:2px solid #000;box-shadow:2px 2px 0 #000;background:var(--chip);margin:0 14px 8px 0;width:calc(100% - 14px);box-sizing:border-box}
+/* fiches de la PO, de la facilitatrice et du testeur (60-fiches.js) : « Cette semaine dans Jira » en bandeaux et lignes de
+   l'appli, le sprint en carte ; les tickets à tester sous la ligne d'état en étiquettes noires */
+#side .ap-band{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#side .ap-band b{background:#000;color:var(--paper);padding:1px 6px;font-weight:400;text-shadow:none}
+#side .ap-band.wk-w{background:var(--wk-w)}#side .ap-band.wk-tr{background:var(--idle-deep)}#side .ap-band.wk-te{background:var(--wk-te)}#side .ap-band.wk-re{background:var(--err-deep)}
+#side a.ap-row{text-decoration:none}#side a.ap-row:hover,#side a.ap-row:focus-visible{outline:3px solid var(--warn);outline-offset:1px}
+#side .wk-more{margin:0 14px 8px 0}
+#side .spr-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#side .spr-tiles>div{background:var(--panel);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:6px 8px;min-width:0}
+#side .spr-tiles b{display:block;font:400 16px/1.2 'BureauLabel',var(--font-mono)}#side .spr-tiles b.ok{color:var(--ok)}
+#side .spr-tiles span{font-size:var(--fs-sec);color:var(--muted)}
+#side .spr-bar{display:flex;height:16px;border:2px solid #000;margin-top:4px;min-width:0}#side .spr-bar i{display:block;height:100%;min-width:2px}
+#side .spr-sq{width:14px;height:14px;border:2px solid #000;box-sizing:border-box}
+#side .st-chips a{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:3px 6px;text-decoration:none;border:0}

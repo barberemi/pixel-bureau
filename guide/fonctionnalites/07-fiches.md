@@ -46,7 +46,9 @@ Une carte de question se décide sur la page :
 - **Formulaire** (une réponse par item, comme les lots de fiches de dette d'un audit Kronn) : « Tout : Confirmer », « Tout : Différer »… donnent la même réponse à chaque item ; une réponse différente selon les items se donne dans Kronn (lien « Ouvrir la discussion »).
 - La réponse part par le workflow « Le Bureau · réponse à une question » (sans agent, 0 token), qui relit la question dans Kronn : déjà décidée ailleurs, rien n'est envoyé.
 
-**Collègue** : tickets ouverts, en cours, PR ouvertes et mergées du jour, ce qu'il a écrit, trié ou testé (PO, facilitateur, testeur).
+**Collègue** : tickets ouverts, en cours, PR ouvertes et mergées du jour, ce qu'il a écrit, trié ou testé (PO, facilitateur, testeur). « Cette semaine dans Jira » : un bandeau par groupe à sa couleur (bleu écrits, gris triés, vert d'eau testés, rouge réouverts) et une ligne par ticket (clé, titre, composant, ↗ : la ligne ouvre Jira), quinze au plus par groupe. La facilitatrice a son sprint en carte : ses dates, « J-n » en coin, quatre chiffres en tuiles, la barre des colonnes aux couleurs du Kanban, puis une ligne par colonne.
+
+![La facilitatrice : ses tickets de la semaine en bandeaux, le sprint en carte](../img/fiche-facilitatrice.png)
 
 Sous la scène, sa ligne d'état (« Teste 7 tickets », « En cours sur 2 tickets » ; la phrase complète au survol), suit l'heure affichée (direct ou rejeu) et se complète au besoin :
 - ses compteurs Jira de la semaine (« **2** écrits cette semaine », « **7** testés depuis le daily ») ;

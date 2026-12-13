@@ -267,6 +267,10 @@ SHOTS = {
     "fiche-boss": (1400, 1200, AT(11) + "select((chars.find(c=>c.boss)||{}).key);", "#side"),
     "panneau-equipe": (1400, 1400, AT(11) + "FILTER=null;select(null);", "#side"),
     # la testeuse avec 7 tickets en test et son travail Jira de la semaine (simulés) : ligne d'état courte, compteurs, tickets
+    # la facilitatrice : ses tickets de la semaine (simulés) en bandeaux et lignes, puis le sprint en carte
+    "fiche-facilitatrice": (1400, 1600, AT(11) + "const k=chars.find(c=>c.roleKind==='sm');k.jira_id=k.jira_id||'sm';TEAM.work=Object.assign({},TEAM.work,{[k.jira_id]:"
+                            "{written:[{key:'DM-7820',summary:'[Panier] Garder le panier 30 jours'},{key:'DM-7821',summary:'[Compte client] Exporter ses factures en PDF'}],"
+                            "triaged:[{key:'DM-7700',summary:'[Accueil] Bandeau des promotions du lundi'},{key:'DM-7701',summary:'[Paiement] Payer en trois fois'}],tested:[],reopened:[]}});select(k.key);", "#side"),
     "fiche-testeuse": (1400, 1200, AT(11) + "TEAM.people.flatMap(p=>p.tickets).filter(x=>x.cat==='done').slice(0,6).forEach(x=>{x.cat='test';x.status='To Test';});"
                        "const k=chars.find(c=>c.roleKind==='qa');k.jira_id=k.jira_id||'qa';TEAM.work=Object.assign({},TEAM.work,{[k.jira_id]:"
                        "{written:[{key:'DM-7801',summary:'[Stock] Alerter sous 10 ramettes'},{key:'DM-7802',summary:'[Panier] Garder le panier 30 jours'}],"

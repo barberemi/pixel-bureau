@@ -155,19 +155,18 @@ function memoDetails(d,id,def){d.open=id in DET_OPEN?DET_OPEN[id]:def;d.addEvent
 function workBlock(side,c){
   const W=workOf(c); if(!W)return;
   const box=foldSection(side,'work','Cette semaine dans Jira',null,true);
-  const groups=[['written','Tickets écrits','var(--info)'],['triaged','Tickets triés','#8a8478'],['tested','Testés depuis le dernier daily',MEP_COLOR],['reopened','Réouverts depuis le dernier daily','var(--err)']];
-  for(const [k,t,col] of groups){
+  // un bandeau par groupe, à sa couleur (bleu écrits, gris triés, vert d'eau testés, rouge réouverts) ; une ligne de l'appli
+  // par ticket (51-scene.js) : la clé, le titre et son composant, ↗ ; toute la ligne ouvre le ticket dans Jira
+  const groups=[['written','Tickets écrits','w'],['triaged','Tickets triés','tr'],['tested','Testés depuis le dernier daily','te'],['reopened','Réouverts depuis le dernier daily','re']];
+  for(const [k,t,cls] of groups){
     const list=W[k]; if(!list.length)continue;
-    const d=memoDetails(document.createElement('details'),c.key+':w:'+k,k!=='triaged');
-    d.innerHTML=`<summary><span class="dot" style="background:${col}"></span><span class="wn">${t}</span><span class="du">${cnt50(list.length)}</span></summary>`;
-    const ul=document.createElement('ul');ul.className='steps';
+    box.insertAdjacentHTML('beforeend',`<div class="ap-band wk-${cls}"><span>${t}</span><b>${cnt50(list.length)}</b></div>`);
     for(const x of list.slice(0,15)){
-      const li=document.createElement('li');
-      li.innerHTML=`<a href="${JIRA_BROWSE}${encodeURIComponent(x.key)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;white-space:nowrap">${esc(x.key)}</a><span>${esc(x.summary)}</span>`;
-      ul.appendChild(li);
+      const {comp,title}=tkComp(x.summary);
+      box.insertAdjacentHTML('beforeend',`<a class="ap-row" href="${JIRA_BROWSE}${encodeURIComponent(x.key)}" target="_blank" rel="noopener" title="Ouvrir ${esc(x.key)} dans Jira">`+
+        `<span class="ap-k">${esc(x.key)}</span><span class="ap-t">${esc(title)}${comp?`<small><span class="ap-c">${esc(comp)}</span></small>`:''}</span><span class="ap-k">↗</span></a>`);
     }
-    if(list.length>15){const li=document.createElement('li');li.innerHTML=`<span></span><span style="color:var(--muted)">+ ${list.length-15} autres</span>`;ul.appendChild(li);}
-    d.appendChild(ul);box.appendChild(d);
+    if(list.length>15)box.insertAdjacentHTML('beforeend',`<div class="ap-cap wk-more">+ ${list.length-15} autres</div>`);
   }
 }
 // état d'une PR dans une liste (#74, #75) : conflit avec sa base, commits de retard, fils de review non résolus
@@ -199,18 +198,16 @@ function renderPerson(side,c){
     const all=TEAM.people.flatMap(q=>q.tickets),pts=f=>all.filter(f).reduce((a,x)=>a+(+x.points||0),0),n=k=>all.filter(x=>x.cat===k).length;
     const sp=TEAM.sprint||{};
     const end=sp.end?ms(sp.end):null;
-    const box=document.createElement('div');
-    box.innerHTML=`<div class="stats"><div><b>${end?Math.max(0,Math.ceil((end-T)/864e5)):'?'}</b><span>jours restants</span></div><div><b style="color:var(--ok)">${Math.round(pts(x=>x.cat==='done'))}</b><span>pts déployés</span></div><div><b>${Math.round(pts(()=>true))}</b><span>pts du sprint</span></div><div><b>${all.length}</b><span>tickets</span></div></div><div style="color:var(--muted);font-size:12px;margin-bottom:8px">Sprint ${esc(sp.name||'')}${sp.start?' · du '+new Date(ms(sp.start)).toLocaleDateString('fr-FR')+' au '+new Date(ms(sp.end)).toLocaleDateString('fr-FR'):''}</div>`;
-    const ul=document.createElement('ul');
-    ul.className='steps';
-    ul.style.marginLeft='0';
-    for(const k of TORDER){
-      const li=document.createElement('li');
-      li.innerHTML=`<span class="dot" style="background:${TCAT[k].c}"></span><span>${TCAT[k].t}</span><span class="k">${n(k)} tickets</span>`;
-      ul.appendChild(li);
-    }
-    box.appendChild(ul);
+    // le sprint en carte (51-scene.js) : son nom et ses dates, « J-n » penché, ses quatre chiffres en tuiles, la barre des
+    // colonnes aux couleurs du Kanban ; puis une ligne par colonne
+    const left=end?Math.max(0,Math.ceil((end-T)/864e5)):null, tot=TORDER.reduce((a,k)=>a+n(k),0);
+    const box=document.createElement('div');box.className='ap-card spr-card';
+    box.innerHTML=(left!=null?`<span class="sctag wait">J-${left}</span>`:'')+
+      `<div class="ap-l"><span class="ap-k">Sprint ${esc(sp.name||'')}</span>${sp.start?`<span class="ap-t"><small>du ${new Date(ms(sp.start)).toLocaleDateString('fr-FR')} au ${new Date(ms(sp.end)).toLocaleDateString('fr-FR')}</small></span>`:''}</div>`+
+      `<div class="spr-tiles"><div><b>${left!=null?left:'?'}</b><span>jours restants</span></div><div><b class="ok">${Math.round(pts(x=>x.cat==='done'))}</b><span>pts déployés</span></div><div><b>${Math.round(pts(()=>true))}</b><span>pts du sprint</span></div><div><b>${all.length}</b><span>tickets</span></div></div>`+
+      (tot?`<div class="spr-bar" role="img" aria-label="${TORDER.filter(n).map(k=>TCAT[k].t+' : '+n(k)).join(', ')}">${TORDER.filter(n).map(k=>`<i style="flex:${n(k)};background:${TCAT[k].c}" title="${TCAT[k].t} : ${n(k)}"></i>`).join('')}</div>`:'');
     side.appendChild(box);
+    for(const k of TORDER)side.insertAdjacentHTML('beforeend',`<div class="ap-row"><span class="spr-sq" style="background:${TCAT[k].c}"></span><span class="ap-t">${TCAT[k].t}</span><span class="ap-k">${plural(n(k),'ticket','tickets')}</span></div>`);
     return;
     }
   const stats=document.createElement('div');stats.className='stats';
