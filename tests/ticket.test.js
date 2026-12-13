@@ -4,6 +4,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {load} = require('./helpers/page.js');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const page = load();
 const run = page.run;
@@ -24,7 +26,7 @@ function buttons(key, {acts = true, now = at('07', '11:00'), comment = false} = 
             {n: 14, title: 'DM-4 brouillon', draft: true, review: 'pending', keys: ['DM-4']}]}],
       unassigned: [], other_prs: []};
     ACTS = ${acts ? `{tickets: ['DM-1', 'DM-2', 'DM-3', 'DM-4'].map(key => ({key})), prs: [{n: '12'}, {n: '13'}, {n: '14'}]}` : 'null'};
-    try { renderTicket({appendChild() {}}, ${JSON.stringify(key)}); } finally { launchBlock = lb; foldSection = fs; Date.now = dn; }
+    try { renderTicket({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(key)}); } finally { launchBlock = lb; foldSection = fs; Date.now = dn; }
     return calls;
   })()`).filter(c => comment || c[0] !== 'bureau-comment');
 }
@@ -84,7 +86,7 @@ test('Réestimer (launch.estimate) : sur un ticket non terminé du sprint seulem
     TEAM = {people: [{name: 'Pam', tickets: [{key: ${JSON.stringify(key)}, cat: ${JSON.stringify(cat)}, status: 's', summary: 'a'}], prs: []}],
       unassigned: [], other_prs: []};
     ACTS = {tickets: [{key: ${JSON.stringify(key)}}], prs: []};
-    try { renderTicket({appendChild() {}}, ${JSON.stringify(key)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.estimate = a0; }
+    try { renderTicket({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(key)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.estimate = a0; }
     return calls.filter(c => c[0] === 'bureau-estimate');
   })()`);
   for (const cat of ['todo', 'doing', 'review', 'test', 'deploy']) assert.deepEqual(est('DM-7', cat), [['bureau-estimate', {key: 'DM-7'}]], cat);
@@ -100,7 +102,7 @@ test('Temps gagné IA (#79, modèle ai_time) : sur un ticket terminé seulement,
     TEAM = {people: [{name: 'Pam', tickets: [{key: ${JSON.stringify(key)}, cat: ${JSON.stringify(cat)}, status: 's', summary: 'a', ai_fb: ${fb}}], prs: []}],
       unassigned: [], other_prs: []};
     ACTS = {tickets: [{key: ${JSON.stringify(key)}}], prs: []};
-    try { renderTicket({appendChild() {}}, ${JSON.stringify(key)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.ai_time = a0; }
+    try { renderTicket({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(key)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.ai_time = a0; }
     return calls.filter(c => c[0] === 'bureau-aitime');
   })()`);
   assert.deepEqual(ai('DM-7', 'done', false), [['bureau-aitime', {key: 'DM-7'}, null]]);
@@ -125,7 +127,7 @@ function prButtons(id, {fixAnyRepo = false, acts = true} = {}) {
     CFG.fix_any_repo = ${fixAnyRepo};
     ${TWO16}
     ${acts ? '' : 'ACTS = null;'}
-    try { renderPr({appendChild() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; CFG.fix_any_repo = f0; }
+    try { renderPr({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; CFG.fix_any_repo = f0; }
     return calls;
   })()`);
 }
@@ -150,7 +152,7 @@ test('#56 fiche du ticket : sa PR d\'un autre dépôt, ses boutons liés au bon 
     launchBlock = (box, o) => { calls.push([o.action, o.bind]); box.childElementCount++; };
     foldSection = () => ({childElementCount: 0, appendChild() { this.childElementCount++; }});
     ${TWO16}
-    try { renderTicket({appendChild() {}}, 'DM-5'); } finally { launchBlock = lb; foldSection = fs; }
+    try { renderTicket({appendChild() {}, insertAdjacentHTML() {}}, 'DM-5'); } finally { launchBlock = lb; foldSection = fs; }
     return calls.filter(c => c[0] === 'bureau-review' || c[0] === 'bureau-fix');
   })()`);
   assert.deepEqual(calls, [['bureau-review', {id: 'dunder-mifflin/front_api#16'}]]);
@@ -267,7 +269,7 @@ test('fiche d\'un ticket To Deploy avec sa PR à mettre en prod : un seul bouton
     TEAM = {people: [{name: 'Pam', tickets: [{key: 'DM-3', cat: 'deploy', status: 'To Deploy', summary: 'c'}], prs: ${JSON.stringify(prs)}}],
       unassigned: [], other_prs: []};
     ACTS = {tickets: [{key: 'DM-3'}], prs: ${JSON.stringify(prs)}.map(p => ({n: String(p.n)}))};
-    try { renderTicket({appendChild() {}}, 'DM-3'); }
+    try { renderTicket({appendChild() {}, insertAdjacentHTML() {}}, 'DM-3'); }
     finally { launchBlock = lb; foldSection = fs; stageClosed = sc; CFG.mep_repos = c0; ACTIONS.mep_pr = a0; ACTION_BINDS['bureau-meppr'] = b0; }
     return calls.filter(a => /^bureau-mep/.test(a));
   })()`);
@@ -279,24 +281,30 @@ test('fiche d\'un ticket To Deploy avec sa PR à mettre en prod : un seul bouton
   assert.deepEqual(mep([pr], false), ['bureau-mep'], 'mise en prod de PR non branchée : le bouton du ticket');
 });
 
-test('fiche du ticket, « Ses PR ouvertes » : sur deux lignes (n° et état, puis le titre entier sans « feat: » ni la clé), pastilles dessous', () => {
-  const rows = J(`(() => {
-    const got = {}, lb = launchBlock, fs = foldSection, ce = document.createElement;
+test('fiche du ticket, « Ses PR ouvertes » : un bandeau, une carte par PR (n°, ↗ GitHub, état penché, titre sans « feat: » ni la clé, marques en étiquettes)', () => {
+  const html = J(`(() => {
+    let h = ''; const lb = launchBlock, ce = document.createElement;
     document.createElement = () => ({children: [], style: {}, dataset: {}, setAttribute() {}, appendChild(e) { this.children.push(e); }});
     launchBlock = () => {};
-    foldSection = (side, id) => { const s = {childElementCount: 0, kids: [], appendChild(e) { this.kids.push(e); this.childElementCount++; }}; got[id] = s; return s; };
     TEAM = {people: [{name: 'Pam', tickets: [{key: 'DM-7', cat: 'review', status: 'To Review', summary: 'z'}],
-      prs: [{n: 21, title: 'feat: DM-7 Europe and European Union themes in the apps', review: 'changes', keys: ['DM-7'], threads: 5, behind: 3, conflict: true}]}],
+      prs: [{n: 21, title: 'feat: DM-7 [Panier] Europe and European Union themes in the apps', review: 'changes', keys: ['DM-7'], threads: 5, behind: 3, conflict: true}]}],
       unassigned: [], other_prs: []};
     ACTS = null;
-    try { renderTicket({appendChild() {}}, 'DM-7'); } finally { launchBlock = lb; foldSection = fs; document.createElement = ce; }
-    return got['tk-prs'].kids[0].children.map(li => ({cls: li.className, html: li.innerHTML}));
+    try { renderTicket({appendChild() {}, insertAdjacentHTML(_, x) { h += x; }}, 'DM-7'); } finally { launchBlock = lb; document.createElement = ce; }
+    return h;
   })()`);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].cls, 'tkr');
-  assert.match(rows[0].html, /<div class="tk-top">.*#21<\/a>.*<span class="tk-rev" title="changements demandés">changements demandés<\/span><\/div>/);
-  assert.match(rows[0].html, /<div class="tk-t">Europe and European Union themes in the apps<\/div>/);
-  assert.match(rows[0].html, /<div class="tk-meta">.*⛔ conflit.*3 de retard.*💬 5 fils.*<\/div>$/);
+  assert.match(html, /<div class="ap-band"><span>Ses PR ouvertes<\/span><b>1<\/b><\/div>/);
+  assert.match(html, /<div class="ap-card pr-card"><span class="sctag" style="background:var\(--err\)">changements demandés<\/span>/);
+  assert.match(html, /<a class="ap-k" href="#" data-pr="[^"]*#21" title="Fiche de la PR">#21<\/a><span class="ap-c">Panier<\/span><a class="ap-k pr-gh" /);
+  assert.match(html, /<div class="tk-ht">Europe and European Union themes in the apps<\/div>/);
+  assert.match(html, /<div class="pr-m">.*⛔ conflit.*3 de retard.*💬 5 fils.*<\/div>/);
+});
+
+test('fiche du ticket : ◀ / ▶ hors police pixel automatique, style fixe ; la note sous les boutons décollée', () => {
+  assert.match(J('PX_SKIP'), /\.mv button/);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8');
+  assert.match(css, /\.mv-col\{display:inline-flex;align-items:center;gap:6px;font:400 11px\/1\.3 'BureauLabel'/);
+  assert.match(css, /\.mv-done\{[^}]*margin:12px 0 0/);
 });
 
 test('env de branche : bouton sur les PR des dépôts de launch.env, brouillons compris ; ailleurs, rien', () => {
@@ -307,7 +315,7 @@ test('env de branche : bouton sur les PR des dépôts de launch.env, brouillons 
     ACTIONS.env = ${on}; CFG.env_repos = ['dunder-mifflin/front_api'];
     ${TWO16}
     TEAM.people[0].prs[1].draft = ${draft};
-    try { renderPr({appendChild() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.env = a0; CFG.env_repos = r0; }
+    try { renderPr({appendChild() {}, insertAdjacentHTML() {}}, ${JSON.stringify(id)}); } finally { launchBlock = lb; foldSection = fs; ACTIONS.env = a0; CFG.env_repos = r0; }
     return calls.filter(c => c[0] === 'bureau-env');
   })()`);
   assert.deepEqual(envCalls('dunder-mifflin/front_api#16'), [['bureau-env', {id: 'dunder-mifflin/front_api#16'}, "🌿 Générer l'env de branche", false]]);
@@ -325,7 +333,7 @@ test('boutons libres (lot 7 des habillages) : sur la fiche d\'un ticket et sur c
     TEAM = {people: [{name: 'Pam', tickets: [{key: 'DM-9', cat: 'test', status: 's', summary: 'a'}], prs: []}], unassigned: [], other_prs: []};
     ACTS = {tickets: [{key: 'DM-9'}], prs: [{id: 'dunder-mifflin/site-web#12', repo: 'dunder-mifflin/site-web', n: 12}]};
     try {
-      renderTicket({appendChild() {}}, 'DM-9');
+      renderTicket({appendChild() {}, insertAdjacentHTML() {}}, 'DM-9');
       const box = {childElementCount: 0, appendChild() { this.childElementCount++; }};
       prLaunch(box, {repo: 'dunder-mifflin/site-web', n: 12, number: 12});
     } finally { launchBlock = lb; foldSection = fs; CFG.boutons = c0; }
@@ -333,4 +341,17 @@ test('boutons libres (lot 7 des habillages) : sur la fiche d\'un ticket et sur c
   })()`);
   assert.deepEqual(calls, [['bureau-libre-recette', {key: 'DM-9'}, '🧪 Recette'], ['bureau-libre-desc', {id: 'dunder-mifflin/site-web#12'}, '📝 Description']]);
   assert.equal(J(`actKey('bureau-libre-recette')`), 'libre-recette'); // l'agent qui le porte : CFG.action_wf['libre-recette']
+});
+
+test('Mur Kanban façon appli : fiche d\'une PR en carte, son ticket et ses agents en lignes, « Conseillé » penché, cartes des colonnes cadrées', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', '62-ticket.js'), 'utf8');
+  assert.match(src, /head\.className='ap-card tk-headc pr-headc'/);
+  assert.match(src, /<div class="ap-band"><span>Son ticket<\/span>/);
+  assert.match(src, /<div class="ap-band"><span>Les agents dessus aujourd'hui<\/span>/);
+  assert.match(src, /<span class="sctag la-next"[^>]*>Conseillé<\/span>/);
+  assert.doesNotMatch(src, /foldSection\(side,'pr-tk'|foldSection\(side,'pr-runs'|la-tag/);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8');
+  assert.match(css, /\.kbw-c\{position:relative;border:2px solid #000;border-left:6px solid var\(--c\);box-shadow:2px 2px 0 #000/);
+  assert.match(css, /\.relaunch\.la\{position:relative;border:3px solid #000;box-shadow:3px 3px 0 #000/);
+  assert.match(css, /\.kmodal \.la-next\{display:none\}/);
 });

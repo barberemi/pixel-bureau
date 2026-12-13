@@ -33,7 +33,7 @@ function toneButton(b){
 // (pixel.css), sans émoji ni pictogramme (☀ 🛠 ⚙ ✍ compris) ; un bouton fait d'une seule icône (×, ⏪) la garde. Les flèches
 // et signes de sens restent (PX_KEEP : ← ↗ ↩ ▶ ; ▸ ✓ ⟩ ne sont pas des pictogrammes). Cartes, lignes, personnes et titres
 // repliables gardent leur texte normal.
-const PX_SKIP='h2 button,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.mt-a';
+const PX_SKIP='h2 button,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.mt-a,.mv button'; // .mv : ◀ / ▶ du ticket, style fixe (styles.css)
 const PX_MAX=26;
 const EMOJI=/(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator})\p{Emoji_Modifier}?\uFE0F?(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\p{Emoji_Modifier}?\uFE0F?)*/gu;
 const PX_KEEP=new Set([...'↔↕↖↗↘↙↩↪▶◀']);
