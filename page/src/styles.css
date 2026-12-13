@@ -1284,4 +1284,6 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 #side .spr-tiles span{font-size:var(--fs-sec);color:var(--muted)}
 #side .spr-bar{display:flex;height:16px;border:2px solid #000;margin-top:4px;min-width:0}#side .spr-bar i{display:block;height:100%;min-width:2px}
 #side .spr-sq{width:14px;height:14px;border:2px solid #000;box-sizing:border-box}
+#side .spr-leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:var(--fs-sec);color:var(--muted);min-width:0}#side .spr-leg span{display:inline-flex;align-items:center;gap:4px}#side .spr-leg .spr-sq{width:10px;height:10px;display:inline-block;border-width:1px}
+#side .spr-card .ap-l small{overflow-wrap:anywhere}
 #side .st-chips a{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:3px 6px;text-decoration:none;border:0}

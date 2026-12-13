@@ -136,3 +136,23 @@ test('styles : jamais de défilement horizontal, 400 px dès 1600 px, la barre c
   assert.equal(J('SCENE_WALL').slice(0, 30), 'data:image/png;base64,iVBORw0K'); // le mur de poche/decor/sol.png
   assert.equal(J('SCENE_WALL').slice(22), fs.readFileSync(path.join(__dirname, '..', 'poche', 'decor', 'sol.png')).toString('base64'));
 });
+
+test('fiche d\'un dev : ses chiffres en carte comme le sprint, sa barre par colonne et sa légende, ses mergées en lignes', () => {
+  const html = J(`(() => { let h = ''; const side = {appendChild(e) { h += e.innerHTML || ''; }, insertAdjacentHTML(_, x) { h += x; }};
+    const wb = workBlock; workBlock = () => {}; const t0 = TEAM;
+    TEAM = {...(TEAM || {}), sprint: {name: '26-39', end: new Date(T + 2.5 * 864e5).toISOString()}};
+    const p = {gh: ['pambeesly'], prs: [{}], tickets: [{cat: 'doing'}, {cat: 'done'}, {cat: 'done'}],
+      merged: [{url: 'https://github.com/o/r/pull/7', n: 7, repo: 'r', title: 'Corriger le tri', mergedAt: new Date(T).toISOString()}]};
+    try { renderPerson(side, {key: 'p_x', team: p}); } finally { workBlock = wb; TEAM = t0; } return h; })()`);
+  assert.match(html, /<span class="sctag wait">J-3<\/span>/);
+  assert.match(html, /<span class="ap-k">Son sprint 26-39<\/span><span class="ap-t"><small>GitHub : pambeesly<\/small>/);
+  assert.match(html, /<b>1<\/b><span>tickets ouverts<\/span>/);
+  assert.match(html, /<b class="ok">1<\/b><span>mergées auj\.<\/span>/);
+  assert.match(html, /class="spr-bar" role="img" aria-label="En cours : 1, Déployé : 2"/);
+  assert.match(html, /<\/i>1 en cours<\/span><span>.*<\/i>2 déployés<\/span>/);
+  assert.match(html, /<div class="ap-band wk-te"><span>Mergées aujourd'hui<\/span><b>1<\/b><\/div>/);
+  assert.match(html, /<a class="ap-row" [^>]*href="https:\/\/github\.com\/o\/r\/pull\/7"[^>]*><span class="ap-k">\d\d:\d\d<\/span><span class="ap-t">Corriger le tri<small><span class="ap-c">/);
+  assert.doesNotMatch(html, /class="stats"/, 'plus de tuiles grises ni de ligne « Sprint · GitHub »');
+  assert.doesNotMatch(read('60-fiches.js'), /foldSection\(side,'merged'/);
+  assert.match(read('styles.css'), /#side \.spr-leg\{display:flex;flex-wrap:wrap;/);
+});
