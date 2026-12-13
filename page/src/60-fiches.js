@@ -200,38 +200,42 @@ function renderPerson(side,c){
     const end=sp.end?ms(sp.end):null;
     // le sprint en carte (51-scene.js) : son nom et ses dates, « J-n » penché, ses quatre chiffres en tuiles, la barre des
     // colonnes aux couleurs du Kanban ; puis une ligne par colonne
-    const left=end?Math.max(0,Math.ceil((end-T)/864e5)):null, tot=TORDER.reduce((a,k)=>a+n(k),0);
+    const left=end?Math.max(0,Math.ceil((end-T)/864e5)):null;
     const box=document.createElement('div');box.className='ap-card spr-card';
     box.innerHTML=(left!=null?`<span class="sctag wait">J-${left}</span>`:'')+
       `<div class="ap-l"><span class="ap-k">Sprint ${esc(sp.name||'')}</span>${sp.start?`<span class="ap-t"><small>du ${new Date(ms(sp.start)).toLocaleDateString('fr-FR')} au ${new Date(ms(sp.end)).toLocaleDateString('fr-FR')}</small></span>`:''}</div>`+
       `<div class="spr-tiles"><div><b>${left!=null?left:'?'}</b><span>jours restants</span></div><div><b class="ok">${Math.round(pts(x=>x.cat==='done'))}</b><span>pts déployés</span></div><div><b>${Math.round(pts(()=>true))}</b><span>pts du sprint</span></div><div><b>${all.length}</b><span>tickets</span></div></div>`+
-      (tot?`<div class="spr-bar" role="img" aria-label="${TORDER.filter(n).map(k=>TCAT[k].t+' : '+n(k)).join(', ')}">${TORDER.filter(n).map(k=>`<i style="flex:${n(k)};background:${TCAT[k].c}" title="${TCAT[k].t} : ${n(k)}"></i>`).join('')}</div>`:'');
+      sprBar(n);
     side.appendChild(box);
     for(const k of TORDER)side.insertAdjacentHTML('beforeend',`<div class="ap-row"><span class="spr-sq" style="background:${TCAT[k].c}"></span><span class="ap-t">${TCAT[k].t}</span><span class="ap-k">${plural(n(k),'ticket','tickets')}</span></div>`);
     return;
     }
-  const stats=document.createElement('div');stats.className='stats';
-  stats.innerHTML=`<div><b>${open.length}</b><span>tickets ouverts</span></div><div><b style="color:${TCAT.doing.c}">${cnt('doing')}</b><span>en cours</span></div><div><b>${p.prs.length}</b><span>PR ouvertes</span></div><div><b style="color:var(--ok)">${p.merged.length}</b><span>mergées auj.</span></div>`;
-  side.appendChild(stats);
-  if(TEAM&&TEAM.sprint&&TEAM.sprint.name){
-    const m=document.createElement('div');
-    m.style.cssText='color:var(--muted);font-size:12px;margin-bottom:8px';
-    m.textContent='Sprint '+TEAM.sprint.name+(p.gh.length?' · GitHub : '+p.gh.join(', '):'');
-    side.appendChild(m);
-  }
+  // ses chiffres en carte, comme le sprint de la facilitatrice : le sprint et son GitHub, « J-n » penché, quatre tuiles,
+  // la barre de ses tickets par colonne aux couleurs du Kanban et sa légende
+  const sp=TEAM&&TEAM.sprint||{}, end=sp.end?ms(sp.end):null, left=end?Math.max(0,Math.ceil((end-T)/864e5)):null;
+  const card=document.createElement('div');card.className='ap-card spr-card';
+  card.innerHTML=(left!=null?`<span class="sctag wait">J-${left}</span>`:'')+
+    `<div class="ap-l">${sp.name?`<span class="ap-k">Son sprint ${esc(sp.name)}</span>`:''}${p.gh.length?`<span class="ap-t"><small>GitHub : ${esc(p.gh.join(', '))}</small></span>`:''}</div>`+
+    `<div class="spr-tiles"><div><b>${open.length}</b><span>tickets ouverts</span></div><div><b style="color:${TCAT.doing.c}">${cnt('doing')}</b><span>en cours</span></div><div><b>${p.prs.length}</b><span>PR ouvertes</span></div><div><b class="ok">${p.merged.length}</b><span>mergées auj.</span></div></div>`+
+    sprBar(cnt,true);
+  side.appendChild(card);
   // ses tickets et ses PR sont dans le Mur Kanban filtré sur lui (63-kanban.js) : un seul gros bouton
   const kb=document.createElement('button');kb.type='button';kb.className='tk-go big';kb.textContent='Ses tickets dans le Kanban';kb.onclick=()=>openKanban({who:c.key});
   side.appendChild(kb);
+  // ses PR mergées du jour : un bandeau vert d'eau, une ligne de l'appli par PR (l'heure, le titre, le numéro, ↗ GitHub)
   if(p.merged.length){
-    const mb=foldSection(side,'merged',"Mergées aujourd'hui",p.merged.length);
-    const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
-    for(const x of p.merged){
-      const li=document.createElement('li');
-      li.innerHTML=`<span class="dot" style="background:var(--ok)"></span><span class="k">${hm(ms(x.mergedAt))}</span><a ${hrefOf(x.url)} target="_blank" rel="noopener" style="color:var(--accent);white-space:nowrap">${esc(prNum(x))}</a><span>${esc(x.title)}</span>`;
-      ul.appendChild(li);
-    }
-    mb.appendChild(ul);
+    side.insertAdjacentHTML('beforeend',`<div class="ap-band wk-te"><span>Mergées aujourd'hui</span><b>${p.merged.length}</b></div>`);
+    for(const x of p.merged)
+      side.insertAdjacentHTML('beforeend',`<a class="ap-row" ${hrefOf(x.url)} target="_blank" rel="noopener" title="Ouvrir ${esc(prNum(x))} dans GitHub"><span class="ap-k">${hm(ms(x.mergedAt))}</span><span class="ap-t">${esc(x.title)}<small><span class="ap-c">${esc(prNum(x))}</span></small></span><span class="ap-k">↗</span></a>`);
   }
+}
+// la barre des tickets par colonne aux couleurs du Kanban (n(k) : combien dans la colonne k) ; leg : sa légende dessous
+function sprBar(n,leg){
+  const ks=TORDER.filter(k=>n(k));
+  if(!ks.length)return '';
+  const lbl=k=>k==='done'&&n(k)>1?'déployés':TCAT[k].t.toLowerCase();
+  return `<div class="spr-bar" role="img" aria-label="${ks.map(k=>TCAT[k].t+' : '+n(k)).join(', ')}">${ks.map(k=>`<i style="flex:${n(k)};background:${TCAT[k].c}" title="${TCAT[k].t} : ${n(k)}"></i>`).join('')}</div>`+
+    (leg?`<div class="spr-leg">${ks.map(k=>`<span><i class="spr-sq" style="background:${TCAT[k].c}"></i>${n(k)} ${lbl(k)}</span>`).join('')}</div>`:'');
 }
 function shortSt(st){
   if(st.abs)return ABS_SHORT[st.abs]; // 36-absences.js
