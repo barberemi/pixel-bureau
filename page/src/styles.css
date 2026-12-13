@@ -321,11 +321,13 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--rule
 .kb-spider .kb-silk{stroke:var(--muted);stroke-width:.8;fill:none}
 .kbw-c.kb-on{outline:3px solid var(--accent);outline-offset:1px}
 .kbv.side{position:sticky;top:0;max-height:calc(84vh - 150px);overflow:auto;padding:12px;margin:0;border:1px solid var(--rule);background:var(--panel);box-shadow:none}
-.mv-host{display:block;margin:0 0 12px}
-.mv{display:flex;gap:8px;align-items:stretch}
-.mv button{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px;text-align:left}.mv button.mv-next{align-items:flex-end;text-align:right}
-.mv button small{font-size:var(--fs-meta);font-weight:400;opacity:.85}.mv-col{display:inline-flex;align-items:center;gap:6px;font-weight:700}
-.mv-done{font-size:var(--fs-meta);margin:6px 0 0}.mv-note:empty,.mv-hint{display:none}.kmodal .mv-hint{display:block}.kmodal .mv,.kmodal .mv-done,.kmodal .mv-note{display:none}
+.mv-host{display:block;margin:0 0 18px}
+.mv{display:flex;gap:10px;align-items:stretch}
+/* ◀ / ▶ du même style, quelle que soit la longueur de la raison (hors data-px, 46-boutons.js) : la colonne en pixel, la raison en texte */
+.mv button{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 10px;text-align:left;min-width:0;font-family:inherit;font-weight:400;text-transform:none;letter-spacing:0}.mv button.mv-next{align-items:flex-end;text-align:right}
+.mv button small{font-size:var(--fs-meta);font-weight:400;opacity:.9}.mv-col{display:inline-flex;align-items:center;gap:6px;font:400 11px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px}
+.mv-col .dot{width:10px;height:10px;border:2px solid #000}
+.mv-done{font-size:var(--fs-meta);margin:12px 0 0;line-height:1.4;color:var(--muted)}.mv-note:empty,.mv-hint{display:none}.kmodal .mv-hint{display:block}.kmodal .mv,.kmodal .mv-done,.kmodal .mv-note{display:none}
 .kbv-tag{--c:var(--warn)}
 .kbv-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px}.kbv-top .back{margin:0}.kbv-esc{font-size:var(--fs-meta);color:var(--muted)}
 @media (max-width:900px){.kb-vol .kbm{grid-template-columns:minmax(0,1fr)}.kb-vol .kbw{display:none}.kbv.side{position:static;max-height:none}}
@@ -1273,8 +1275,8 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 #side .atelier>.rd-tk{border:2px solid #000;box-shadow:2px 2px 0 #000;background:var(--chip);margin:0 14px 8px 0;width:calc(100% - 14px);box-sizing:border-box}
 /* fiches de la PO, de la facilitatrice et du testeur (60-fiches.js) : « Cette semaine dans Jira » en bandeaux et lignes de
    l'appli, le sprint en carte ; les tickets à tester sous la ligne d'état en étiquettes noires */
-#side .ap-band{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#side .ap-band b{background:#000;color:var(--paper);padding:1px 6px;font-weight:400;text-shadow:none}
+#side .ap-band,.kbv .ap-band{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#side .ap-band b,.kbv .ap-band b{background:#000;color:var(--paper);padding:1px 6px;font-weight:400;text-shadow:none}
 #side .ap-band.wk-w{background:var(--wk-w)}#side .ap-band.wk-tr{background:var(--idle-deep)}#side .ap-band.wk-te{background:var(--wk-te)}#side .ap-band.wk-re{background:var(--err-deep)}
 #side a.ap-row{text-decoration:none}#side a.ap-row:hover,#side a.ap-row:focus-visible{outline:3px solid var(--warn);outline-offset:1px}
 #side .wk-more{margin:0 14px 8px 0}
@@ -1287,3 +1289,11 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 #side .spr-leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:var(--fs-sec);color:var(--muted);min-width:0}#side .spr-leg span{display:inline-flex;align-items:center;gap:4px}#side .spr-leg .spr-sq{width:10px;height:10px;display:inline-block;border-width:1px}
 #side .spr-card .ap-l small{overflow-wrap:anywhere}
 #side .st-chips a{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:3px 6px;text-decoration:none;border:0}
+
+/* fiche d'un ticket, « Ses PR ouvertes » (62-ticket.js) : une carte par PR, l'état de review penché, ses marques en étiquettes */
+.pr-card .ap-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pr-card .ap-k{text-decoration:none}.pr-card .pr-gh{margin-left:auto}
+.pr-card .tk-ht{font-weight:600;font-size:var(--fs-panel);line-height:1.35;overflow-wrap:anywhere}
+.pr-card .pr-m{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.pr-card .pr-m .prm{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:3px 6px;text-decoration:none;white-space:normal}
+.pr-card .pr-m .prm.err{background:var(--err);color:#000}
