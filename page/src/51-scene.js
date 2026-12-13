@@ -77,11 +77,23 @@ function artTrone(){
     [O,2,33,46,1],[D,2,34,46,2],[G,2,34,46,1],[O,0,36,50,1],[D,0,37,50,3],[G,0,37,50,1],[R,19,33,12,7],[RD,19,38,12,2],[O,18,33,1,7],[O,31,33,1,7]];
   return pxArt(50,40,p);
 }
-function sceneArt(k){if(!(k in SCENE_ART))SCENE_ART[k]=({mare:artMare,lave:artLave,lambris:artLambris,trone:artTrone})[k]();return SCENE_ART[k];}
+// l'employé du sprint : confettis sur le mur (32 × 42, répété) ; son socle doré marqué « 1 » (40 × 14)
+function artConfettis(){
+  const p=[];const C=['#ffd166','#ff5d5d','#57cc6b','#9cc7ff','#f2a6ff'];
+  for(const [x,y,i] of [[3,4,0],[11,9,1],[22,3,2],[28,12,3],[6,17,4],[17,21,0],[26,27,1],[2,31,2],[13,35,3],[24,38,4],[9,26,0],[19,13,4]])p.push([C[i],x,y,2,1],[C[i],x+1,y+1,1,1]);
+  return pxArt(32,42,p);
+}
+function artSocle(){
+  const O='#000',G='#f2c94c',L='#ffe08a',D='#c99a1e';
+  return pxArt(40,14,[[O,0,0,40,1],[O,0,0,1,14],[O,39,0,1,14],[G,1,1,38,13],[L,1,1,38,2],[D,1,11,38,3],[O,1,3,38,1],
+    [O,18,5,3,1],[O,19,4,2,1],[O,19,5,2,6],[O,17,10,6,1]]); // le chiffre 1
+}
+function sceneArt(k){if(!(k in SCENE_ART))SCENE_ART[k]=({mare:artMare,lave:artLave,lambris:artLambris,trone:artTrone,podium:artConfettis,socle:artSocle})[k]();return SCENE_ART[k];}
 // fond de la scène (ou d'une tuile) : le mur de l'appli ; la mare du canard, la lave du Balrog, le lambris du boss
 function sceneBg(el,k){
   const u=k&&sceneArt(k==='trone'?'lambris':k);
-  if(u){el.style.backgroundImage=`url(${u})`;el.style.backgroundSize=k==='trone'?'48px 126px':'96px 126px';el.style.backgroundPosition='0 100%';el.classList.add('bg-'+k);}
+  if(u&&k==='podium'){el.style.backgroundImage=`url(${u}),url(${SCENE_WALL})`;el.style.backgroundSize='96px 126px,39px 78px';el.style.backgroundPosition='0 0,0 0';el.classList.add('bg-podium');}
+  else if(u){el.style.backgroundImage=`url(${u})`;el.style.backgroundSize=k==='trone'?'48px 126px':'96px 126px';el.style.backgroundPosition='0 100%';el.classList.add('bg-'+k);}
   else{el.style.backgroundImage=`url(${SCENE_WALL})`;el.style.backgroundSize='39px 78px';el.style.backgroundPosition='0 0';}
 }
 // la scène : o = {fig : portrait (canvas), name, say, sub, tag : [texte, classe], bg : mare | lave | trone, edit : bouton}
@@ -90,6 +102,8 @@ function sceneBanner(side,o){
   const clip=document.createElement('div');clip.className='clip';b.appendChild(clip);
   const tr=o.bg==='trone'&&sceneArt('trone');
   if(tr)clip.insertAdjacentHTML('beforeend',`<img class="trone" src="${tr}" alt="">`);
+  const so=o.bg==='podium'&&sceneArt('socle');
+  if(so)clip.insertAdjacentHTML('beforeend',`<img class="socle" src="${so}" alt="">`);
   if(o.fig){o.fig.classList.add('av');clip.appendChild(o.fig);}
   clip.insertAdjacentHTML('beforeend',`<div class="sthead"><span class="stn">${esc(o.name)}</span></div><div class="say"><span class="sayt">${esc(o.say||'Rien en cours.')}</span>${o.sub?`<small>${esc(o.sub)}</small>`:''}</div>`);
   b.insertAdjacentHTML('beforeend',sceneTagHtml(o.tag));

@@ -1147,7 +1147,7 @@ body.tv .mtbar{display:none}
 .hyper-t span{font-family:var(--font-mono);font-size:var(--fs-sec);color:var(--ink)}
 .hyper-t i{font-size:var(--fs-meta);color:var(--muted);font-style:normal}
 /* ---------- panneau de droite façon appli de poche (51-scene.js) : couleurs fixes, comme l'appli, dans tous les thèmes ---------- */
-:root{--sc-wall:#2b2738;--sc-idle:#c9cce0;--sc-alarm:#3a1a1a;--sc-alarm-ink:#ffb3b3} /* la scène et le bandeau d'alarme de l'appli */
+:root{--emp-bronze:#d08a4a;--sc-wall:#2b2738;--sc-idle:#c9cce0;--sc-alarm:#3a1a1a;--sc-alarm-ink:#ffb3b3} /* la scène et le bandeau d'alarme de l'appli */
 @media (min-width:1600px){.main{grid-template-columns:minmax(0,1fr) 400px}} /* panneau plus large sur grand écran */
 #side{overflow-x:hidden} /* jamais de défilement horizontal dans le panneau */
 #side .stbox,#side .status{max-width:100%;min-width:0}#side .status .stt{white-space:normal;overflow-wrap:anywhere}
@@ -1164,6 +1164,19 @@ body.tv .mtbar{display:none}
 .scene .say .sayt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .scene .say small{display:block;color:var(--paper-mute);font-size:var(--fs-sec);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scene .say::before{content:'';position:absolute;left:-14px;top:50%;margin-top:-6px;border:6px solid transparent;border-right:8px solid #000}
+.scene.bg-podium .socle{position:absolute;left:12px;bottom:0;width:100px;height:35px;image-rendering:pixelated}
+.scene.bg-podium canvas.av{bottom:30px;width:88px;height:88px}
+/* l'employé du sprint : le classement en lignes de l'appli, médaille or, argent, bronze */
+#side h2.emp-h{margin:6px 14px 10px 0}
+.emp-rank{display:grid;gap:8px;margin:0 14px 18px 0}
+.emp-r{display:grid;grid-template-columns:28px 28px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:var(--chip);color:var(--ink);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:6px 8px;margin:0;font:inherit}
+button.emp-r{cursor:pointer}button.emp-r:hover,button.emp-r:focus-visible{outline:3px solid var(--warn);outline-offset:1px}
+.emp-r img,.emp-r>i{width:28px;height:28px;border:2px solid #000;background:var(--panel);image-rendering:pixelated;box-sizing:border-box}
+.emp-n{display:grid;place-items:center;width:28px;height:28px;border:2px solid #000;background:var(--idle-deep);color:#fff;font:400 12px/1 'BureauLabel',var(--font-mono);box-sizing:border-box}
+.emp-r.m1 .emp-n{background:var(--env-gold);color:#000}.emp-r.m2 .emp-n{background:var(--sc-idle);color:#000}.emp-r.m3 .emp-n{background:var(--emp-bronze);color:#000}
+.emp-r.m1{border-width:3px;box-shadow:3px 3px 0 #000}
+.emp-w{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.emp-w small{display:block;font-weight:400;color:var(--muted);font-size:var(--fs-sec)}
+.emp-p{font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:#000;color:var(--paper);padding:3px 6px;white-space:nowrap}
 .scene.bg-trone .trone{position:absolute;left:6px;bottom:0;width:150px;height:120px;image-rendering:pixelated}
 .scene.bg-trone canvas.av{left:33px}
 .scene.bg-trone .say{left:170px}
