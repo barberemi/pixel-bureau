@@ -175,7 +175,7 @@ test('galerie, fil et loupe', () => {
 });
 
 // un faux élément qui garde ce qu'on y écrit : le texte d'une ligne ou d'une fiche
-const EL = `(() => { const el = () => ({children: [], style: {}, dataset: {}, innerHTML: '', textContent: '', appendChild(c) { this.children.push(c); return c; },
+const EL = `(() => { const el = () => ({children: [], style: {}, dataset: {}, classList: {add() {}, contains: () => false}, innerHTML: '', textContent: '', appendChild(c) { this.children.push(c); return c; },
   insertAdjacentHTML(_, h) { this.innerHTML += h; }, getContext: () => ({drawImage() {}, fillRect() {}}), toDataURL: () => 'data:,'});
   const txt = e => [e.innerHTML || '', e.textContent || '', ...(e.children || []).map(txt)].join(' '); return {el, txt}; })()`;
 const withDom = code => `(() => { const {el, txt} = ${EL}, ce = document.createElement, fs = foldSection; document.createElement = el;

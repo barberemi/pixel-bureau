@@ -64,7 +64,7 @@ function famBlock(side,c){
     const r=c.runs[0];
     body=`<div><div class="famt">De passage : aucun agent pour ce workflow</div><div class="fams">${r?'Lancé à '+hm(r._s):''}</div></div>`;
   }
-  d.innerHTML=`<div class="famk">${AFAM[k].ico} ${AFAM[k].t}</div>${body}`;
+  d.innerHTML=body; // le nom de la famille est dans l'étiquette de la scène (51-scene.js)
   const a=d.querySelector('[data-fam-wall]');if(a)a.onclick=e=>{e.preventDefault();openBossPages();};
   side.appendChild(d);
 }

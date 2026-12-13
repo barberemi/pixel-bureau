@@ -257,11 +257,7 @@ function gateCard(parent,run,who){
     }
     box.append(row,st);}
   else{
-    const n=document.createElement('div');
-    n.className='note';
-    n.style.margin='6px 0 0';
-    n.textContent="Le bouton arrive d'ici une minute.";n.title="La gate arrive sur la page au prochain passage du cron live (chaque minute).";
-    box.appendChild(n);
+    waitBtn(box,'Décider',"Le bouton arrive d'ici une minute : la gate arrive sur la page au prochain passage du cron live (chaque minute)."); // 51-scene.js
   }
   parent.appendChild(box);
 }
@@ -372,7 +368,7 @@ const lastRun=(c,w)=>c.top&&c.top.filter(r=>String(r.wf).startsWith(String(w.wf)
 // et « ↻ Passer maintenant » s'il est relançable ; ses crons ne reviennent pas dans « Relancer »
 function programmeBlock(side,c){
   const list=cronsOf(c);if(!list.length)return;
-  const box=foldSection(side,'programme','⏰ Son programme',null,true);
+  const box=foldSection(side,'programme','⏰ Son programme',null); // replié par défaut : une section longue
   for(const x of list){
     const nx=cronNext(x.schedule,T), pv=cronPrev(x.schedule,T), last=lastRun(c,x);
     const frac=nx&&pv?(T-pv)/(nx-pv):0;
@@ -487,7 +483,7 @@ function musicCard(side,c){
 }
 function payBlock(side,c){
   const p=payFor(c);if(!p)return;
-  const box=foldSection(side,'paie','Fiche de paie · 7 jours',null,true);
+  const box=foldSection(side,'paie','Fiche de paie · 7 jours',null); // replié par défaut : une section longue
   const fr=p.week.runs?Math.round(p.week.fail/p.week.runs*100):0;
   box.innerHTML=`<div class="paygrid"><div><b>${fmtTok(p.today.tok)}</b><span>jetons aujourd'hui</span></div><div><b>${fmtTok(p.week.tok)}</b><span>jetons 7 jours</span></div><div><b>${fmtUsd(usd(p.week.tok))||'0 $'}</b><span>coût estimé 7 j</span></div><div><b style="color:${fr>=30?'var(--err)':'inherit'}">${p.week.fail}/${p.week.runs}</b><span>échecs / runs (${fr} %)</span></div></div>
     <div class="payspark">${sparkDays(p.days)}<span class="note" style="margin:0">${p.week.tok?'':'Workflow sans IA : 0 token, '}${p.week.runs} runs sur 7 jours</span></div>`;

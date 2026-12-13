@@ -104,6 +104,7 @@ function renderSide(force){
   document.body.classList.toggle('sidefold',folded);
   if(!folded)(FLOOR===4?drawComblesSide:FLOOR===1?drawAtelierSide:FLOOR===-1?drawCaserneSide:FLOOR===3?drawRetoursSide:FLOOR===2?drawRedactionSide:drawSide)(nx); // sur le 1er étage, les bureaux de l'atelier (68-atelier.js) ; au -1, les baies (68-caserne.js)
   if(gen!==SIDE_GEN)return; // la construction a changé de vue (fiche du boss ouverte à un étage : retour au RDC) et redessiné
+  sideNav(nx); // 51-scene.js : ‹ retour · ce qu'on regarde · Replier ›, collée en haut
   const sig=sideSig(nx);
   if(sig===SIDE_SIG&&side.firstChild)return;
   SIDE_SIG=sig;
@@ -141,7 +142,7 @@ function backLabel(k){
   const s=String(k);
   if(s.startsWith('mail:'))return 'Courrier';
   if(s.startsWith('gate:'))return 'Validation';
-  return {kanban:'Mur Kanban',calendar:'Calendrier',tv:'Mises en prod',emp:'Employé du sprint',planning:'Planning des crons',paie:'Fiche de paie',duck:'Le canard',support:'Support'}[s]||"Toute l'équipe";
+  return {kanban:'Mur Kanban',calendar:'Calendrier',tv:'Mises en prod',emp:'Employé du sprint',planning:'Planning des crons',paie:'Fiche de paie',duck:'Le canard',support:'Support',balrog:'Le Balrog',nazgul:'Le Nazgûl',oeil:"L'Œil",services:'Services extérieurs'}[s]||"Toute l'équipe";
 }
 function goBack(){
   const k=SEL_BACK.length?SEL_BACK.pop():null;
@@ -182,8 +183,7 @@ function drawSide(side){
   if(!sel||!byKey[sel]){
     { // un seul contrôle : la famille choisie est mise en avant sur le plan, avec ses noms ; « Tous » = noms au survol
       const fb=document.createElement('div');
-      fb.className='namesbar stack';
-      fb.innerHTML='<span>Sur le plan</span>';
+      fb.className='namesbar stack tabs';
       const seg=document.createElement('div');
       seg.className='seg';
       seg.setAttribute('role','group');
@@ -208,12 +208,13 @@ function drawSide(side){
           b.onclick=()=>{FILTER=v;renderSide();};s2.appendChild(b);
         }
         side.appendChild(s2);
-      }}
+      }
+      whoSearch(side);} // 51-scene.js
     const groups=[["L'équipe",chars.filter(c=>c.person),'team'],['Les agents',chars.filter(c=>!c.person&&!c.visitor),'wf'],['Les visiteurs du jour',chars.filter(c=>c.visitor&&!c.guest),'vis'],
-      ['Et aussi',chars.filter(c=>c.guest&&c.present),'misc']].filter(g=>!FILTER||g[2]===FILTER.split(':')[0]).map(([t,l,k])=>[t,l.filter(inFilter),k]); // misc : invités du moment + le canard, vue « Tous » seulement
+      ['Et aussi',chars.filter(c=>c.guest&&c.present),'misc']].filter(g=>!FILTER||g[2]===FILTER.split(':')[0]).map(([t,l,k])=>[t,l.filter(c=>inFilter(c)&&whoMatch(c)),k]); // misc : invités du moment + le canard, vue « Tous » seulement
     for(const [title,list,fk] of groups){
-    if(!list.length&&fk!=='misc')continue;
-    const extra=fk==='misc'?[balRow(),nazRow()].filter(Boolean):[]; // 69-balrog.js, 69-nazgul.js : sortis de leur trou, sans être des personnages
+    if(!list.length&&(fk!=='misc'||WHO_Q.trim()))continue;
+    const extra=fk==='misc'&&!WHO_Q.trim()?[balRow(),nazRow()].filter(Boolean):[]; // 69-balrog.js, 69-nazgul.js : sortis de leur trou, sans être des personnages
     const n=list.length+(fk==='misc'?1+extra.length:0); // le canard est toujours là
     const closed=!!COLLAPSED[title];
     const h=grpHead('grp',closed,`<span class="famdot fam-${fk}"></span>${esc(title)} <span class="cnt">${n}</span>`,()=>{COLLAPSED[title]=!closed;saveCollapsed();renderSide();},'grp:'+title);
@@ -225,7 +226,7 @@ function drawSide(side){
       n.textContent='Tes discussions Kronn du jour';
       side.appendChild(n);
     }
-    const box=document.createElement('div');box.className='roster';
+    const box=document.createElement('div');box.className='roster tiles';
     const fo=c=>fk==='wf'?(AFAM_ORDER.indexOf(famKind(c))+4)%4:0; // agents : par famille, un en-tête par famille (32-familles.js)
     const sorted=list.slice().sort((a,b)=>fo(a)-fo(b)||rank(a)-rank(b));
     for(const [i,c] of sorted.entries()){
@@ -241,7 +242,7 @@ function drawSide(side){
         const all=[...side.querySelectorAll('button.who')], i=all.indexOf(b), n=all[i+(e.key==='ArrowDown'?1:-1)];
         if(n){e.preventDefault();n.focus();}
       };
-      b.appendChild(portrait(c,36));
+      b.appendChild(portrait(c,64));
       const t=document.createElement('div');t.className='t';
       const best=bestEmployee()[0];const trophy=best&&best.pts&&empChar(best)===c?' 🏆':'';
       t.innerHTML=`<div class="n">${esc(agentTag(c)+c.name)}${trophy}${c.apprentice?' <span class="appr" title="Apprenti">🎓 apprenti</span>':''}</div><div class="r">${esc(c.role)}</div>`;
@@ -250,25 +251,26 @@ function drawSide(side){
       s.className='s';
       const nx=famOf(c)==='wf'&&cronTag(c); // agent cron au repos : son prochain passage sous son état
       s.innerHTML=`<span class="dot" style="background:${ST_CSS[st.st]||'var(--idle)'}"></span>${esc(shortSt(st))}${nx?`<small class="nx">${esc(nx)}</small>`:''}`;
-      b.appendChild(s);box.appendChild(b);
+      b.appendChild(s);b.title=c.name+' · '+c.role+(nx?' · '+nx:'');box.appendChild(b);
+      whoTile(b,c.name+trophy,sceneTag(c,st),c.boss?'trone':null); // 51-scene.js : la ligne devient une tuile de plateau
     }
-    if(fk==='misc'){for(const r of extra)box.appendChild(r);box.appendChild(duckRow());}
+    if(fk==='misc'&&!WHO_Q.trim()){
+      for(const r of extra){const k=r.dataset.fid.slice(4);whoTile(r,k==='balrog'?'Le Balrog':'Le Nazgûl',k==='balrog'?['Plus de jetons','err']:null,k==='balrog'?'lave':null);box.appendChild(r);}
+      const d=duckRow();whoTile(d,'Le canard',null,'mare');box.appendChild(d);}
     side.appendChild(box);}
+    if(WHO_Q.trim()&&!side.querySelector('button.who')){const e=document.createElement('div');e.className='empty';e.textContent='Personne ne s\'appelle comme ça.';side.appendChild(e);}
     return;
   }
   const c=byKey[sel], st=c._st||stateAt(c,T);
   if(EDIT&&EDIT.k===c.key){renderEditor(side,c);return;}
   backButton(side);
-  const f=document.createElement('div');f.className='face';f.appendChild(portrait(c,64));
-  const ft=document.createElement('div');
-  ft.innerHTML=`<div class="n">${esc(agentTag(c)+c.name)}${c.apprentice?' <span class="appr">🎓 apprenti</span>':''}</div><div class="r">${esc(c.role)}${c.name!==c.baseName?' · '+esc(c.baseName):''}</div>`;
-  f.appendChild(ft);
-  side.appendChild(f);
-  // personnaliser : une icône à côté du nom, pas un bouton de plus dans la pile (audit UX 4.6)
-  if(!c.visitor){const eb=document.createElement('button');eb.type='button';eb.className='edit-btn';eb.textContent='✎';
-    eb.title=canLook(c)?'Personnaliser':'Renommer';eb.setAttribute('aria-label',eb.title);eb.onclick=()=>openEditor(c);f.appendChild(eb);}
+  // personnaliser : le crayon dans un coin de la scène (audit UX 4.6)
+  let eb=null;
+  if(!c.visitor){eb=document.createElement('button');eb.type='button';eb.className='edit-btn';eb.textContent='✎';
+    eb.title=canLook(c)?'Personnaliser':'Renommer';eb.setAttribute('aria-label',eb.title);eb.onclick=()=>openEditor(c);}
+  charScene(side,c,st,eb); // 51-scene.js : la scène de l'appli, la bulle dit ce qu'il fait
+  if(!c.person&&!c.visitor)stepsStrip(side,c); // les étapes de son run en carrés
   famBlock(side,c); // 32-familles.js : à quoi il sert
-  mtBlock(side,c); // 69-metiers.js : ce qu'il lance maintenant
   palpBlock(side,c); // 49-palpatine.js : le rejeu, ses notes, son bouton
   if(!c.visitor){
     if(localOnly(c.key)){
@@ -281,10 +283,13 @@ function drawSide(side){
   const s=document.createElement('div');
   s.className='stbox';s.dataset.key=c.key;
   s.innerHTML=s.dataset.sig=statusHtml(st);
-  const row=document.createElement('div');row.className='st-row';row.appendChild(s);side.appendChild(row); // l'état, et les todos du boss en lien
+  const alarm=st.st==='error'; // en panne : la ligne d'état devient un bandeau rouge, juste sous les étapes, avec l'erreur
+  const row=document.createElement('div');row.className='st-row'+(alarm?' alarm':'');row.appendChild(s); // l'état, et les todos du boss en lien
+  if(alarm&&st.step&&st.step.err){const e=document.createElement('div');e.className='al-e';e.textContent=st.step.err;row.appendChild(e);}
+  const fw=side.querySelector('.famw');if(alarm&&fw)fw.before(row);else side.appendChild(row);
   if(c.boss&&todosOn()){const b=document.createElement('button');b.type='button';b.className='td-open lk-btn'; // 47-todos.js : le tableau en liège, au clavier aussi
     const n=tdIn('todo').length;b.textContent='📌 '+(n?plural(n,'todo à faire','todos à faire'):'Mes todos');b.onclick=openTodos;row.appendChild(b);}
-  if(st.step&&st.step.err){
+  if(st.step&&st.step.err&&!alarm){
     const e=document.createElement('div');
     e.className='steps';
     e.innerHTML=`<div class="e" style="margin-left:0">${esc(st.step.err)}</div>`;
@@ -324,12 +329,8 @@ function drawSide(side){
   if(c.person){renderPerson(side,c);return;}
   if(c.guest)return; // invité de passage : son état suffit
   if(c.visitor){renderVisitor(side,c);return;}
-  const done=(c.top||c.runs).filter(r=>r._s<=T);
-  const ok=done.filter(r=>r.status==='Success').length, ko=done.filter(r=>r.status==='Failed').length;
-  const tok=(c.top||c.runs).filter(r=>r._s<=T).reduce((a,r)=>a+(r.tok||0),0), dur=done.reduce((a,r)=>a+((r._e||T)-r._s),0);
-  const stats=document.createElement('div');stats.className='stats';
-  stats.innerHTML=`<div><b>${done.length}</b><span>runs</span></div><div><b style="color:var(--ok)">${ok}</b><span>réussis</span></div><div><b style="color:${ko?'var(--err)':'inherit'}">${ko}</b><span>échecs</span></div><div><b>${fmtTok(tok)}</b><span>tokens</span></div>`;
-  side.appendChild(stats);
+  const dur=(c.top||c.runs).filter(r=>r._s<=T).reduce((a,r)=>a+((r._e||T)-r._s),0);
+  runsLine(side,c); // 51-scene.js : stats en une ligne, ses 30 derniers runs en carrés
   programmeBlock(side,c);
   runBlock(side,c);
   askBlock(side,c);

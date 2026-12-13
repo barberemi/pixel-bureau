@@ -1,0 +1,99 @@
+// panneau de droite façon appli de poche (51-scene.js) : étiquette d'état, étapes du run en carrés, derniers runs,
+// recherche et tuiles de la liste sans tuile seule, et ce qui a quitté les fiches
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./helpers/page.js');
+
+const SRC = path.join(__dirname, '..', 'page', 'src');
+const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
+const p = load(), J = c => JSON.parse(p.run('JSON.stringify(' + c + ')'));
+// un petit élément : enfants, classes, innerHTML ajouté
+const EL = `(() => ({children: [], cls: new Set(), style: {}, dataset: {}, innerHTML: '',
+  get classList() { const s = this.cls; return {add: (...c) => c.forEach(x => s.add(x)), contains: c => s.has(c)}; },
+  set className(v) { this.cls = new Set(String(v).split(' ').filter(Boolean)); }, get className() { return [...this.cls].join(' '); },
+  appendChild(c) { this.children.push(c); return c; }, insertAdjacentHTML(_, h) { this.innerHTML += h; }}))`;
+
+test('étiquette d\'état : vert au travail, jaune t\'attend, rouge en panne, bleu en réunion, gris dispo, absent, télétravail', () => {
+  const t = st => J(`sceneTag({key: 'x'}, ${JSON.stringify(st)})`);
+  assert.deepEqual(t({st: 'work'}), ['Au travail', 'work']);
+  assert.deepEqual(t({st: 'gate'}), ["T'attend", 'wait']);
+  assert.deepEqual(t({st: 'ask'}), ['Question', 'wait']);
+  assert.deepEqual(t({st: 'error'}), ['En panne', 'err']);
+  assert.deepEqual(t({st: 'daily'}), ['En réunion', 'meet']);
+  assert.deepEqual(t({st: 'mep'}), ['En MEP', 'meet']);
+  assert.deepEqual(t({st: 'party'}), ['À la fête', 'meet']);
+  assert.deepEqual(t({st: 'idle'}), ['Dispo', '']);
+  assert.deepEqual(t({st: 'idle', abs: 'conge'}), ['Absent', 'abs']);
+  assert.deepEqual(t({st: 'work', tt: true}), ['🏠 Télétravail', 'tele']);
+  assert.deepEqual(t({st: 'gate', tt: true}), ["T'attend", 'wait'], 'ce qui t\'attend passe avant la maison');
+});
+
+test('le boss n\'est pas toujours « Dispo » : bureau, validation, daily, saxo, MEP, fête, café', () => {
+  const t = st => J(`sceneTag({key: 'b', boss: true}, ${JSON.stringify(st)})`);
+  assert.deepEqual(t({st: 'boss'}), ['Au bureau', '']);
+  assert.deepEqual(t({st: 'boss', bubble: '✋2'}), ['À valider', 'wait']);
+  assert.deepEqual(t({st: 'daily'}), ['Au daily', 'meet']);
+  assert.deepEqual(t({st: 'sax', zone: 'boss'}), ['Au saxo', 'meet']);
+  assert.deepEqual(t({st: 'idle', zone: 'stageout'}), ['Suit la MEP', 'meet']);
+  assert.deepEqual(t({st: 'party'}), ['À la fête', 'meet']);
+  assert.deepEqual(t({st: 'coffee'}), ['Pause café', '']);
+});
+
+test('étapes en carrés : faites, en cours, à venir sur le gabarit du run le plus long du même workflow ; échec en rouge', () => {
+  const strip = (runs, t) => J(`(() => { const el = ${EL}, ce = document.createElement; document.createElement = el; const T0 = T; T = ${t};
+    try { const s = el(); stepsStrip(s, {runs: ${JSON.stringify(runs)}}); return s.children[0] ? s.children[0].innerHTML : ''; }
+    finally { document.createElement = ce; T = T0; } })()`);
+  const st = (n, s, at, d) => ({n, s, at: new Date(at).toISOString(), ms: d});
+  const long = {wf: 'w', wf_name: 'Le Bureau · revue', _s: 0, _e: 100000, status: 'Success', steps: [st('a', 'Success', 0, 1e4), st('b', 'Success', 1e4, 1e4), st('c', 'Success', 2e4, 1e4), st('d', 'Success', 3e4, 1e4)]};
+  const cur = {wf: 'w', wf_name: 'Le Bureau · revue', _s: 2e5, _e: null, _ve: Infinity, status: 'Running', steps: [st('a', 'Success', 2e5, 1e4), st('b', 'Running', 2.1e5, 0)]};
+  const h = strip([long, cur], 2.15e5);
+  assert.equal((h.match(/<i class="ok"/g) || []).length, 1);
+  assert.equal((h.match(/<i class="run"/g) || []).length, 1);
+  assert.equal((h.match(/<i class="todo"/g) || []).length, 2, 'c et d : à venir, d\'après le gabarit');
+  assert.match(h, /Le Bureau · revue · <b>1\/4 étapes<\/b>/);
+  const ko = {...long, _s: 3e5, _e: 3.3e5, status: 'Failed', steps: [st('a', 'Success', 3e5, 1e4), st('b', 'Failed', 3.1e5, 1e4)]};
+  const k = strip([long, ko], 4e5);
+  assert.match(k, /<i class="ok"[^>]*><\/i><i class="ko"[^>]*><\/i><i class="todo"/);
+  assert.equal(strip([], 1e5), '', 'sans run : rien');
+});
+
+test('stats d\'un agent en une ligne, ses 30 derniers runs en carrés', () => {
+  const h = J(`(() => { const el = ${EL}, ce = document.createElement; document.createElement = el; const T0 = T; T = 1e9;
+    try { const s = el(); runsLine(s, {runs: Array.from({length: 33}, (_, i) => ({_s: i * 1000, _e: i * 1000 + 10, status: i % 11 ? 'Success' : 'Failed', tok: 100}))}); return s.children[0].innerHTML; }
+    finally { document.createElement = ce; T = T0; } })()`);
+  assert.match(h, /33 runs · <span class="ok">30 ✓<\/span> · <span class="ko">3 ✗<\/span>/);
+  assert.equal((h.match(/<i /g) || []).length, 30);
+  assert.match(h, /les 30 derniers runs, du plus ancien au plus récent/);
+});
+
+test('liste : recherche sans accents ni majuscules ; une tuile = une case, même seule sur sa ligne', () => {
+  p.run(`WHO_Q = 'cedri'`);
+  assert.equal(J(`whoMatch({name: 'Cédric', role: 'Dev'})`), true);
+  assert.equal(J(`whoMatch({name: 'Pam', role: 'Design'})`), false);
+  p.run(`WHO_Q = ''`);
+  assert.equal(J(`whoMatch({name: 'Pam'})`), true);
+  assert.doesNotMatch(read('styles.css'), /\.tile\.o[24]|grid-column:span/, 'une tuile prend toujours une seule case');
+});
+
+test('fiches : plus de « À lancer » chez les agents, ni « Ses tickets » ni « Ses autres PR » chez les collègues, la famille dans l\'étiquette', () => {
+  assert.doesNotMatch(read('50-panel.js'), /mtBlock/);
+  assert.doesNotMatch(read('69-metiers.js'), /À lancer/);
+  assert.doesNotMatch(read('60-fiches.js'), /foldSection\(side,'tickets'|Ses autres PR ouvertes/);
+  assert.match(read('60-fiches.js'), /'Ses tickets dans le Kanban'.*openKanban\(\{who:c\.key\}\)/);
+  assert.doesNotMatch(read('32-familles.js'), /class="famk"/);
+});
+
+test('styles : jamais de défilement horizontal, 400 px dès 1600 px, la barre collée en haut, la scène de l\'appli', () => {
+  const css = read('styles.css');
+  assert.match(css, /#side\{overflow-x:hidden\}/);
+  assert.match(css, /#side \.status \.stt\{white-space:normal;/);
+  assert.match(css, /@media \(min-width:1600px\)\{\.main\{grid-template-columns:minmax\(0,1fr\) 400px\}\}/);
+  assert.match(css, /#side \.sidenav\{position:sticky;/);
+  assert.match(css, /\.scene\{position:relative;height:128px;/);
+  assert.match(css, /#side \.roster\.tiles\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.equal(J('SCENE_WALL').slice(0, 30), 'data:image/png;base64,iVBORw0K'); // le mur de poche/decor/sol.png
+  assert.equal(J('SCENE_WALL').slice(22), fs.readFileSync(path.join(__dirname, '..', 'poche', 'decor', 'sol.png')).toString('base64'));
+});
