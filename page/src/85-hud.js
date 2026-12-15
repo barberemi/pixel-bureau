@@ -325,7 +325,7 @@ function hudKey(e){
     if(HUD.menu)hudMenuSet(false);
     else if(HUD.panel)hudClose();
     else if(!HUD.collapsed.has('toi'))hudCollapse('toi',true);
-    else if(HUD.fiche){if(SEL_BACK.length&&HUD.fiche!=='sprint'){goBack();if(sel==null)hudFiche(null);}else hudFiche(null);}
+    else if(HUD.fiche){if(SEL_BACK[SEL_BACK.length-1]!=null&&HUD.fiche!=='sprint'){goBack();if(sel==null)hudFiche(null);}else hudFiche(null);}
     else{HUD.menuSel='reprendre';hudMenuSet(true);}
     return;}
   if(e.key==='/'&&HUD.panels.recherche&&!HUD.menu){e.preventDefault();e.stopImmediatePropagation();hudOpen('recherche');return;} // sinon la fenêtre ⌘K (64-search.js)

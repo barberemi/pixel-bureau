@@ -188,3 +188,13 @@ test('L\'Œil depuis une tuile ou un lien (immB.fiche) : sa fenêtre aussi', () 
   assert.equal(J('HUD.panel'), 'oeil');
   assert.equal(J('HUD.fiche'), null);
 });
+
+test('« ‹ Toute l\'équipe » d\'une fiche, au RDC sous le HUD : le panneau L\'équipe s\'ouvre (la liste de la page classique n\'y est pas)', () => {
+  const js = fs.readFileSync(path.join(SRC, '50-panel.js'), 'utf8');
+  assert.match(js, /function goBack\(\)\{\n  if\(SEL_BACK\[SEL_BACK\.length-1\]==null&&!FLOOR&&typeof hudOn==='function'&&hudOn\(\)\)\{SEL_BACK=\[\];hudFiche\(null\);hudOpen\('equipe'\);return;\}/);
+});
+
+test('Échap sur une fiche sans historique, sous le HUD : le tiroir se ferme, sans ouvrir L\'équipe', () => {
+  const js = fs.readFileSync(path.join(SRC, '50-panel.js'), 'utf8');
+  assert.match(js, /if\(hudOn\(\)&&!FLOOR&&SEL_BACK\[SEL_BACK\.length-1\]==null\)\{hudFiche\(null\);return;\}[^\n]*\n  goBack\(\);\n\},true\);/);
+});
