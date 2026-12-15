@@ -17,7 +17,7 @@
 .heq-tab:hover{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--hud-line)}
 .heq-tab.on{background:var(--hud-hi);box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
 .heq-tab.z{opacity:.45}
-.heq-sec{display:flex;align-items:center;gap:10px;margin:2px 0 10px;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--warn);text-shadow:1px 1px 0 #000}
+.heq-sec{display:flex;align-items:center;gap:10px;margin:2px 0 10px;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--ink)}
 .heq-sec::after{content:'';flex:1;height:3px;background:var(--hud-line)}
 .heq-sec b{font-weight:400;background:#000;color:var(--paper);padding:2px 6px;text-shadow:none}
 .heq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:14px 12px;margin:0 0 20px;padding-top:6px}

@@ -10,7 +10,7 @@
 .rc-top{display:flex;align-items:center;gap:16px;padding:12px 14px;border:3px solid #000;box-shadow:3px 3px 0 #000;background:linear-gradient(90deg,var(--hud-rc-sun),var(--hud-3) 70%)}
 .rc-top .sun{font:400 34px/1 var(--font-ui);filter:drop-shadow(0 0 6px var(--warn))}
 .rc-tt{min-width:0}
-.rc-top h4{margin:0;font:400 20px/1.15 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:2px;color:var(--warn);text-shadow:3px 3px 0 #000}
+.rc-top h4{margin:0;font:400 20px/1.15 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:2px;color:var(--ink)} /* sur le fond clair du bandeau : l'encre, sans ombre (l'ambre ombré de noir se lisait mal) */
 .rc-top small{display:block;color:var(--ink);font-size:var(--fs-panel);margin-top:3px}
 .rc-top .stars{margin-left:auto;display:flex;gap:4px;font:400 30px/1 var(--font-ui);flex:none}
 .rc-top .stars i{font-style:normal;filter:drop-shadow(2px 2px 0 #000)}.rc-top .stars i.off{filter:grayscale(1) brightness(.4)}
