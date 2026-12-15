@@ -238,7 +238,7 @@ HUD.panels.live={title:'Données en direct',icon:'📡',render(body){hudLiveFill
 function hudMenuSet(v){HUD.menu=v;if(v){HUD.menuSel=HUD.menuSel||'reprendre';}hudRender();
   if(v)document.querySelector('#hb-pause .hb-o.on')?.focus({preventScroll:true});}
 function hudMenuItems(){
-  return [['reprendre','Reprendre','Échap'],...(oeilOn()?[['oeil','👁 L\'Œil','O']]:[]),['recap','☀ Récap du matin','R'],['scenes','🎬 Scènes','S'],
+  return [['reprendre','Reprendre','Échap'],['recap','☀ Récap du matin','R'],['scenes','🎬 Scènes','S'],
     ['options','⚙ Options',''],['aide','❔ Aide','Légende · le plan'],['tv','📺 Mode TV','T']];
 }
 function oeilOn(){try{return !!OEIR;}catch(e){return false;}}

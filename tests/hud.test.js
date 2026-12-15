@@ -58,7 +58,7 @@ test('la carte des étages : les étages installés, l\'étage courant marqué, 
   assert.match(h, /data-unfold="map"/, 'repliée : une pastille');
 });
 
-test('la barre d\'actions : six boutons et leurs touches ; L\'Œil, Récap, Scènes passent par le menu', () => {
+test('la barre d\'actions : six boutons et leurs touches ; Récap et Scènes passent par le menu, L\'Œil par O et sa tour', () => {
   const {J} = page();
   const h = J('hudBar(hudData())');
   assert.deepEqual([...h.matchAll(/data-open="(\w+)"/g)].map(m => m[1]), ['fil', 'etages', 'kanban', 'equipe', 'temps', 'menu']);
@@ -66,6 +66,7 @@ test('la barre d\'actions : six boutons et leurs touches ; L\'Œil, Récap, Scè
   assert.doesNotMatch(h, /<button/, 'des div role=button : la police pixel automatique retirerait les émojis');
   const m = J('hudMenuItems().map(x => x[0])');
   for (const k of ['reprendre', 'recap', 'scenes', 'options', 'aide', 'tv']) assert.ok(m.includes(k), k);
+  assert.ok(!m.includes('oeil'), 'L\'Œil n\'est plus au menu : touche O, sa tour au plan et dans l\'Équipe');
 });
 
 test('immB.register : un panneau rendu dans le panneau central ; action() ouvre une vue sans panneau', () => {

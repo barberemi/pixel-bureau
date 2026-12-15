@@ -1,4 +1,4 @@
-// ---------- HUD · L'Œil (👁, O ; dans le menu pause quand la tour existe) : la tour à gauche, ses parchemins à droite ----------
+// ---------- HUD · L'Œil (👁, O ; un clic sur sa tour, au plan ou dans l'Équipe) : la tour à gauche, ses parchemins à droite ----------
 // La tour (oeFace, 69-oeil.js) en grand sur sa lave, ce qui t'attend et un compte par section (OE_SECS) ; à droite la fiche
 // de l'Œil telle quelle (renderOeil), boutons Kronn compris (Corriger, Faire relire, Remettre à jour, ↻ Revoir).
 // hud-oeil.css. Le panneau suit le relevé, sauf pendant une carte Kronn ouverte depuis lui.

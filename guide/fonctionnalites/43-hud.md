@@ -27,7 +27,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 - **📋 Le Mur Kanban (K)** : les colonnes du board, un onglet par personne (et « Non assigné »), une carte par ticket (clé, points, composant, titre, portrait, sa PR colorée selon la revue, « ↺ Réouvert ») ; Déployé replié en bande. Un clic ouvre la fiche du ticket dans le Mur, avec ◀ ▶ et « Lancer un workflow ».
 - **👥 L'équipe (Q)** : en tuiles (familles, mises en avant sur le plan avec leurs noms comme dans le panneau ; états comptés : au travail, t'attend, en panne, en réunion, absents) puis « Le bureau » (l'Œil, le Balrog, le Nazgûl, le canard, les services, le courrier, les post-it des crons, la paie, le plateau TV, l'employé du sprint, le Support) ; ou en « Qui fait quoi ». Un clic ouvre la fiche.
 - **⏪ Le temps (H)** : une barre de replay au-dessus de la barre d'actions : Direct, Rejouer, ±15 min, vitesse, loupe, la frise de la journée à glisser ou cliquer, ses moments forts (mises en prod, réouvertures, tes validations, pannes) et « ⏭ Moment fort ».
-- **👁 L'Œil (O)**, **☀ le Récap (R)** et **🎬 les Scènes (S)**, depuis le menu pause (L'Œil aussi d'un clic sur sa tour, au plan ou dans l'Équipe) : la tour et ses parchemins (avec leurs boutons Corriger, Faire relire…), l'écran de fin de journée (compteurs, moments forts, ce qui reste à faire, chaque ligne menant où elle se règle), la galerie des scènes à jouer.
+- **👁 L'Œil (O, ou un clic sur sa tour, au plan ou dans l'Équipe)**, **☀ le Récap (R)** et **🎬 les Scènes (S)**, ces deux-là aussi depuis le menu pause : la tour et ses parchemins (avec leurs boutons Corriger, Faire relire…), l'écran de fin de journée (compteurs, moments forts, ce qui reste à faire, chaque ligne menant où elle se règle), la galerie des scènes à jouer.
 - **🔍 Chercher (/)** : une palette qui descend sur le bureau assombri : tickets, PR, tickets des étages, personnes, agents, pages Kronn, « Aller à un étage » ; ↑ ↓, Tab pour le groupe suivant, Entrée ouvre, ⇧ Entrée montre sur le plan. ⌘K garde la fenêtre classique.
 - **🎨 Le thème** : le thème de la page (Darkmode, Newsroom, ceux du pack) et le décor de saison (selon la date, forcé, ou aucun), avec un aperçu et sa palette ; un second clic ou « Appliquer » le pose.
 
@@ -59,7 +59,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 | --- | --- |
 | ![Données en direct](../img/hud-live.png) | ![Menu pause et options](../img/hud-menu.png) |
 
-**Le menu pause** (Échap quand rien n'est ouvert, ou ☰) : Reprendre, L'Œil (O, s'il y a une tour), le Récap du matin (R), les Scènes (S), les Options (thème, loupe, noms sur le plan, mode TV), l'Aide (la légende, « Comment lire le plan » et toutes les touches) et le Mode TV (T). ↑ ↓ pour choisir, Entrée pour valider.
+**Le menu pause** (Échap quand rien n'est ouvert, ou ☰) : Reprendre, le Récap du matin (R), les Scènes (S), les Options (thème, loupe, noms sur le plan, mode TV), l'Aide (la légende, « Comment lire le plan » et toutes les touches) et le Mode TV (T). ↑ ↓ pour choisir, Entrée pour valider.
 
 **Le mode TV** (T, ou l'adresse `?tv=1` de l'écran mural) reste l'[écran d'open space](06-mode-tv.md) ; T ou Échap rend le HUD.
 
