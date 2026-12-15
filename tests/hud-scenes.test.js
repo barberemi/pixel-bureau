@@ -46,3 +46,14 @@ test('« ▶ Jouer » ferme le panneau et lance la démonstration ; une scène i
   assert.equal(J('SCENE_DEMO'), null);
   assert.match(J('scHtml(SC_LIST)'), /🔒 Indisponible[\s\S]*|manque/);
 });
+
+test('le panneau suit l\'étage : ouvert, un changement d\'étage le refait avec les scènes du nouvel étage', () => {
+  const {p, J} = page();
+  assert.equal(J('HUD.panels.scenes.floor'), true);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', '85-hud.js'), 'utf8');
+  assert.match(src, /function hudFloorChanged\(\)\{[\s\S]*?def\.floor&&def\.render[\s\S]*?def\.render\(b,immB\)/);
+  p.run(`CFG.atelier = true; ATELIER = atelierDemo(); FLOOR = 0; HUD.panels.scenes.render(BODY, immB); var rdc = BODY.innerHTML;
+    FLOOR = 1; HUD.panels.scenes.render(BODY, immB);`);
+  assert.match(J('rdc'), /du RDC/);
+  assert.match(J('BODY.innerHTML'), /du 1er étage/);
+});

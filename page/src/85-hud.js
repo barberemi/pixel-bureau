@@ -183,7 +183,10 @@ function hudFiche(key){
 let HUD_SELECTING=false;
 // setFloor (68-atelier.js) : le HUD suit tout de suite ; le panneau de l'étage d'avant n'a plus lieu d'être
 var HUD_LIVE=false; // var : lu par setFloor avant même que ce fichier soit joué (démarrage)
-function hudFloorChanged(){if(!HUD_LIVE||!hudOn())return;if(HUD.fiche==='floor'&&!FLOOR)hudFiche(null);else hudRender();}
+function hudFloorChanged(){if(!HUD_LIVE||!hudOn())return;
+  const def=HUD.panel&&HUD.panels[HUD.panel]; // un panneau propre à l'étage (floor:true, les scènes) suit l'étage affiché
+  if(def&&def.floor&&def.render){const p=hudPanelEl(), b=p.querySelector('.immb-pbody');b.innerHTML='';b.scrollTop=0;def.render(b,immB);pixHtml(p);}
+  if(HUD.fiche==='floor'&&!FLOOR)hudFiche(null);else hudRender();}
 // le clic tombe-t-il sur une zone cliquable de l'étage (bureau, agent, table, casier…) ? Recliquer ce qui est choisi ne
 // change pas la fiche, mais ce n'est pas un clic dans le vide
 function hudFloorHit(e){

@@ -95,8 +95,8 @@ const PIX_ICONS={
     '............','............','..gggggg....','.kkkkkkkkk..','.krrrrrrkcck','.krrrrrrkcck','.krWWrrrrrrk','.kRRRRRRRRRk','.kkkkkkkkkkk','..kGGk..kGGk','..kGGk..kGGk','...kk....kk.'],
   '☕':[ // pause
     '............','...g..g.....','...g..g.....','....g..g....','............','.kkkkkkkk...','.kwwwwwwkkk.','.kTTTTTTk.k.','.kTTTTTTkkk.','.kTTTTTTk...','..kkkkkk....','.kkkkkkkkk..'],
-  '🧹':[ // ménage, nettoyage
-    '.........kk.','........kTk.','.......kTk..','......kTk...','.....kTk....','....kTk.....','..kkkkkk....','.kyyOyyk....','kyyOyyOyk...','kyOyyOyyk...','kyyOyyOk....','.kkkkkk.....'],
+  '🧹':[ // ménage, nettoyage : un balai, manche en bois, lien rouge, paille en éventail
+    '.........kk.','........kTTk','.......kTTk.','......kTTk..','.....kTTk...','....kTTk....','...kkkkk....','..krrrrrk...','.kyOyOyOyk..','.kyOyOyOyk..','kyOyOyOyOyk.','kkkkkkkkkkk.'],
   '⚙':[ // réglages, agents
     '....kkkk....','.kk.kggk.kk.','.kgkggggkgk.','..kggkkggk..','kkggk..kggkk','kgggk..kgggk','kgggk..kgggk','kkggk..kggkk','..kggkkggk..','.kgkggggkgk.','.kk.kggk.kk.','....kkkk....'],
   '⚠':[ // attention

@@ -22,7 +22,7 @@ function scHtml(L){
     `<div class="sc-foot">Les scènes ${scWhere()} · ▶ Jouer la montre sur le plan, accélérée, puis la journée revient telle quelle · <kbd>S</kbd> ferme</div>`;
 }
 function scPlay(i){const x=SC_LIST[i];if(!x||!x.ok)return false;immB.close();demoStart(x);return true;}
-immB.register('scenes',{title:'Les scènes',icon:'🎬',render(body){
+immB.register('scenes',{title:'Les scènes',icon:'🎬',floor:true,render(body){ // floor : refait à chaque changement d'étage (85-hud.js)
   SC_LIST=(()=>{try{return galleryScenes();}catch(e){return [];}})();
   body.innerHTML=scHtml(SC_LIST);
   body.onclick=ev=>{
