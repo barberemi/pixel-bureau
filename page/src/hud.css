@@ -222,6 +222,9 @@ body.immb-d .hb-col.r .hb-w.feed,body.immb-d .hb-col.r .hb-w.map{visibility:hidd
 .hb-aide .lh-grid h3{margin:0 0 4px;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--warn)}
 .hb-aide .lh-grid p{margin:0 0 5px}
 
+/* la démonstration d'une scène (#demoban, 46-gallery.js) : sous la barre de l'heure, pas dessous */
+body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
+
 /* mode TV (body.tv) : l'écran mural reste celui de 75-tv.js (son bouton Quitter ou T rend le HUD) */
 
 /* téléphone : le plan zoomé, les fenêtres en haut, la barre d'actions sur une rangée de six */
@@ -236,6 +239,7 @@ body.immb-d .hb-col.r .hb-w.feed,body.immb-d .hb-col.r .hb-w.map{visibility:hidd
   .hb-col.r .hb-w.map{display:none}
   .hb-w.feed .hb-t.fade{display:none}
   .hb-top{top:auto;bottom:84px;left:8px;transform:none;padding:3px 6px 3px 10px;gap:6px}.hb-top .clk{font-size:16px}.hb-top .hb-fln{display:none}.hb-fr .t{display:none}
+  body.immb:not(.tv) .demo-ban{top:112px;max-width:calc(100vw - 16px)} /* sous la fiche compacte */
   .hb-hot{left:8px;right:8px;transform:none;bottom:8px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px}
   .hb-k{min-width:0;padding:6px 2px}.hb-k kbd{display:none}
   #immb-panel{width:calc(100vw - 16px);height:calc(100vh - 110px);top:8px;transform:translateX(-50%)}
