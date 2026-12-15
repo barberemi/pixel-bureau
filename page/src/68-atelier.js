@@ -1053,6 +1053,7 @@ const atOpen=()=>officeOpen(T);
 // partout, le nom tiré de ETAGES (audit UX 4.2) ; seulement quand l'immeuble a plusieurs étages
 function floorTitle(){
   if(floorsOn().length<2)return;
+  if(typeof hudOn==='function'&&hudOn()&&!TV)return; // le HUD dit l'étage en haut et sur sa carte : la plaque passerait sous la fiche compacte
   const e=ETAGES[FLOOR];if(e)plaque(ctx,10,6,(e.n+' · '+e.nom).toUpperCase(),e.c);
 }
 // l'heure du relevé de l'étage affiché (1er, 2e, 3e) : celle des valeurs ⏱ de ses tableaux noirs en rejeu ; '' ailleurs, et

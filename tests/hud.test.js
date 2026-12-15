@@ -169,3 +169,8 @@ test('le menu pause se rouvre plein : sa fenêtre, retirée à la fermeture, est
   assert.match(js, /getElementById\('hb-pause'\)\?\.remove\(\)/, 'la fenêtre est retirée à la fermeture');
   assert.match(js, /el\.id='hb-pause';[^\n]*HUD\.sig\.pause=null/, 'une fenêtre neuve oublie le contenu d\'avant');
 });
+
+test('la plaque de l\'étage n\'est pas dessinée sous le HUD (l\'étage est en haut et sur la carte) ; elle reste en mode TV et en ?hud=0', () => {
+  const js = fs.readFileSync(path.join(SRC, '68-atelier.js'), 'utf8');
+  assert.match(js, /function floorTitle\(\)\{[^}]*?hudOn\(\)&&!TV\)return;/);
+});
