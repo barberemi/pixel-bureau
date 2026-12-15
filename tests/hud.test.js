@@ -199,3 +199,12 @@ test('Échap sur une fiche sans historique, sous le HUD : le tiroir se ferme, sa
   const js = fs.readFileSync(path.join(SRC, '50-panel.js'), 'utf8');
   assert.match(js, /if\(hudOn\(\)&&!FLOOR&&SEL_BACK\[SEL_BACK\.length-1\]==null\)\{hudFiche\(null\);return;\}[^\n]*\n  goBack\(\);\n\},true\);/);
 });
+
+test('le haut sur une seule ligne de 41 px (ordinateur) : la fiche compacte (portrait et sprint), « À toi » à côté, l\'heure, la pastille des étages', () => {
+  const css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8');
+  const m = /@media \(min-width:601px\)\{([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('le HUD fin (ordinateur)')));
+  assert.ok(m, 'le bloc du HUD fin');
+  for (const r of [/\.hb-col\.l\{top:8px;flex-direction:row/, /\.hb-mc\{height:41px/, /\.hb-sbar\.ag,body\.immb \.hb-mc \.hb-chip:not\(\.ko\)\{display:none\}/, /\.hb-toib\{height:41px/, /\.hb-pill\{height:41px/, /\.hb-top\{top:8px/])
+    assert.match(m[1], r);
+  assert.doesNotMatch(m[1], /\.hb-hot|\.hb-k\b/, 'la barre d\'actions du bas reste la même');
+});

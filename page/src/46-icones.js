@@ -52,8 +52,8 @@ const PIX_ICONS={
     '............','............','kkkkkkkkkkkk','kooooowoooOk','.koooowoooOk','..kooowoOOk.','..kooowoOOk.','.koooowoooOk','kooooowoooOk','kkkkkkkkkkkk','............','............'],
   '📌':[ // intention épinglée
     '....kkkk....','...krrwrk...','...krrrRk...','....krRk....','...krrrRk...','..krrrrrRk..','..kkkkkkkk..','.....kk.....','.....kg.....','.....kg.....','.....k......','............'],
-  '🗺':[ // contexte
-    '............','kkkkk...kkkk','knnnkkkkknnn','knnnktttkrnn','knnnknntrWrn','knnnknntwrnn','knnnknwtkRnn','knnwkwntknnn','knwnktttknnn','knnnktttknnn','kkkkktttkkkk','....kkkkk...'],
+  '🗺':[ // contexte : bordée des deux côtés (sans trait à droite, elle paraissait coupée)
+    '............','kkkkk...kkkk','knnnkkkkknnk','knnnktttkrnk','knnnknntrWrk','knnnknntwrnk','knnnknwtkRnk','knnwkwntknnk','knwnktttknnk','knnnktttknnk','kkkkktttkkkk','....kkkkk...'],
   '🤖':[ // remplaçant
     '.....kk.....','.....rk.....','.....kk.....','.kkkkkkkkkk.','kggggggggggk','kgkkkggkkkgk','kgkcckkcckgk','kgkkkggkkkgk','kggggggggggk','kgggkkkkgggk','kGGGGGGGGGGk','.kkkkkkkkkk.'],
   '🧐':[ // critique

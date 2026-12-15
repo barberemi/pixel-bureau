@@ -125,6 +125,7 @@ function hudOpen(name){
   const def=HUD.panels[name];
   if(def&&def.action){hudClose();def.action();return;} // un panneau qui ouvre une vue de la page (fenêtre large)
   {const old=HUD.panels[HUD.panel];if(HUD.panel&&old&&old.close)old.close();} // le panneau d'avant se range (l'équipe rend #who)
+  if(typeof HQ!=='undefined'&&HQ.open&&name!=='recherche')hqClose(); // la palette Chercher (86-hud-recherche.js) se ferme : une seule fenêtre à la fois
   HUD.panel=name;HUD.menu=false;
   const p=hudPanelEl(), m=HUD_PANELS[name]||['▣',name];
   p.querySelector('.e').textContent=(def&&def.icon)||m[0];p.querySelector('h3').textContent=(def&&def.title)||m[1];p.setAttribute('aria-label',(def&&def.title)||m[1]);
@@ -235,7 +236,7 @@ function hudLiveFill(body){
 }
 HUD.panels.live={title:'Données en direct',icon:'📡',render(body){hudLiveFill(body);}};
 // ---------- le menu pause ----------
-function hudMenuSet(v){HUD.menu=v;if(v){HUD.menuSel=HUD.menuSel||'reprendre';}hudRender();
+function hudMenuSet(v){if(v&&typeof HQ!=='undefined'&&HQ.open)hqClose();HUD.menu=v;if(v){HUD.menuSel=HUD.menuSel||'reprendre';}hudRender();
   if(v)document.querySelector('#hb-pause .hb-o.on')?.focus({preventScroll:true});}
 function hudMenuItems(){
   return [['reprendre','Reprendre','Échap'],['recap','☀ Récap du matin','R'],['scenes','🎬 Scènes','S'],

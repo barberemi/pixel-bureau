@@ -4,9 +4,9 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 
 ![Le HUD à 11 h, la carte des étages dépliée](../img/hud.png)
 
-**En haut à gauche, la fiche compacte** : ton portrait, le sprint (avancement en points et jours restants, « Sprint 45 % · J-2 »), les agents en forme (« Agents 12/14 »), les mises en prod du jour (🚀) et, s'il y en a, les agents en panne (☠). Chaque morceau ouvre son détail dans le tiroir : le sprint, la fiche de paie, les mises en prod, l'agent en panne.
+**En haut, une seule ligne fine** pour cacher le moins de plan possible. À gauche, **la fiche compacte** : ton portrait et le sprint (avancement en points et jours restants, « Sprint 45 % · J-2 ») et, s'il y en a, les agents en panne (☠) ; un clic ouvre le détail du sprint ou l'agent en panne dans le tiroir. Au téléphone, elle montre aussi les agents en forme (« Agents 12/14 ») et les mises en prod du jour (🚀).
 
-**« ✋ À toi »**, dessous : le nombre de décisions qui t'attendent, tous étages (la même liste que la tuile « À toi »). Un clic la déroule ; à un étage, ce qui t'attend ici passe d'abord (« dont 1 ici »). Une ligne mène à l'étage, la décision ouverte.
+**« ✋ À toi »**, juste à côté : le nombre de décisions qui t'attendent, tous étages (la même liste que la tuile « À toi »). Un clic la déroule ; à un étage, ce qui t'attend ici passe d'abord (« dont 1 ici »). Une ligne mène à l'étage, la décision ouverte.
 
 | À un étage, « À toi » déroulé | La fiche d'un collègue en tiroir |
 | --- | --- |
@@ -28,7 +28,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 - **👥 L'équipe (Q)** : en tuiles (familles, mises en avant sur le plan avec leurs noms comme dans le panneau ; états comptés : au travail, t'attend, en panne, en réunion, absents) puis « Le bureau » (l'Œil, le Balrog, le Nazgûl, le canard, les services, le courrier, les post-it des crons, la paie, le plateau TV, l'employé du sprint, le Support) ; ou en « Qui fait quoi ». Un clic ouvre la fiche.
 - **⏪ Le temps (H)** : une barre de replay au-dessus de la barre d'actions : Direct, Rejouer, ±15 min, vitesse, loupe, la frise de la journée à glisser ou cliquer, ses moments forts (mises en prod, réouvertures, tes validations, pannes) et « ⏭ Moment fort ».
 - **👁 L'Œil (O, ou un clic sur sa tour, au plan ou dans l'Équipe)**, **☀ le Récap (R)** et **🎬 les Scènes (S)**, ces deux-là aussi depuis le menu pause : la tour et ses parchemins (avec leurs boutons Corriger, Faire relire…), l'écran de fin de journée (compteurs, moments forts, ce qui reste à faire, chaque ligne menant où elle se règle), la galerie des scènes à jouer.
-- **🔍 Chercher (/)** : une palette qui descend sur le bureau assombri : tickets, PR, tickets des étages, personnes, agents, pages Kronn, « Aller à un étage » ; ↑ ↓, Tab pour le groupe suivant, Entrée ouvre, ⇧ Entrée montre sur le plan. ⌘K garde la fenêtre classique.
+- **🔍 Chercher (/)** : une palette qui descend sur le bureau assombri : tickets, PR, tickets des étages, personnes, agents, pages Kronn, « Aller à un étage » ; ↑ ↓, Tab pour le groupe suivant, Entrée ouvre, ⇧ Entrée montre sur le plan. ⌘K garde la fenêtre classique. Une seule fenêtre à la fois : Chercher ferme le panneau ouvert, et un panneau ou le menu ferment Chercher.
 - **🎨 Le thème** : le thème de la page (Darkmode, Newsroom, ceux du pack) et le décor de saison (selon la date, forcé, ou aucun), avec un aperçu et sa palette ; un second clic ou « Appliquer » le pose.
 
 | Fil | Étages |

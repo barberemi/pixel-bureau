@@ -106,6 +106,7 @@ function hqOpenRecent(x){
 }
 function hqOpen(){
   if(TV||document.querySelector('.bp-modal'))return;
+  if(HUD.menu)hudMenuSet(false);if(HUD.panel)hudClose(); // une seule fenêtre à la fois : le panneau ouvert ou le menu se ferment
   HQ.open=true;HQ.tab='Tout';HQ.i=0;
   let bg=document.getElementById('immb-qbg');
   if(!bg){bg=document.createElement('div');bg.id='immb-qbg';bg.addEventListener('click',hqClose);document.body.appendChild(bg);}

@@ -81,3 +81,11 @@ test('rien trouvé : la phrase, et les étages restent là', () => withDom(page,
   assert.equal(J('SR_ROWS.length'), 0);
   run('hqClose()');
 }));
+
+test('une seule fenêtre à la fois : Chercher ferme le panneau ouvert et le menu ; un panneau ou le menu ferment Chercher', () => {
+  const fs = require('fs'), path = require('path'), SRC = path.join(__dirname, '..', 'page', 'src');
+  const q = fs.readFileSync(path.join(SRC, '86-hud-recherche.js'), 'utf8'), h = fs.readFileSync(path.join(SRC, '85-hud.js'), 'utf8');
+  assert.match(q, /function hqOpen\(\)\{[^]*?if\(HUD\.menu\)hudMenuSet\(false\);if\(HUD\.panel\)hudClose\(\);/);
+  assert.match(h, /HQ\.open&&name!=='recherche'\)hqClose\(\);/);
+  assert.match(h, /function hudMenuSet\(v\)\{if\(v&&typeof HQ!=='undefined'&&HQ\.open\)hqClose\(\);/);
+});
