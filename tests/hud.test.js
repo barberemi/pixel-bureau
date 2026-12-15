@@ -157,3 +157,9 @@ test('contraste : sur l\'ambre, le rouge ou le vert du thème, le texte suit le 
   assert.equal(J('hudInk("#4cc27c")'), '#000', 'le vert vif du plan : texte noir');
   assert.equal(J('hudInk("rouge ?")'), '#000', 'couleur illisible : noir par défaut');
 });
+
+test('le détail du sprint occupe seul le tiroir : la fiche d\'avant (#side) y est masquée par une classe, pas un style écrasé par le CSS', () => {
+  const css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8'), js = fs.readFileSync(path.join(SRC, '85-hud.js'), 'utf8');
+  assert.match(css, /#immb-drawer #side\.hud-off\{display:none!important\}/);
+  assert.doesNotMatch(js, /side\.style\.display/);
+});

@@ -158,9 +158,11 @@ body.immb-p .hb-col.r .hb-w.feed{visibility:hidden}
 .immb-dh h3{margin:0;flex:1;min-width:0;font:400 13px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .immb-dbody{flex:1;min-height:0;overflow:auto;overflow-x:hidden}
 #immb-drawer .sidefold-btn{display:none}
+#immb-drawer #side.hud-off{display:none!important}
 #immb-drawer #side{position:static!important;display:block!important;max-height:none!important;height:auto!important;overflow:visible!important;border:0!important;box-shadow:none!important;margin:0!important;width:auto!important;top:auto!important}
 #immb-drawer .immb-alt{padding:14px}
 #immb-drawer .immb-alt .dash{margin:0 0 12px;min-height:0}
+#immb-drawer .immb-alt .cap span[style]{color:var(--ink)!important;font-weight:600} /* la couleur vive du plan (CAT_COLOR) se lit mal sur un panneau clair : la barre garde les couleurs */
 body.immb-d .hb-col.r .hb-w.feed,body.immb-d .hb-col.r .hb-w.map{visibility:hidden}
 
 /* Données en direct (panneau central) : la fraîcheur de chaque source, ↻ Relancer, le diagnostic */

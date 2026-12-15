@@ -26,7 +26,7 @@
 .heq-c .pf{width:68px;height:68px;image-rendering:pixelated;background:radial-gradient(var(--hud-hi),var(--hud-3) 70%);border:3px solid #000;box-shadow:2px 2px 0 #000;display:flex;align-items:center;justify-content:center;font:400 34px/1 var(--font-ui);overflow:hidden;box-sizing:border-box}
 .heq-c .pf canvas{width:100%;height:100%;image-rendering:pixelated}
 .heq-c .nm{font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.heq-c .rl{font-size:var(--fs-meta);color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heq-c .rl{font-size:var(--fs-meta);color:color-mix(in srgb,var(--muted) 55%,var(--ink));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .heq-c .sctag{right:-7px;top:-11px;font:400 9px/1.2 'BureauLabel',var(--font-mono);padding:2px 5px;border-width:2px;box-shadow:2px 2px 0 #000;transform:rotate(4deg);z-index:2;max-width:calc(100% + 4px);overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .heq-c .tk{font:400 9px/1.3 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:2px 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
 .heq-c .tk.none{background:transparent;color:var(--muted)}
@@ -56,3 +56,5 @@
   .heq-c .pf{width:56px;height:56px}
   .heq-who .who-grid{grid-template-columns:minmax(0,1fr)}
 }
+/* « Qui fait quoi » dans le panneau : sur une carte teintée (t'attend, en panne), le gris descendait sous 4,5:1 en Newsroom */
+#immb-panel .wc.attn .ws,#immb-panel .wc.attn .wsub{color:color-mix(in srgb,var(--muted) 55%,var(--ink))}

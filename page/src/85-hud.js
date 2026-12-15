@@ -165,11 +165,11 @@ function hudFiche(key){
     if(sel!=null){sel=null;SEL_BACK=[];renderSide(true);}
     if(HUD.mapAuto){HUD.mapAuto=false;hudCollapse('map',false);}hudRender();return;}
   if(side&&side.parentElement!==db)db.appendChild(side);
-  db.querySelector('.immb-alt')?.remove();if(side)side.style.display='';
+  db.querySelector('.immb-alt')?.remove();if(side)side.classList.remove('hud-off');
   HUD.fiche=key;
   if(key==='floor'){sel=null;SEL_BACK=[];SIDE_FOLDED=false;renderSide(true);}
   else if(key==='sprint'){
-    if(side)side.style.display='none';
+    if(side)side.classList.add('hud-off'); // le détail du sprint seul (pas la fiche d'avant dessous)
     try{renderKpis();}catch(e){}
     const t=document.querySelector('#kpis .dash.sprint'), alt=document.createElement('div');alt.className='immb-alt';
     alt.innerHTML=(t?t.outerHTML.replace(/ (?:tabindex|role|data-open|aria-[\w-]+)="[^"]*"/g,''):'<p>Pas de sprint en cours.</p>')+'<button type="button" class="tk-go big" data-act="kanban">📋 Le Mur Kanban du sprint</button>';
@@ -198,7 +198,7 @@ function hudSelected(k){
   if(k==null){if(HUD.fiche&&HUD.fiche!=='floor')hudFiche(null);return;}
   if(HUD.panel&&HUD.panels[HUD.panel]&&!HUD.panels[HUD.panel].keep)hudClose(); // la fiche passe devant le panneau
   HUD.fiche=k;const d=hudDrawerEl(), side=document.getElementById('side'), db=d.querySelector('.immb-dbody');
-  if(side&&side.parentElement!==db)db.appendChild(side);db.querySelector('.immb-alt')?.remove();if(side)side.style.display='';
+  if(side&&side.parentElement!==db)db.appendChild(side);db.querySelector('.immb-alt')?.remove();if(side)side.classList.remove('hud-off');
   d.classList.add('on');document.body.classList.add('immb-d');
   if(!HUD.collapsed.has('map')){HUD.mapAuto=true;hudCollapse('map',true);}
   hudDrawerTitle();hudRender();
