@@ -18,7 +18,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 
 **Les notifications**, en bas à droite, deux au plus : ce qui t'attend (« Pour toi », reste jusqu'à ce que tu cliques ×) et le dernier événement du fil, qui s'efface en 9 s.
 
-**La barre d'actions**, en bas : 📰 Fil (F), 🗺 Étages (E), 📋 Kanban (K), 👥 Équipe (Q), ⏪ Temps (H), ☰ Menu (Échap). Un bouton ouvre son panneau au centre, par-dessus le plan assombri ; un second clic, × ou Échap le ferme.
+**La barre d'actions**, en bas : 📰 Fil (F), 🗺 Étages (E), 📋 Kanban (K), 👥 Équipe (Q), ⏪ Temps (H), ☰ Menu (Échap). Un bouton ouvre son panneau au centre, par-dessus le plan assombri ; un second clic, ×, Échap ou un clic à côté le ferme (la barre du temps reste ouverte quand on clique sur le plan : Échap ou H la ferment). Un clic à côté replie aussi la liste « À toi ».
 
 ## Les panneaux
 

@@ -123,3 +123,23 @@ test('le HUD est branché : select() prévient le tiroir, le démarrage l\'insta
   assert.match(read('85-hud.js'), /\[\?&\]hud=0\\b/);
   assert.match(read('50-panel.js'), /if\(hudOn\(\)&&\(HUD\.panel\|\|HUD\.menu\)\)return;/);
 });
+
+test('un clic à côté ferme le panneau central (sauf la barre du temps) et replie « À toi » ; Échap replie aussi « À toi »', () => {
+  const {p, J} = page();
+  p.run(`KM_OPEN = null; TV = false;
+    var ev = inside => ({target: {isConnected: true, closest: s => inside && s.includes(inside) ? {} : null}, stopped: 0, preventDefault(){}, stopPropagation(){ this.stopped++; }});
+    immB.register('essai', {render(){}}); immB.register('barre', {keep: true, render(){}});`);
+  p.run(`hudOpen('essai'); var e1 = ev(null); hudOutside(e1);`);
+  assert.equal(J('HUD.panel'), null, 'clic sur le plan : fermé');
+  assert.equal(J('e1.stopped'), 1, 'le clic ne choisit rien sur le plan');
+  p.run(`hudOpen('essai'); hudOutside(ev('#immb-panel'));`);
+  assert.equal(J('HUD.panel'), 'essai', 'clic dans le panneau : il reste');
+  p.run(`hudOpen('barre'); hudOutside(ev(null));`);
+  assert.equal(J('HUD.panel'), 'barre', 'la barre du temps reste en regardant le plan');
+  p.run(`hudClose(); hudCollapse('toi', false); hudOutside(ev(null));`);
+  assert.equal(J('HUD.collapsed.has("toi")'), true);
+  p.run(`hudCollapse('toi', false); document.querySelector = () => null; LOUPE.cur = null; HYPER = null;
+    hudKey({key: 'Escape', target: {closest: () => null}, defaultPrevented: false, preventDefault(){}, stopImmediatePropagation(){}});`);
+  assert.equal(J('HUD.collapsed.has("toi")'), true, 'Échap replie la liste');
+  assert.equal(J('HUD.menu'), false, 'sans ouvrir le menu pour autant');
+});

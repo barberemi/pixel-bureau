@@ -275,6 +275,16 @@ function hudClick(e){
   else return;
   e.preventDefault();e.stopPropagation();
 }
+// un clic à côté : le panneau central se ferme (le clic s'arrête là, il ne choisit rien sur le plan), sauf la barre du
+// temps (keep : on la garde en regardant le plan) ; la liste « À toi » dépliée se replie
+const HUD_INSIDE='#immb-panel,.hb-hot,.hb-top,.hb-col,#immb-drawer,.hb-pause,#immb-q,#immb-qbg,.bp-modal,.bp-backdrop';
+function hudOutside(e){
+  if(!hudOn()||TV||KM_OPEN)return;
+  const t=e.target;if(!t||!t.isConnected||!t.closest)return; // un élément redessiné pendant le clic : il était dedans
+  if(!HUD.collapsed.has('toi')&&!t.closest('.hb-w.toi'))hudCollapse('toi',true);
+  const def=HUD.panel&&HUD.panels[HUD.panel];
+  if(HUD.panel&&!(def&&def.keep)&&!t.closest(HUD_INSIDE)){e.preventDefault();e.stopPropagation();hudClose();}
+}
 function hudKey(e){
   if(!hudOn()||e.defaultPrevented)return;
   if(e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))return;
@@ -290,6 +300,7 @@ function hudKey(e){
     e.preventDefault();e.stopImmediatePropagation();
     if(HUD.menu)hudMenuSet(false);
     else if(HUD.panel)hudClose();
+    else if(!HUD.collapsed.has('toi'))hudCollapse('toi',true);
     else if(HUD.fiche){if(SEL_BACK.length&&HUD.fiche!=='sprint'){goBack();if(sel==null)hudFiche(null);}else hudFiche(null);}
     else{HUD.menuSel='reprendre';hudMenuSet(true);}
     return;}
@@ -303,9 +314,11 @@ function hudInit(){
   document.body.classList.add('immb');
   hudPanelEl();hudDrawerEl();
   document.addEventListener('click',hudClick,true);
+  document.addEventListener('click',hudOutside,true);
   addEventListener('keydown',hudKey,true);
-  // aux étages, un clic sur le plan choisit un bureau, un agent, une table (sans select) : le panneau de l'étage s'ouvre
-  document.getElementById('cv')?.addEventListener('click',()=>{if(hudOn()&&!TV&&FLOOR&&!HUD.fiche&&hudFloorPick())hudFiche('floor');});
+  // aux étages, un clic sur le plan choisit un bureau, un agent, une table (sans select) : le panneau de l'étage s'ouvre ;
+  document.getElementById('cv')?.addEventListener('click',()=>{if(!hudOn()||TV||!FLOOR)return;
+    if(hudFloorPick()){if(!HUD.fiche)hudFiche('floor');}else if(HUD.fiche==='floor'&&!document.querySelector('.bp-modal'))hudFiche(null);}); // un clic dans le vide le referme
   hudRender();
 }
 // l'API des panneaux (86-hud-*.js) : immB.register(nom, {title, icon, cls, render(body, api), close(), action(), keep})
