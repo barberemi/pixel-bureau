@@ -11,10 +11,13 @@ const HEQ_TABS=[[null,'Tout','var(--muted)'],['work','Au travail','var(--ok)'],[
 const heqTag=c=>sceneTag(c,c._st||stateAt(c,T));
 const heqSt=c=>{const k=heqTag(c)[1];return k==='tele'?'work':k||'';};
 const heqPf=c=>{try{return portraitUrl(c)||'';}catch(e){return '';}};
+// l'Œil : sa tour et son œil (oeFace, 69-oeil.js, 60 × 90), entière au milieu d'une toile carrée ; null sans tour
+function heqOeil(){const f=oeFace();if(!f)return null;const c=document.createElement('canvas');c.width=c.height=90;
+  const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(f,15,0);return c;}
 // « Le bureau » : les objets et lieux du plan, avec leur état [texte, classe sctag] ; cv : leur portrait en toile
 function heqObjects(){
   const o=[], on=oeilOn(), all=on?oeRound(T):[];
-  if(on)o.push({k:'oeil',n:'L\'Œil',r:'Gardien de tes PR',ico:'👁',bg:'lave',tag:all.length?[all.length+' pour toi','wait']:['Calme','']});
+  if(on)o.push({k:'oeil',n:'L\'Œil',r:'Gardien de tes PR',cv:heqOeil,ico:'👁',bg:'lave',tag:all.length?[all.length+' pour toi','wait']:['Calme','']});
   if(BAL_CFG){const b=balStatus(T);o.push({k:'balrog',n:'Le Balrog',r:'Gardien des jetons',cv:()=>balPortrait(64),bg:'lave',tag:b.out?['Plus de jetons','err']:['Dans sa faille','abs']});}
   if(on){const z=nazStatus();o.push({k:'nazgul',n:'Le Nazgûl',r:'Messager de l\'Œil',cv:()=>nazPortrait(64,true),tag:z.fly?['En vol','work']:[z.txt,'']});}
   o.push({k:'duck',n:'Le canard',r:'Il écoute',cv:()=>duckFace(64),ico:'🦆',bg:'mare',tag:['Dispo','']});

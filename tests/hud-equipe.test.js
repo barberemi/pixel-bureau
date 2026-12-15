@@ -76,3 +76,12 @@ test('choisir une famille la met en avant sur le plan, avec ses noms, comme le p
   assert.equal(J('FILTER'), null);
   assert.equal(J('NAMES'), 'hover');
 });
+
+test('équipe : la tuile de l\'Œil montre le haut de sa tour (oeFace), pas l\'émoji ; sans tour, pas de toile', () => {
+  const {p, J} = page();
+  p.run(`var o = heqObjects().find(x => x.k === 'oeil');`);
+  if (!J('!!o')) return; // pas de tour sur ce plan
+  assert.equal(J('o.cv === heqOeil'), true);
+  p.run(`var S = OEIR; OEIR = null; var none = heqOeil(); OEIR = S;`);
+  assert.equal(J('none'), null);
+});
