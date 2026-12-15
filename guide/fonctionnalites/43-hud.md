@@ -27,7 +27,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 - **📋 Le Mur Kanban (K)** : les colonnes du board, un onglet par personne (et « Non assigné »), une carte par ticket (clé, points, composant, titre, portrait, sa PR colorée selon la revue, « ↺ Réouvert ») ; Déployé replié en bande. Un clic ouvre la fiche du ticket dans le Mur, avec ◀ ▶ et « Lancer un workflow ».
 - **👥 L'équipe (Q)** : en tuiles (familles, mises en avant sur le plan avec leurs noms comme dans le panneau ; états comptés : au travail, t'attend, en panne, en réunion, absents) puis « Le bureau » (l'Œil, le Balrog, le Nazgûl, le canard, les services, le courrier, les post-it des crons, la paie, le plateau TV, l'employé du sprint, le Support) ; ou en « Qui fait quoi ». Un clic ouvre la fiche.
 - **⏪ Le temps (H)** : une barre de replay au-dessus de la barre d'actions : Direct, Rejouer, ±15 min, vitesse, loupe, la frise de la journée à glisser ou cliquer, ses moments forts (mises en prod, réouvertures, tes validations, pannes) et « ⏭ Moment fort ».
-- **👁 L'Œil (O)**, **☀ le Récap (R)** et **🎬 les Scènes (S)**, depuis le menu pause : la tour et ses parchemins (avec leurs boutons Corriger, Faire relire…), l'écran de fin de journée (compteurs, moments forts, ce qui reste à faire, chaque ligne menant où elle se règle), la galerie des scènes à jouer.
+- **👁 L'Œil (O)**, **☀ le Récap (R)** et **🎬 les Scènes (S)**, depuis le menu pause (L'Œil aussi d'un clic sur sa tour, au plan ou dans l'Équipe) : la tour et ses parchemins (avec leurs boutons Corriger, Faire relire…), l'écran de fin de journée (compteurs, moments forts, ce qui reste à faire, chaque ligne menant où elle se règle), la galerie des scènes à jouer.
 - **🔍 Chercher (/)** : une palette qui descend sur le bureau assombri : tickets, PR, tickets des étages, personnes, agents, pages Kronn, « Aller à un étage » ; ↑ ↓, Tab pour le groupe suivant, Entrée ouvre, ⇧ Entrée montre sur le plan. ⌘K garde la fenêtre classique.
 - **🎨 Le thème** : le thème de la page (Darkmode, Newsroom, ceux du pack) et le décor de saison (selon la date, forcé, ou aucun), avec un aperçu et sa palette ; un second clic ou « Appliquer » le pose.
 
@@ -51,7 +51,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 | --- | --- |
 | ![Les scènes](../img/hud-scenes.png) | ![Le thème](../img/hud-theme.png) |
 
-**Les fiches** s'ouvrent dans un tiroir à droite : un clic sur un collègue, un agent ou un objet du plan (la tour de l'Œil, le canard, une boîte aux lettres…), sur une ligne du fil ou d'un panneau. C'est la fiche de toujours, avec ses boutons (valider, relancer, lancer un workflow). Échap revient à la vue d'avant, puis ferme le tiroir. Aux étages, un clic sur un bureau, un agent ou une table ouvre le panneau de l'étage.
+**Les fiches** s'ouvrent dans un tiroir à droite : un clic sur un collègue, un agent ou un objet du plan (le canard, une boîte aux lettres…), sur une ligne du fil ou d'un panneau. C'est la fiche de toujours, avec ses boutons (valider, relancer, lancer un workflow). Échap revient à la vue d'avant, puis ferme le tiroir. Aux étages, un clic sur un bureau, un agent ou une table ouvre le panneau de l'étage.
 
 **📡 Données en direct** (clic sur la fraîcheur) : chaque source, son dernier relevé, son prochain passage, en retard ou en échec, et « ↻ Relancer » sur celles qui traînent (la carte Kronn de la relance, comme dans la [fraîcheur des données](10-fraicheur.md)) ; puis le diagnostic et l'état de l'installation.
 

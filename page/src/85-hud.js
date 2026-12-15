@@ -160,6 +160,7 @@ function hudDrawerTitle(){
 // key : clé d'un collègue, d'un agent ou d'un objet ('oeil', 'duck', 'mail:<id>'…), 'floor' (le panneau de l'étage),
 // 'sprint' (la tuile Sprint des chiffres du haut) ; null ferme le tiroir
 function hudFiche(key){
+  if(key==='oeil'&&HUD.panels.oeil){if(HUD.fiche)hudFiche(null);if(HUD.panel!=='oeil')hudOpen('oeil');return;} // une seule vue de l'Œil : sa fenêtre (O)
   const d=hudDrawerEl(), side=document.getElementById('side'), db=d.querySelector('.immb-dbody');
   if(key==null){HUD.fiche=null;d.classList.remove('on');document.body.classList.remove('immb-d');
     if(sel!=null){sel=null;SEL_BACK=[];renderSide(true);}
@@ -199,6 +200,7 @@ function hudFloorHit(e){
 function hudSelected(k){
   if(!hudOn()||HUD_SELECTING)return;
   if(k==null){if(HUD.fiche&&HUD.fiche!=='floor')hudFiche(null);return;}
+  if(k==='oeil'&&HUD.panels.oeil){if(HUD.fiche)hudFiche(null);if(HUD.panel!=='oeil')hudOpen('oeil');return;} // la tour (plan, Équipe) : sa fenêtre (O), pas un double dans le tiroir
   if(HUD.panel&&HUD.panels[HUD.panel]&&!HUD.panels[HUD.panel].keep)hudClose(); // la fiche passe devant le panneau
   HUD.fiche=k;const d=hudDrawerEl(), side=document.getElementById('side'), db=d.querySelector('.immb-dbody');
   if(side&&side.parentElement!==db)db.appendChild(side);db.querySelector('.immb-alt')?.remove();if(side)side.classList.remove('hud-off');

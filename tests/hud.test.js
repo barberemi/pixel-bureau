@@ -174,3 +174,17 @@ test('la plaque de l\'étage n\'est pas dessinée sous le HUD (l\'étage est en 
   const js = fs.readFileSync(path.join(SRC, '68-atelier.js'), 'utf8');
   assert.match(js, /function floorTitle\(\)\{[^}]*?hudOn\(\)&&!TV\)return;/);
 });
+
+test('L\'Œil n\'a qu\'une vue : choisir la tour (plan, Équipe) ouvre sa fenêtre centrale, pas le tiroir', () => {
+  const {p, J} = page();
+  p.run(`immB.register('oeil', {render(){}}); select('oeil');`);
+  assert.equal(J('HUD.panel'), 'oeil');
+  assert.equal(J('HUD.fiche'), null);
+});
+
+test('L\'Œil depuis une tuile ou un lien (immB.fiche) : sa fenêtre aussi', () => {
+  const {p, J} = page();
+  p.run(`immB.register('oeil', {render(){}}); immB.fiche('oeil');`);
+  assert.equal(J('HUD.panel'), 'oeil');
+  assert.equal(J('HUD.fiche'), null);
+});
