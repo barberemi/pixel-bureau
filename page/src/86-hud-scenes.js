@@ -17,7 +17,7 @@ function scHtml(L){
   if(SC_TAB&&!fams.includes(SC_TAB))SC_TAB=null;
   if(!L.length)return `<div class="immb-empty"><span class="e">🎬</span><b>Pas de scène ${scWhere()}</b></div>`;
   const tab=(f,lbl,n)=>hudBtn('sc-tab'+((SC_TAB||'')===f?' on':''),`${lbl}<b>${n}</b>`,`data-sct="${esc(f)}" aria-pressed="${(SC_TAB||'')===f}"`);
-  return `<div class="sc-tabs">${tab('','Toutes',L.length)}${fams.map(f=>tab(f,`${SC_FICO[f]||'🎬'} ${esc(f)}`,L.filter(x=>x.fam===f).length)).join('')}</div>`+
+  return (fams.length>1?`<div class="sc-tabs">${tab('','Toutes',L.length)}${fams.map(f=>tab(f,`${SC_FICO[f]||'🎬'} ${esc(f)}`,L.filter(x=>x.fam===f).length)).join('')}</div>`:'')+ // une seule famille (1er, 3e, -1) : pas d'onglets, « Toutes » serait la même liste
     fams.filter(f=>!SC_TAB||SC_TAB===f).map(f=>`<div class="sc-fam">${SC_FICO[f]||'🎬'} ${esc(f)}</div><div class="sc-grid">${L.map((x,i)=>x.fam===f?scCard(x,i):'').join('')}</div>`).join('')+
     `<div class="sc-foot">Les scènes ${scWhere()} · ▶ Jouer la montre sur le plan, accélérée, puis la journée revient telle quelle · <kbd>S</kbd> ferme</div>`;
 }

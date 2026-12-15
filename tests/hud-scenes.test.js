@@ -57,3 +57,12 @@ test('le panneau suit l\'étage : ouvert, un changement d\'étage le refait avec
   assert.match(J('rdc'), /du RDC/);
   assert.match(J('BODY.innerHTML'), /du 1er étage/);
 });
+
+test('une seule famille de scènes à l\'étage (1er, 3e, -1) : pas d\'onglets, ils montreraient la même liste', () => {
+  const {p, J} = page();
+  p.run(`CFG.atelier = true; ATELIER = atelierDemo(); FLOOR = 1; HUD.panels.scenes.render(BODY, immB);`);
+  assert.equal(J('new Set(galleryScenes().map(x => x.fam)).size'), 1);
+  assert.doesNotMatch(J('BODY.innerHTML'), /class="sc-tabs"/);
+  p.run(`FLOOR = 0; HUD.panels.scenes.render(BODY, immB);`);
+  assert.match(J('BODY.innerHTML'), /class="sc-tabs"/, 'au RDC, plusieurs familles : les onglets restent');
+});
