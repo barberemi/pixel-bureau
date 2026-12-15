@@ -163,3 +163,9 @@ test('le détail du sprint occupe seul le tiroir : la fiche d\'avant (#side) y e
   assert.match(css, /#immb-drawer #side\.hud-off\{display:none!important\}/);
   assert.doesNotMatch(js, /side\.style\.display/);
 });
+
+test('le menu pause se rouvre plein : sa fenêtre, retirée à la fermeture, est remplie même si le menu n\'a pas changé', () => {
+  const js = fs.readFileSync(path.join(SRC, '85-hud.js'), 'utf8');
+  assert.match(js, /getElementById\('hb-pause'\)\?\.remove\(\)/, 'la fenêtre est retirée à la fermeture');
+  assert.match(js, /el\.id='hb-pause';[^\n]*HUD\.sig\.pause=null/, 'une fenêtre neuve oublie le contenu d\'avant');
+});

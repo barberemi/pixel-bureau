@@ -255,7 +255,7 @@ function hudMenu(){
   const html=`<div class="hb-win hb-pm" role="menu" aria-label="Pause"><h3>Pause</h3>${hudMenuItems().map(([id,t,sm])=>hudBtn('hb-o'+(sel0===id?' on':'')+(id==='options'?' sep':''),
     `<span class="cur">▶</span><span>${t}</span>${sm?`<small>${esc(sm)}</small>`:''}`,`role="menuitem" data-menu="${id}"`)).join('')}</div>`+right;
   let el=document.getElementById('hb-pause');
-  if(!el){el=document.createElement('div');el.id='hb-pause';el.className='hb-pause';document.body.appendChild(el);
+  if(!el){el=document.createElement('div');el.id='hb-pause';el.className='hb-pause';document.body.appendChild(el);HUD.sig.pause=null; // une fenêtre neuve (retirée à la fermeture) : la remplir même si le menu n'a pas changé
     el.addEventListener('click',e=>{if(e.target===el)hudMenuSet(false);});}
   if(HUD.sig.pause!==html){HUD.sig.pause=html;el.innerHTML=html;pixHtml(el);}
 }
