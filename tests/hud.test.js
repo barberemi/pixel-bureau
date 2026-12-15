@@ -204,7 +204,20 @@ test('le haut sur une seule ligne de 41 px (ordinateur) : la fiche compacte (por
   const css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8');
   const m = /@media \(min-width:601px\)\{([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('le HUD fin (ordinateur)')));
   assert.ok(m, 'le bloc du HUD fin');
-  for (const r of [/\.hb-col\.l\{top:8px;flex-direction:row/, /\.hb-mc\{height:41px/, /\.hb-sbar\.ag,body\.immb \.hb-mc \.hb-chip:not\(\.ko\)\{display:none\}/, /\.hb-toib\{height:41px/, /\.hb-pill\{height:41px/, /\.hb-top\{top:8px/])
+  for (const r of [/\.hb-col\.l\{top:8px;flex-direction:row/, /\.hb-mc\{height:41px/, /\.hb-sbar\.ag,body\.immb \.hb-mc \.hb-chip:not\(\.ko\):not\(\.pay\)\{display:none\}/, /\.hb-toib\{height:41px/, /\.hb-pill\{height:41px/, /\.hb-top\{top:8px/])
     assert.match(m[1], r);
   assert.doesNotMatch(m[1], /\.hb-hot|\.hb-k\b/, 'la barre d\'actions du bas reste la même');
+});
+
+test('le portrait de la fiche compacte ouvre la fiche du boss dans le tiroir', () => {
+  const {p, J} = page();
+  p.run(`portraitUrl = () => 'data:image/png;base64,AA';`); // pas de toile dans les tests : un portrait factice
+  const h = J('hudLeft(hudData())'), k = J('hudData().boss.key');
+  assert.match(h, new RegExp(`class="hb-btn hb-avb"[^>]*data-act="fk" data-k="${k}"`));
+});
+
+test('la fiche de paie en bouton 💰 à côté du sprint', () => {
+  const {p, J} = page();
+  p.run(`PAYR = PAYR || {x: 0, y: 0, w: 1, h: 1};`);
+  assert.match(J('hudLeft(hudData())'), /class="hb-btn hb-chip pay"[^>]*data-act="fk" data-k="paie"[^>]*>💰</);
 });

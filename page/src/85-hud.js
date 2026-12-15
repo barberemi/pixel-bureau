@@ -59,9 +59,10 @@ function hudLeft(D){
   HUD.toiList=toi;
   const okA=D.ags.length-D.down.length, mini=HUD.collapsed.has('toi');
   const bossImg=D.boss&&portraitUrl(D.boss);
-  let h=`<div class="hb-w me hb-win hb-mc" data-w="me">${bossImg?`<img class="av" src="${bossImg}" alt="" title="${esc(D.boss.name)}">`:''}`+
+  let h=`<div class="hb-w me hb-win hb-mc" data-w="me">${bossImg?hudBtn('hb-avb',`<img class="av" src="${bossImg}" alt="">`,`data-act="fk" data-k="${esc(D.boss.key)}" title="Ta fiche : ${esc(D.boss.name)}" aria-label="Ta fiche"`):''}`+
     (D.hasSprint?hudBtn('hb-sbar',`<i style="width:${D.pct}%"></i><span>Sprint ${D.pct} %${D.left!=null?' · J-'+D.left:''}</span>`,'data-act="fk" data-k="sprint" title="Le détail du sprint"'):'')+
     (D.ags.length?hudBtn('hb-sbar ag',`<i style="width:${Math.round(okA*100/D.ags.length)}%"></i><span>Agents ${okA}/${D.ags.length}</span>`,'data-act="fk" data-k="paie" title="La fiche de paie des agents"'):'')+
+    (typeof PAYR!=='undefined'&&PAYR?hudBtn('hb-chip pay','💰','data-act="fk" data-k="paie" title="La fiche de paie des agents" aria-label="La fiche de paie des agents"'):'')+ // la paie à côté du sprint (ordinateur ; au téléphone, « Agents » y mène)
     hudBtn('hb-chip',`🚀 <b>${D.mep}</b> MEP`,'data-act="fk" data-k="tv" title="Les mises en prod du jour"')+
     (D.down.length?hudBtn('hb-chip ko',`☠ <b>${D.down.length}</b>`,`data-act="fk" data-k="${esc(D.down[0].key)}" title="${esc(plural(D.down.length,'agent en panne','agents en panne'))}"`):'')+`</div>`;
   if(toi.length){

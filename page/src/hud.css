@@ -61,6 +61,7 @@ body:not(.immb) .hb,body:not(.immb) .hb-col,body:not(.immb) .hb-pause{display:no
 /* la fiche compacte : portrait, sprint, agents, mises en prod, pannes ; chaque morceau ouvre son détail dans le tiroir */
 .hb-mc{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px}
 .hb-mc .av{width:34px;height:34px;border:2px solid #000;background:var(--chip);image-rendering:pixelated;display:block;flex:none}
+.hb-avb{display:block;line-height:0;flex:none}.hb-avb:hover .av,.hb-avb:focus-visible .av{outline:2px solid var(--warn);outline-offset:1px} /* le portrait ouvre ta fiche */
 .hb-sbar{position:relative;width:132px;height:18px;border:2px solid #000;background:color-mix(in srgb,#000 72%,var(--hud-2));flex:none} /* fond sombre dans tous les thèmes : le texte blanc reste lisible */
 .hb-sbar i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 55%,#000);box-shadow:inset 0 3px 0 color-mix(in srgb,var(--hud-xp1) 45%,transparent)} /* remplissage foncé : le texte blanc y reste lisible (4,5:1) */
 .hb-sbar.ag{width:96px}.hb-sbar.ag i{background:color-mix(in srgb,var(--info) 50%,#000);box-shadow:inset 0 3px 0 color-mix(in srgb,var(--hud-ag1) 45%,transparent)}
@@ -233,7 +234,7 @@ body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
   body.immb .hb-col.l{top:8px;flex-direction:row;align-items:flex-start;gap:8px} /* la fiche et « À toi » côte à côte, à la hauteur de la barre de l'heure */
   body.immb .hb-mc{height:41px;box-sizing:border-box;padding:3px 8px 3px 3px;gap:6px}
   body.immb .hb-mc .av{width:29px;height:29px}
-  body.immb .hb-mc .hb-sbar.ag,body.immb .hb-mc .hb-chip:not(.ko){display:none} /* l'avatar et le sprint seuls (les agents en panne restent signalés) */
+  body.immb .hb-mc .hb-sbar.ag,body.immb .hb-mc .hb-chip:not(.ko):not(.pay){display:none} /* l'avatar et le sprint seuls (les agents en panne restent signalés) */
   body.immb .hb-w.toi .hb-toib{height:41px;box-sizing:border-box;padding:0 10px;animation:none;box-shadow:3px 3px 0 #000,inset 0 0 0 2px color-mix(in srgb,#fff 35%,var(--warn))} /* sans halo qui pulse (il le faisait paraître décalé), le liseré intérieur comme ses voisins */
   body.immb .hb-pill{height:41px;box-sizing:border-box} /* la pastille des étages à la hauteur de la ligne */
   body.immb .hb-top{top:8px;padding:3px 6px 3px 10px;gap:8px}
@@ -252,6 +253,7 @@ body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
   .hb-col.l{left:8px;right:8px;top:8px;max-width:none;flex-direction:row;flex-wrap:wrap;gap:8px}
   .hb-col.l .hb-mc{flex:1 1 100%;flex-wrap:wrap;gap:6px 8px}
   .hb-mc .hb-sbar{flex:1 1 120px;width:auto}
+  .hb-mc .hb-chip.pay{display:none} /* au téléphone, la barre « Agents » mène à la paie */
   .hb-toil{width:auto}
   .hb-col.r{left:8px;right:8px;top:auto;bottom:152px;width:auto;align-items:stretch;gap:8px}
   .hb-col.r .hb-w.map{display:none}
