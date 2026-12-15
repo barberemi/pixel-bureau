@@ -85,7 +85,9 @@ function heqFill(body){
 }
 function heqClick(e,body){
   const o=e.target.closest('[data-heqo]');
-  if(o){const [k,v]=o.dataset.heqo.split(':');HEQ[k]=v||null;if(k==='view'){HEQ.view=v||'tiles';setPref('immb:equipe',HEQ.view);}heqFill(body);return;}
+  if(o){const [k,v]=o.dataset.heqo.split(':');HEQ[k]=v||null;if(k==='view'){HEQ.view=v||'tiles';setPref('immb:equipe',HEQ.view);}
+    if(k==='fam'){FILTER=HEQ.fam;if(!TV)NAMES=HEQ.fam?'all':'hover';} // comme le panneau de la page : la famille en avant sur le plan, avec ses noms
+    heqFill(body);return;}
   const f=e.target.closest('[data-heq]');if(f){e.stopPropagation();const k=f.dataset.heq;immB.close();immB.fiche(k);}
 }
 const heqStop=()=>{if(HEQ_TICK!=null&&typeof clearInterval==='function')clearInterval(HEQ_TICK);HEQ_TICK=null;};

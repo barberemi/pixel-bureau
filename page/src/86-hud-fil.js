@@ -2,7 +2,7 @@
 // Les moments sont ceux du fil de la page (FEED_EV, calculés chaque seconde par renderFeed, 70-kpis-feed.js), vus en
 // « Tout » (feedView) ; « En ce moment » reprend FEED_PIN. Un clic sur une ligne fait ce que fait le fil : la fiche
 // (select, dans le tiroir), l'étage (atGoto, rtGoto, rdGoto), et ⏪ rejoue le moment sur le plan (replayAt).
-const HFIL_TABS=[['tout','Tout','✦'],['equipe','Équipe','👥'],['agents','Agents','🤖'],['tickets','Tickets','📝'],['pr','PR','⇡'],['mep','Mises en prod','🚀'],['toi','Toi','🙋']];
+const HFIL_TABS=[['tout','Tout','✦'],['important','Important','⭐'],['equipe','Équipe','👥'],['agents','Agents','🤖'],['tickets','Tickets','📝'],['pr','PR','⇡'],['mep','Mises en prod','🚀'],['toi','Toi','🙋']];
 const HFIL_PAGE=40;
 const HFIL={tab:prefStr('immb:fil','tout'),n:HFIL_PAGE,list:[],pins:[],sig:'',body:null,tm:0};
 if(!HFIL_TABS.some(x=>x[0]===HFIL.tab))HFIL.tab='tout';
@@ -30,9 +30,9 @@ function hfilLink(lk){
 }
 function hfilData(){
   if(!FEED_EV.length)renderFeed();
-  const all=feedView(FEED_EV,'all'), n={};
+  const all=feedView(FEED_EV,'all'), imp=feedView(FEED_EV,'important'), n={important:imp.length}; // « Important » : le filtre du fil de la page
   for(const e of all)n[hfilTy(e)]=(n[hfilTy(e)]||0)+1;
-  return {all,n,list:HFIL.tab==='tout'?all:all.filter(e=>hfilTy(e)===HFIL.tab),pins:FEED_PIN.slice(0,4)};
+  return {all,n,list:HFIL.tab==='tout'?all:HFIL.tab==='important'?imp:all.filter(e=>hfilTy(e)===HFIL.tab),pins:FEED_PIN.slice(0,4)};
 }
 function hfilHtml(D){
   const {all,n,list,pins}=D;

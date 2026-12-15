@@ -66,3 +66,13 @@ test('équipe : la vue « Qui fait quoi » se retient et déplie le bandeau, ren
   p.run('HUD.panels.equipe.close()');
   assert.equal(J('COLLAPSED.who'), true);
 });
+
+test('choisir une famille la met en avant sur le plan, avec ses noms, comme le panneau de la page', () => {
+  const {p, J} = page();
+  p.run(`FILTER = null; NAMES = 'hover'; TV = false; heqClick(__ev(['[data-heqo]', {heqo: 'fam:wf'}]), __body);`);
+  assert.equal(J('FILTER'), 'wf');
+  assert.equal(J('NAMES'), 'all');
+  p.run(`heqClick(__ev(['[data-heqo]', {heqo: 'fam:'}]), __body);`);
+  assert.equal(J('FILTER'), null);
+  assert.equal(J('NAMES'), 'hover');
+});

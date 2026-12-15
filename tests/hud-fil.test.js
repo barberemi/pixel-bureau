@@ -23,7 +23,7 @@ test('le panneau est enregistré, touche F, et se dessine sur la démo : onglets
   p.run(`HUD.panel = 'fil'; HUD.panels.fil.render(BODY);`);
   const h = J('BODY.innerHTML'), all = J(`feedView(FEED_EV, 'all').length`);
   assert.ok(all > 40, 'la démo a de quoi remplir');
-  assert.equal((h.match(/data-hftab=/g) || []).length, 7);
+  assert.equal((h.match(/data-hftab=/g) || []).length, 8, 'Tout, Important et les six types');
   assert.match(h, new RegExp(`✦ Tout <b>${all}</b>`));
   assert.match(h, /⚑ En ce moment/);
   assert.equal((h.match(/data-hfi=/g) || []).length, 40, 'une page de 40 lignes');
@@ -65,4 +65,15 @@ test('un clic sur une ligne : la fiche (dans le tiroir) ou l\'étage ; ⏪ rejou
   assert.equal(J('hfilWhere({rt: "x"})'), 'au 3e');
   p.run(`CALLS.length = 0; hfilGo({at: 'run-1'});`);
   assert.deepEqual(J('CALLS'), [['at', 'run-1']]);
+});
+
+test('l\'onglet « ⭐ Important » reprend le filtre « Important » du fil de la page', () => {
+  const {p, J} = page();
+  p.run(`HFIL.tab = 'important';`);
+  const D = J('(() => { const d = hfilData(); return {n: d.list.length, imp: feedView(FEED_EV, "important").length, all: d.all.length, cnt: d.n.important}; })()');
+  assert.equal(D.n, D.imp);
+  assert.equal(D.cnt, D.imp);
+  assert.ok(D.imp > 0 && D.imp < D.all, 'moins de lignes que « Tout »');
+  assert.ok(J('HFIL_TABS.map(x => x[0])').includes('important'));
+  p.run(`HFIL.tab = 'tout';`);
 });
