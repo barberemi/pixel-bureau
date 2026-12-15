@@ -28,13 +28,13 @@
 .rc-r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:7px 9px;margin:0 0 7px;background:var(--hud-3);border:2px solid #000;box-shadow:2px 2px 0 #000;font-size:var(--fs-panel);line-height:1.35}
 .rc-r.hb-btn:hover,.rc-r.hb-btn:focus-visible{background:var(--hud-hi);box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
 .rc-r .tm{font:400 10px/1.4 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:1px 5px;white-space:nowrap}
-.rc-r .x{min-width:0;overflow-wrap:anywhere}.rc-r .x small{color:var(--muted)}.rc-r .x a{color:var(--accent);text-decoration:none}
+.rc-r .x{min-width:0;overflow-wrap:anywhere}.rc-r .x small{color:color-mix(in srgb,var(--muted) 60%,var(--ink))}.rc-r .x a{color:var(--accent);text-decoration:none}
 .rc-r .x img{max-height:18px;vertical-align:middle}
 .rc-q{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 9px;margin:0 0 7px;background:color-mix(in srgb,var(--err) 8%,var(--hud-2));border:2px solid #000;box-shadow:2px 2px 0 #000}
 .rc-q.hb-btn:hover,.rc-q.hb-btn:focus-visible{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
 .rc-q .e{font:400 var(--fs-name)/1 var(--font-ui);text-align:center}
-.rc-q b{display:block;font-size:var(--fs-panel)}.rc-q small{display:block;color:var(--muted);font-size:var(--fs-sec);overflow-wrap:anywhere}
-.rc-q .go{font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--warn);color:#000;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:5px 7px;white-space:nowrap}
+.rc-q b{display:block;font-size:var(--fs-panel)}.rc-q small{display:block;color:color-mix(in srgb,var(--muted) 60%,var(--ink));font-size:var(--fs-sec);overflow-wrap:anywhere}
+.rc-q .go{font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--warn);color:var(--on-warn,#000);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:5px 7px;white-space:nowrap}
 .rc-foot{text-align:center;font:400 10px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--muted)}
 .rc-foot kbd{font:inherit;background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
 @media (max-width:600px){

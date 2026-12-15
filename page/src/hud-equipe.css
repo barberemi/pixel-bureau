@@ -9,7 +9,7 @@
 .heq-seg .hb-btn{font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;padding:7px 9px;background:var(--hud-2);color:var(--ink);white-space:nowrap;border-right:2px solid #000}
 .heq-seg .hb-btn:last-child{border-right:0}
 .heq-seg .hb-btn:hover{box-shadow:inset 0 0 0 2px var(--warn)}
-.heq-seg .hb-btn.on{background:var(--warn);color:#000}
+.heq-seg .hb-btn.on{background:var(--warn);color:var(--on-warn,#000)}
 .heq-tabs{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
 .heq-tab{display:inline-flex;align-items:center;gap:6px;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;padding:6px 8px;background:var(--hud-3);color:var(--ink);border:2px solid #000;box-shadow:2px 2px 0 #000;white-space:nowrap}
 .heq-tab i{width:10px;height:10px;border:2px solid #000;background:var(--c)}

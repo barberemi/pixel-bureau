@@ -17,7 +17,7 @@ function hkbCard(x){
     `<span class="hkb-k"><b>${esc(x.key)}</b>${x.points?`<em>${esc(x.points)} pts</em>`:''}</span>`+
     (t.comp?`<span class="hkb-cp">${esc(t.comp)}</span>`:'')+`<span class="hkb-t">${esc(t.title)}</span>`+
     `<span class="hkb-f">${img?`<img src="${img}" alt="">`:''}<span class="n">${esc(x.owner?String(x.owner).split(' ')[0]:'non assigné')}</span>`+
-    (rv?`<span class="hkb-pr" style="--k:${rv[1]}" title="${esc(prNum(pr)+' · '+rv[0])}">#${esc(pr.n)}</span>`:'')+'</span>',
+    (rv?`<span class="hkb-pr" style="--k:${rv[1]};color:${hudInk(rv[1])}" title="${esc(prNum(pr)+' · '+rv[0])}">#${esc(pr.n)}</span>`:'')+'</span>',
     `data-hkt="${esc(x.key)}" style="--c:${TCAT[x.cat].c}" title="Sa fiche et ses actions dans le Mur Kanban"`);
 }
 function hkbHtml(){

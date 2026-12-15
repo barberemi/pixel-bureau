@@ -33,7 +33,7 @@ function hqRow(r,i,q){
   const lead=r.g==='Personnes'?(pic?`<img class="a" src="${pic}" alt="">`:'<span class="ag">👤</span>'):r.fam?`<span class="ag">${esc(String(r.k).split(' ')[0])}</span>`:`<span class="k">${esc(r.k)}</span>`;
   const title=hqWho(r)?hqMark(r.g==='Personnes'?r.k:String(r.k).replace(/^\S+\s/,''),q)+(r.txt?`<small>${esc(r.txt)}</small>`:''):hqMark(r.txt,q);
   const side=(/étage$/.test(r.g)?`<span class="c fl">${esc(r.g.replace(' étage',''))}</span>`:'')+
-    (cat?`<span class="c" style="background:${cat.c}">${esc(cat.t)}</span>`:'')+(rv?`<span class="c" style="background:${rv[1]}">${esc(rv[0])}</span>`:'')+
+    (cat?`<span class="c" style="background:${cat.c};color:${hudInk(cat.c)}">${esc(cat.t)}</span>`:'')+(rv?`<span class="c" style="background:${rv[1]};color:${hudInk(rv[1])}">${esc(rv[0])}</span>`:'')+
     (c&&!hqWho(r)&&pic?`<img class="a" src="${pic}" alt="" title="${esc(c.name)}">`:'');
   const a=`class="pq-r${i===HQ.i?' on':''}" id="sr-${i}" role="option" aria-selected="${i===HQ.i}" data-qi="${i}"`;
   const body=`${lead}<span class="t">${title}</span><span class="s">${side}</span>`;

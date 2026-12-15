@@ -1187,7 +1187,7 @@ button.emp-r{cursor:pointer}button.emp-r:hover,button.emp-r:focus-visible{outlin
 #side .scene .edit-btn{flex:none;margin:0;width:20px;height:19px;min-height:0;padding:0;font-size:var(--fs-meta);line-height:1;background:#000b;color:var(--paper);border:0;box-shadow:none}
 /* l'étiquette d'état, penchée en coin */
 .sctag{position:absolute;right:-10px;top:-18px;z-index:4;font:400 11px/1.2 'BureauLabel',var(--font-mono);letter-spacing:.5px;text-transform:uppercase;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:4px 8px;color:#000;background:var(--sc-idle);transform:rotate(3deg);white-space:nowrap}
-.sctag.work{background:var(--env-green)}.sctag.wait{background:var(--env-gold)}.sctag.err{background:var(--env-red);color:#fff}.sctag.meet{background:var(--env-blue)}.sctag.abs{background:var(--idle-deep);color:#fff}
+.sctag.work{background:var(--env-green)}.sctag.wait{background:var(--env-gold)}.sctag.err{background:var(--env-red);color:#000}.sctag.meet{background:var(--env-blue)}.sctag.abs{background:var(--idle-deep);color:#fff}
 .sctag img{width:12px;height:12px;vertical-align:-1px}
 /* les étapes du run en carrés : vert fait, jaune en cours ou t'attend, gris à venir, rouge échec */
 .scsteps{margin:-6px 8px 16px 0;display:grid;gap:6px}

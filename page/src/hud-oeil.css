@@ -15,7 +15,7 @@
   --hud-oe-cell:#1d0a07;
   --hud-oe-say:#f3d9b0;
   --hud-oe-lbl:#d8b48a;
-  --hud-oe-zero:#7a5a48;
+  --hud-oe-zero:#a88a76;
 }
 #immb-panel.hoe-p{background:var(--hud-oe-bg)}
 #immb-panel.hoe-p .immb-ph{background:linear-gradient(var(--hud-oe-h1),var(--hud-oe-h2))}

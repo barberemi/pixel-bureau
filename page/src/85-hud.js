@@ -16,6 +16,15 @@ const HUD_PANELS={fil:['📰','Fil de la journée','F'],etages:['🗺','Les éta
   oeil:['👁','L\'Œil','O'],recap:['☀','Récap du matin','R'],scenes:['🎬','Les scènes','S'],temps:['⏪','Le temps','H'],live:['📡','Données en direct','']};
 const HUD_KEYS={f:'fil',e:'etages',k:'kanban',q:'equipe',o:'oeil',r:'recap',s:'scenes',h:'temps'};
 const hudOn=()=>HUD_ON&&document.body.classList.contains('immb');
+// encre lisible sur un fond donné (#rrggbb ou var(--jeton) du thème courant) : noir sur clair, blanc sur foncé
+function hudInk(bg){
+  let c=String(bg||'').trim();const v=c.match(/^var\((--[\w-]+)/);
+  if(v)try{c=getComputedStyle(document.documentElement).getPropertyValue(v[1]).trim();}catch(e){return '#000';}
+  const m=c.match(/^#([0-9a-f]{6})$/i);if(!m)return '#000';
+  const n=parseInt(m[1],16), L=[n>>16,n>>8&255,n&255].map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);});
+  const lum=.2126*L[0]+.7152*L[1]+.0722*L[2];
+  return (lum+.05)/.05>=1.05/(lum+.05)?'#000':'#fff';
+}
 const hudFloorName=f=>ETAGES[f]?ETAGES[f].n+' · '+ETAGES[f].nom:'';
 
 function hudData(){

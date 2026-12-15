@@ -143,3 +143,17 @@ test('un clic à côté ferme le panneau central (sauf la barre du temps) et rep
   assert.equal(J('HUD.collapsed.has("toi")'), true, 'Échap replie la liste');
   assert.equal(J('HUD.menu'), false, 'sans ouvrir le menu pour autant');
 });
+
+test('contraste : sur l\'ambre, le rouge ou le vert du thème, le texte suit le thème (--on-warn…), jamais un noir en dur', () => {
+  for (const f of fs.readdirSync(SRC).filter(f => /^hud.*\.css$/.test(f))) {
+    const css = fs.readFileSync(path.join(SRC, f), 'utf8');
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/background(?:-color)?:var\(--(warn|err|ok)\)/.test(m[2])) assert.doesNotMatch(m[2], /(?<![-\w])color:#000\b/, `${f} : ${m[1].trim().slice(0, 80)}`);
+    }
+  }
+  const {J} = page();
+  assert.equal(J('hudInk("#ffffff")'), '#000');
+  assert.equal(J('hudInk("#0b2350")'), '#fff');
+  assert.equal(J('hudInk("#4cc27c")'), '#000', 'le vert vif du plan : texte noir');
+  assert.equal(J('hudInk("rouge ?")'), '#000', 'couleur illisible : noir par défaut');
+});
