@@ -66,3 +66,13 @@ test('les cartes de thème ne portent pas data-tk : le lien de ticket de la page
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', '86-hud-theme.js'), 'utf8');
   assert.doesNotMatch(src, /data-tk\b|dataset\.tk\b/);
 });
+
+test('« Plus de thèmes » mène au pas à pas du guide (un thème dans le pack d\'équipe), dans un nouvel onglet', () => {
+  const fs = require('fs'), path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', '86-hud-theme.js'), 'utf8');
+  assert.match(src, /HT_DOC='https:\/\/github\.com\/barberemi\/pixel-bureau\/blob\/main\/guide\/equipe\.md#5-les-couleurs-de-ton-entreprise'/);
+  assert.match(src, /<a class="pt-c lock" href="\$\{HT_DOC\}" target="_blank" rel="noopener"/);
+  const guide = fs.readFileSync(path.join(__dirname, '..', 'guide', 'equipe.md'), 'utf8');
+  assert.match(guide, /^## 5\. Les couleurs de ton entreprise$/m, 'l\'ancre du lien existe');
+  assert.match(guide, /python3 tools\/theme\.py check/);
+});

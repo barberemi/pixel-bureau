@@ -3,6 +3,8 @@
 // saison (THEMES de 46-themes.js : selon la date, forcé ou aucun ; le temps de la visite, comme le sélecteur de « Comment
 // lire le plan »). À droite l'aperçu du choix : une page en miniature aux couleurs du thème, le plan pris sur le canvas
 // courant, la palette lue en posant le thème le temps d'une lecture. Un clic choisit, un second clic (ou Entrée) applique.
+// « Plus de thèmes » : le pas à pas du guide (un thème aux couleurs de l'entreprise dans le pack d'équipe)
+const HT_DOC='https://github.com/barberemi/pixel-bureau/blob/main/guide/equipe.md#5-les-couleurs-de-ton-entreprise';
 const HT={sel:null,timer:0}; // ['skin', id] ou ['season', 'auto' | id de THEMES | 'off']
 const HT_VARS=[['bg','Fond'],['panel','Panneau'],['ink','Texte'],['accent','Accent'],['ok','OK'],['warn','Alerte'],['err','Erreur'],['chip','Puce']];
 const HT_DESC={darkmode:'Le thème par défaut : nuit bleue, cadres noirs et ombres, comme l\'appli de poche.',
@@ -68,7 +70,7 @@ function htDraw(body){
   const isCur=kind==='skin'?id===UI_SKIN:(S.find(x=>x.id===id)||{}).cur;
   body.innerHTML=`<div class="pt-wrap"><div class="pt-left">`+
     `<div class="pt-sec"><h4>🖼 Thème de la page<small>${plural(htSkins().length,'thème','thèmes')}</small></h4><div class="pt-grid">${htSkins().map(card).join('')}`+
-      `<div class="pt-c lock"><span class="e">📦</span><b>Plus de thèmes</b><small>Un pack d'équipe peut en ajouter : ils arrivent ici.</small></div></div></div>`+
+      `<a class="pt-c lock" href="${HT_DOC}" target="_blank" rel="noopener" title="Ajouter un thème aux couleurs de ton entreprise (guide, sur GitHub)"><span class="e">📦</span><b>Plus de thèmes</b><small>Un pack d'équipe peut en ajouter : ils arrivent ici.</small><span class="go">↗ Comment faire</span></a></div></div>`+
     `<div class="pt-sec"><h4>🎄 Décor de saison<small>chapeaux, décor et effets sur le plan</small></h4><div class="pt-s">${S.map(sea).join('')}</div></div>`+
     `<div class="pt-foot"><kbd>←</kbd><kbd>→</kbd>choisir <kbd>↑</kbd><kbd>↓</kbd>rangée <kbd>Entrée</kbd>appliquer <kbd>Échap</kbd>revenir sans changer</div>`+
     `</div><div class="pt-pv">${pv}<div class="pt-go">${hudBtn('ok'+(isCur?' dis':''),isCur?'✓ Appliqué':'▶ Appliquer','data-tgo="apply"')}${hudBtn('','Revenir','data-tgo="back" title="Fermer sans changer (Échap)"')}</div></div></div>`;

@@ -17,6 +17,8 @@
 .pt-c.sel::before,.pt-d.sel::before{content:'▶';position:absolute;left:-16px;top:40%;font:400 12px/1 'BureauLabel',var(--font-mono);color:var(--warn)}
 .pt-c.lock{border-style:dashed;border-color:var(--hud-line);background:none;align-items:center;justify-content:center;text-align:center;box-shadow:none;min-height:150px}
 .pt-c.lock .e{font:400 30px/1 var(--font-ui)}
+a.pt-c.lock{text-decoration:none;cursor:pointer}a.pt-c.lock:hover,a.pt-c.lock:focus-visible{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.pt-c.lock .go{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--accent);margin-top:2px}
 /* la page en miniature : barre du haut, le plan, le panneau de droite */
 .pt-mini{position:relative;aspect-ratio:7/5;border:2px solid #000;display:grid;grid-template-columns:minmax(0,1fr) 30%;grid-template-rows:14% minmax(0,1fr);gap:5%;padding:4%;box-sizing:border-box;overflow:hidden}
 .pt-mini i{display:block;font-style:normal}

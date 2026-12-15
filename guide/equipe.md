@@ -94,14 +94,52 @@ Range le résultat dans le pack (`layouts/plan.json`, celui que nomme `team.json
 
 ## 5. Les couleurs de ton entreprise
 
-Les thèmes du dépôt, Darkmode (sombre) et Newsroom (clair), sont proposés à tout le monde ; l'installateur demande lequel prendre, et chacun en change avec le bouton 🎨. Pour les couleurs de ton entreprise : un thème de page dans `themes/theme-<id>.css` du pack, qui ne sera proposé qu'à ton équipe. Pars du thème livré, complet (fonds, textes, cadres pixel) : `page/src/theme-darkmode.css`, copié en `themes/theme-dundermifflin.css` (pour un thème clair, `color-scheme:light` et fonds et textes inversés), puis :
+Les thèmes du dépôt, Darkmode (sombre) et Newsroom (clair), sont proposés à tout le monde ; l'installateur demande lequel prendre, et chacun en change avec le bouton 🎨 (la carte « Plus de thèmes » du panneau Thème mène ici). Un thème aux couleurs de ton entreprise va dans le pack : il ne sera proposé qu'à ton équipe.
+
+**1. Crée le fichier** `themes/theme-<id>.css` dans le pack. `<id>` en minuscules, sans espace ni accent (ici `dundermifflin`) : c'est lui qui relie le fichier, le bloc CSS et le réglage `ui.skin`.
+
+**2. Écris-le.** Un thème ne contient que des couleurs (l'habillage pixel, les cadres et les boutons sont communs). Exemple complet d'un thème clair, qui passe le contrôle du point 3 :
 
 ```css
 /* @nom: Dunder Mifflin */
-:root[data-skin="dundermifflin"]{ … --bg:#f4f1ea; --panel:#ffffff; --ink:#1d2433; --accent:#1f4e8c; … }
+/* Les couleurs de l'entreprise : papier blanc, bleu marine, vert du logo. Thème clair. */
+:root[data-skin="dundermifflin"]{
+  color-scheme:light;
+  /* fonds et textes */
+  --bg:#eef2f0; --panel:#ffffff; --chip:#e4ebe7; --ink:#13202a; --muted:#4f5f68;
+  /* cadres pixel, barres de titre et traits fins */
+  --line:#1d3a52; --on-line:#ffffff; --line-hover:#2a4f6e; --rule:#b7c6cf;
+  /* couleurs d'état (texte et pastilles) et leur texte en aplat */
+  --accent:#1d5e8c; --on-accent:#ffffff; --ok:#1a6e36; --warn:#9a4d00; --err:#c42a2a; --info:#1d5e8c; --idle:#4f5f68;
+  --on-warn:#ffffff; --on-err:#ffffff;
+  /* ombre dure des cadres */
+  --shadow:none; --drop:calc(2*var(--px)) calc(2*var(--px)) 0 0 #1d3a52;
+  /* boutons : vert oui, jaune modifier, rouge refuser */
+  --b-ok:#1f7a3d; --on-b-ok:#ffffff; --b-warn:#ffc94d; --on-b-warn:#1d3a52; --b-err:#c42a2a; --on-b-err:#ffffff;
+  /* la marque en aplat (le vert du logo) */
+  --brand:#2e7d4f; --on-brand:#ffffff; --brand-lo:#21603b; --brand-hi:#4fa772;
+}
 ```
 
-La première ligne donne son nom au bouton 🎨 ; remplace partout `data-skin="darkmode"` par `data-skin="dundermifflin"`, puis les couleurs. Pour qu'il soit le thème par défaut de l'équipe : `"ui": {"skin": "dundermifflin"}` dans `defaults.json`. Une police va dans `fonts/` du pack avec sa licence (une police de marque n'est pas toujours libre). Les variables à redéfinir et le contraste attendu : [Ajouter un thème](developpement.md#ajouter-un-thème), et les thèmes livrés : [Thème de la page](fonctionnalites/13-theme-page.md).
+- La première ligne `/* @nom: … */` donne son nom au bouton 🎨 et au panneau Thème.
+- Le sélecteur `:root[data-skin="<id>"]` reprend l'`<id>` du nom de fichier.
+- `color-scheme` : `light` pour un thème clair, `dark` pour un thème sombre (pour un thème sombre, pars plutôt de `page/src/theme-darkmode.css`).
+- Les `--on-…` sont la couleur du texte posé **sur** la couleur de même nom (blanc sur un vert foncé, noir sur un jaune clair) : c'est ce qui garde les étiquettes, pastilles et boutons lisibles.
+- Toutes les variables et leur rôle : [Ajouter un thème](developpement.md#ajouter-un-thème) (le mode TV, les polices, le tableau des départs y sont aussi, tous facultatifs).
+
+**3. Vérifie-le** : le nom, les variables et les contrastes (texte au moins 4,5:1 sur chaque fond, texte des aplats sur son aplat).
+
+```sh
+python3 tools/theme.py check ~/Sites/bureau-monequipe/themes/theme-dundermifflin.css
+```
+
+Un contraste trop faible est nommé (`--ok sur --chip : 4.43:1`) : fonce ou éclaircis la couleur citée jusqu'à « ✓ thème valide ».
+
+**4. Fais-en le thème de l'équipe** (facultatif) : `"ui": {"skin": "dundermifflin"}` dans `defaults.json` du pack ; sans lui, chacun le choisit au bouton 🎨.
+
+**5. Publie** : `python3 tools/upgrade.py` (ou `publish.py`) reprend les thèmes du pack ; le nouveau thème apparaît dans le panneau Thème, à côté de Darkmode et Newsroom.
+
+Une police de marque va dans `fonts/` du pack avec sa licence (une police de marque n'est pas toujours libre) ; les thèmes livrés en images : [Thème de la page](fonctionnalites/13-theme-page.md).
 
 ## 6. Le reste, facultatif
 
