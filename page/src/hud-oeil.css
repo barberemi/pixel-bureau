@@ -37,6 +37,7 @@
 .hoe-list .scene.tour{display:none} /* la tour est à gauche, en grand */
 .hoe-list>div>.oe-sec:first-of-type{margin-top:0}
 .hoe-list .note{color:var(--mordor-mut)}
+#immb-panel .oe-row.oe-now{outline:3px solid var(--braise);outline-offset:2px} /* la carte que l'œil regarde : le contour tout autour (l'anneau en ombre passait sous l'ombre noire) */
 #immb-panel .oe-row button[data-px]:not([data-tone]):not(:disabled){background:var(--mordor-ink);color:var(--mordor)}
 @media (max-width:600px){
   .hoe-pan{grid-template-columns:minmax(0,1fr);gap:12px}

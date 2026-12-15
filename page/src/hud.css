@@ -152,6 +152,8 @@ body.immb-p .hb-col.r .hb-w.feed{visibility:hidden}
 .immb-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);text-align:center;border:3px dashed var(--hud-line)}
 
 /* le tiroir de la fiche : le vrai #side, déplacé */
+/* le liseré clair des fenêtres qui défilent, posé par-dessus leur contenu : une carte en bas ne passe plus dessus */
+#immb-panel::after,#immb-drawer::after{content:'';position:absolute;inset:0;box-shadow:var(--hud-ring);pointer-events:none;z-index:5}
 #immb-drawer{position:fixed;z-index:26;top:70px;right:16px;bottom:96px;width:420px;max-width:calc(100vw - 32px);display:flex;flex-direction:column;padding:0;box-sizing:border-box;background:var(--hud-bg);transform:translateX(calc(100% + 40px));visibility:hidden;transition:transform .25s steps(5),visibility 0s .25s}
 #immb-drawer.on{transform:none;visibility:visible;transition:transform .25s steps(5)}
 .immb-dh{padding:8px 10px}
