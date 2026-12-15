@@ -50,7 +50,7 @@ function htDraw(body){
   const card=k=>{const p=pal[k]||{}, on=kind==='skin'&&id===k;
     return hudBtn('pt-c'+(k===UI_SKIN?' cur':'')+(on?' sel':''),htMini(p)+`<b>${esc(UI_SKINS[k])}</b>`+
       `<span class="sw">${['bg','panel','accent','ok','warn','err'].map(v=>`<i style="background:${htCol(p[v])}"></i>`).join('')}</span><small>${esc(HT_DESC[k]||'Thème du pack d\'équipe.')}</small>`,
-      `data-tk="${esc(k)}" aria-pressed="${k===UI_SKIN}" title="${esc(UI_SKINS[k])}${k===UI_SKIN?' (actuel)':''}"`);};
+      `data-hsk="${esc(k)}" aria-pressed="${k===UI_SKIN}" title="${esc(UI_SKINS[k])}${k===UI_SKIN?' (actuel)':''}"`);};
   const sea=s=>hudBtn('pt-d'+(s.cur?' cur':'')+(kind==='season'&&id===s.id?' sel':''),`<span class="e">${s.ico}</span><b>${esc(s.label)}</b><small>${esc(s.sub)}</small>`,
     `data-ts="${esc(s.id)}" aria-pressed="${s.cur}" title="${esc(s.label)} : ${esc(s.sub)}"`);
   let pv;
@@ -75,17 +75,17 @@ function htDraw(body){
   htThumbs(body);
   if(typeof pixHtml==='function')pixHtml(body);
   body.onclick=e=>{
-    const t=e.target.closest('[data-tk],[data-ts],[data-tgo]');if(!t)return;
+    const t=e.target.closest('[data-hsk],[data-ts],[data-tgo]');if(!t)return;
     if(t.dataset.tgo==='back')return hudClose();
     if(t.dataset.tgo==='apply')return htApply(body);
-    const sel=t.dataset.tk!=null?['skin',t.dataset.tk]:['season',t.dataset.ts];
+    const sel=t.dataset.hsk!=null?['skin',t.dataset.hsk]:['season',t.dataset.ts];
     if(HT.sel&&HT.sel[0]===sel[0]&&HT.sel[1]===sel[1])return htApply(body);
     htPick(body,sel);
   };
 }
 function htPick(body,sel){
   HT.sel=sel;htDraw(body);
-  body.querySelector(sel[0]==='skin'?`[data-tk="${sel[1]}"]`:`[data-ts="${sel[1]}"]`)?.focus({preventScroll:true});
+  body.querySelector(sel[0]==='skin'?`[data-hsk="${sel[1]}"]`:`[data-ts="${sel[1]}"]`)?.focus({preventScroll:true});
 }
 function htApply(body){
   const [kind,id]=HT.sel||['skin',UI_SKIN];

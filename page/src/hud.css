@@ -61,7 +61,7 @@ body:not(.immb) .hb,body:not(.immb) .hb-col,body:not(.immb) .hb-pause{display:no
 /* la fiche compacte : portrait, sprint, agents, mises en prod, pannes ; chaque morceau ouvre son détail dans le tiroir */
 .hb-mc{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px}
 .hb-mc .av{width:34px;height:34px;border:2px solid #000;background:var(--chip);image-rendering:pixelated;display:block;flex:none}
-.hb-sbar{position:relative;width:132px;height:18px;border:2px solid #000;background:var(--hud-2);flex:none}
+.hb-sbar{position:relative;width:132px;height:18px;border:2px solid #000;background:color-mix(in srgb,#000 72%,var(--hud-2));flex:none} /* fond sombre dans tous les thèmes : le texte blanc reste lisible */
 .hb-sbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(var(--hud-xp1),var(--ok))}
 .hb-sbar.ag{width:96px}.hb-sbar.ag i{background:linear-gradient(var(--hud-ag1),var(--info))}
 .hb-sbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap}

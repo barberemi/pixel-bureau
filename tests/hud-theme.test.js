@@ -22,8 +22,8 @@ test('le rendu : une carte par thème (l\'actuel marqué), les saisons de THEMES
   run("applySkin('darkmode');THEME_FORCE=null;");
   const b = body(dom);
   run('HUD.panels.theme.render(document.querySelector(".immb-pbody"))');
-  assert.deepEqual(b.querySelectorAll('[data-tk]').map(e => e.getAttribute('data-tk')), J('Object.keys(UI_SKINS)'));
-  assert.equal(b.querySelector('.pt-c.cur').getAttribute('data-tk'), 'darkmode');
+  assert.deepEqual(b.querySelectorAll('[data-hsk]').map(e => e.getAttribute('data-hsk')), J('Object.keys(UI_SKINS)'));
+  assert.equal(b.querySelector('.pt-c.cur').getAttribute('data-hsk'), 'darkmode');
   assert.deepEqual(b.querySelectorAll('[data-ts]').map(e => e.getAttribute('data-ts')), ['auto', ...J('THEMES.map(t=>t.id)'), 'off']);
   assert.equal(b.querySelector('.pt-d.cur').getAttribute('data-ts'), 'auto');
   assert.match(b.querySelector('.pt-pv h5').textContent, /Darkmode\s*Actuel/);
@@ -36,10 +36,10 @@ test('un clic choisit (aperçu), le second applique et garde le thème dans ce n
   const b = body(dom);
   run('HUD.panels.theme.render(document.querySelector(".immb-pbody"))');
   const click = sel => b.onclick({target: b.querySelector(sel)});
-  click('[data-tk="newsroom"]');
+  click('[data-hsk="newsroom"]');
   assert.equal(run('UI_SKIN'), 'darkmode', 'un aperçu, rien d\'appliqué');
   assert.match(b.querySelector('.pt-pv h5').textContent, /Newsroom\s*Aperçu/);
-  click('[data-tk="newsroom"]');
+  click('[data-hsk="newsroom"]');
   assert.equal(run('UI_SKIN'), 'newsroom');
   assert.equal(run("prefStr('skin',null)"), 'newsroom');
   assert.match(b.querySelector('.pt-pv h5').textContent, /Newsroom\s*Actuel/);
@@ -61,3 +61,8 @@ test('le décor de saison : forcé, puis « Aucun », puis selon la date, par Ap
   assert.equal(run('THEME_FORCE'), null);
   run('HUD.panels.theme.close()');
 }));
+
+test('les cartes de thème ne portent pas data-tk : le lien de ticket de la page (62-ticket.js) ouvrirait le Kanban', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', '86-hud-theme.js'), 'utf8');
+  assert.doesNotMatch(src, /data-tk\b|dataset\.tk\b/);
+});
