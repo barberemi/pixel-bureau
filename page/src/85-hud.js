@@ -172,7 +172,17 @@ function hudFiche(key){
   hudDrawerTitle();hudRender();
 }
 let HUD_SELECTING=false;
-const hudFloorPick=()=>ATSEL!=null||AT_PICK!=null||CS_SEL!=null||CS_PICK!=null||RDSEL!=null||RTSEL!=null||CB_PICK!=null;
+// setFloor (68-atelier.js) : le HUD suit tout de suite ; le panneau de l'étage d'avant n'a plus lieu d'être
+var HUD_LIVE=false; // var : lu par setFloor avant même que ce fichier soit joué (démarrage)
+function hudFloorChanged(){if(!HUD_LIVE||!hudOn())return;if(HUD.fiche==='floor'&&!FLOOR)hudFiche(null);else hudRender();}
+// le clic tombe-t-il sur une zone cliquable de l'étage (bureau, agent, table, casier…) ? Recliquer ce qui est choisi ne
+// change pas la fiche, mais ce n'est pas un clic dans le vide
+function hudFloorHit(e){
+  const hits=FLOOR===1?AT_HITS:FLOOR===2?RD_HITS:FLOOR===3?RT_HITS:FLOOR===-1?CS_HITS:FLOOR===4?CB_HITS:[];
+  const c=document.getElementById('cv'), r=c.getBoundingClientRect(); if(!r.width)return false;
+  const x=(e.clientX-r.left)*c.width/r.width, y=(e.clientY-r.top)*c.height/r.height;
+  return (hits||[]).some(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h);
+}
 // appelé par select() (60-fiches.js) : un clic sur le plan, le fil ou une fiche ouvre le tiroir ; rien à choisir le ferme
 function hudSelected(k){
   if(!hudOn()||HUD_SELECTING)return;
@@ -311,14 +321,19 @@ function hudKey(e){
 // le HUD s'installe au démarrage (90-boot.js) : la page classique se range, les écouteurs se posent une fois
 function hudInit(){
   if(!HUD_ON)return;
-  document.body.classList.add('immb');
+  document.body.classList.add('immb');HUD_LIVE=true;
   hudPanelEl();hudDrawerEl();
   document.addEventListener('click',hudClick,true);
   document.addEventListener('click',hudOutside,true);
   addEventListener('keydown',hudKey,true);
-  // aux étages, un clic sur le plan choisit un bureau, un agent, une table (sans select) : le panneau de l'étage s'ouvre ;
-  document.getElementById('cv')?.addEventListener('click',()=>{if(!hudOn()||TV||!FLOOR)return;
-    if(hudFloorPick()){if(!HUD.fiche)hudFiche('floor');}else if(HUD.fiche==='floor'&&!document.querySelector('.bp-modal'))hudFiche(null);}); // un clic dans le vide le referme
+  // aux étages, un clic sur le plan choisit un bureau, un agent, une table, un casier (sans select) : le panneau de l'étage s'ouvre ;
+  // un objet de l'étage (ses zones cliquables) ouvre ou garde le tiroir ; le vide le referme ; tiroir fermé, une fiche
+  // qui change (un objet sans zone) l'ouvre aussi
+  const cv=document.getElementById('cv'), sideHtml=()=>document.getElementById('side')?.innerHTML||'';
+  document.addEventListener('click',e=>{HUD.sideBefore=hudOn()&&FLOOR&&e.target===cv?sideHtml():null;},true);
+  cv?.addEventListener('click',e=>{if(!hudOn()||TV||!FLOOR||HUD.sideBefore==null)return;
+    if(document.querySelector('.bp-modal'))return; // une fenêtre (Kanban d'un bureau…) s'est ouverte : la sienne d'abord
+    if(hudFloorHit(e)){if(!HUD.fiche)hudFiche('floor');}else if(HUD.fiche)hudFiche(null);else if(sideHtml()!==HUD.sideBefore)hudFiche('floor');}); // un clic dans le vide referme la fiche
   hudRender();
 }
 // l'API des panneaux (86-hud-*.js) : immB.register(nom, {title, icon, cls, render(body, api), close(), action(), keep})

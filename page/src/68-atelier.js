@@ -321,6 +321,7 @@ function setFloor(f){
   if(typeof LOUPE!=='undefined'){LOUPE.seen=null;LOUPE.settle=performance.now()+600;LOUPE.queue=[];if(LOUPE.cur)loupeHide();}
   atelierTabs();renderSide(true);if(TV)updateTv(true); // 75-tv.js : la colonne et le bouton d'étage
   if(typeof renderLegend==='function')renderLegend(); // 46-legende.js : la légende et « Comment lire le plan » de cet étage, ses scènes
+  hudFloorChanged(); // 85-hud.js : la carte, l'étage du haut et le tiroir suivent tout de suite
 }
 // ---------- le plan de l'étage ----------
 // Une rangée de trois bureaux (cases 2 à 13), séparés par des cloisons vitrées et ouverts sur le couloir du bas. Dans un
