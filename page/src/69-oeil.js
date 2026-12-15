@@ -107,7 +107,7 @@ function oeFace(){
 }
 // la souris sur une carte de la fiche : l'œil s'y pose et la ronde s'arrête, la liste reste immobile ; ailleurs, elle reprend
 let OE_HOVER=null;
-if(typeof addEventListener==='function')addEventListener('mouseover',e=>{const r=e.target&&e.target.closest&&e.target.closest('#side [data-oek]');OE_HOVER=r?r.getAttribute('data-oek'):null;});
+if(typeof addEventListener==='function')addEventListener('mouseover',e=>{const r=e.target&&e.target.closest&&e.target.closest('#side [data-oek],#immb-panel [data-oek]');OE_HOVER=r?r.getAttribute('data-oek'):null;});
 // l'œil : amande, pupille fendue tournée vers (tx, ty) ; heat 0..1 = l'attente (orange -> rouge) ; null = fermé
 function oeEye(cx,cy,tx,ty,heat){
   const w=30, h=15;

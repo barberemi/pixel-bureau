@@ -6,7 +6,9 @@ const path = require('path');
 
 const SRC = path.join(__dirname, '..', 'page', 'src');
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
-const css = read('styles.css') + read('pixel.css');
+// le HUD (85-hud.js) pose ses règles dans hud.css et hud-<panneau>.css : mêmes contraintes
+const HUD_CSS = fs.readdirSync(SRC).filter(f => /^hud.*\.css$/.test(f)).map(read).join('');
+const css = read('styles.css') + HUD_CSS + read('pixel.css');
 
 test('2.1 : plus de demi-pixel ni de taille hors échelle hors des cas à part nommés', () => {
   assert.doesNotMatch(css, /font(?:-size)?:(?!clamp)[^;}]*\b\d+\.\d+px/, 'pas de 10,5 / 11,5 / 12,5 px (une taille fluide clamp() du mode TV reste à part)');

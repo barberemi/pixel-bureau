@@ -99,3 +99,16 @@ test('styles.css : pas de couleur en dur hors des jetons, des passions et du gyr
     .filter(([, l]) => !/^\s*(--|:root\{--|body\.tv\{--)/.test(l) && !/\.(pcard|pc-|floors \.gyro)/.test(l) && !/^\s*clip-path/.test(l));
   assert.deepEqual(bad.map(([n, l]) => n + ' ' + l.slice(0, 60)), []);
 });
+
+// le HUD (85-hud.js) : hud.css et une feuille par panneau (hud-<panneau>.css), mêmes règles que styles.css
+test('HUD : pas de couleur en dur hors des jetons, et des coins ronds seulement à 50 %', () => {
+  const files = require('fs').readdirSync(require('path').join(__dirname, '..', 'page', 'src')).filter(f => /^hud.*\.css$/.test(f));
+  assert.ok(files.includes('hud.css'));
+  for (const f of files) {
+    const css = read('page', 'src', f);
+    const bad = css.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => /(^|[^-\w])#[0-9a-fA-F]{6}\b/.test(l) && !/^\s*--/.test(l));
+    assert.deepEqual(bad.map(([n, l]) => f + ':' + n + ' ' + l.slice(0, 60)), []);
+    const r = [...css.matchAll(/border-radius:([^;}]*)/g)].map(m => m[1].trim());
+    assert.ok(r.every(v => v === '50%'), f + ' : ' + r.join(', '));
+  }
+});

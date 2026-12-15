@@ -103,7 +103,7 @@ def cmd_preview(path, out):
         return 1
     page = shots.build_page({**assemble.demo_config(), "layout": os.path.abspath(path)})
     with shots.chrome() as call:
-        png = shots.capture(call, page, 1400, 1000, shots.AT(11), "#cv", 1.5)
+        png = shots.capture(call, page, 1400, 1000, shots.AT(11), "#cv", 1.5, hud=False)
     if isinstance(png, str):
         print("✗", png)
         return 1

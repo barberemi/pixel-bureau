@@ -295,5 +295,5 @@ function rank(c){
 // back : retour par l'historique (50-panel.js), sans y ajouter la vue quittée
 function select(k,back){if(EDIT)closeEditor();if(WIN_VIEWS[k]){WIN_VIEWS[k]();return;} // Kanban, calendrier : en fenêtre large
   if(k==null)SEL_BACK=[];else if(!back&&k!==sel){SEL_BACK.push(sel);if(SEL_BACK.length>20)SEL_BACK.shift();}
-  sel=k;if(k)SIDE_FOLDED=false;renderSide(true);} // choisir quelqu'un rouvre le panneau replié
+  sel=k;if(k)SIDE_FOLDED=false;renderSide(true);hudSelected(k);} // choisir quelqu'un rouvre le panneau replié ; 85-hud.js : la fiche en tiroir
 

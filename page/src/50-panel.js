@@ -166,8 +166,10 @@ function backButton(side){
 addEventListener('keydown',e=>{
   const atPick=FLOOR&&sel==null&&!EDIT&&!!(FLOOR===-1?CS_SEL!=null||CS_PICK:FLOOR===3?RTSEL!=null:AT_PICK||ATSEL); // 68-atelier.js, 68-caserne.js : un agent, un bureau, une baie choisis à l'étage
   if(e.key!=='Escape'||TV||(sel==null&&!EDIT&&!atPick))return;
+  if(hudOn()&&(HUD.panel||HUD.menu))return; // 85-hud.js : le panneau central ou le menu pause se ferment d'abord
   if(document.querySelector('.bp-modal')||KM_OPEN||(typeof LOUPE!=='undefined'&&LOUPE.cur))return;
   const a=document.activeElement;if(a&&/^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName))return;
+  e.preventDefault(); // le HUD (85-hud.js) n'ouvre pas son menu pause sur la même touche
   if(EDIT){closeEditor();renderSide(true);return;}
   if(atPick){AT_PICK=null;ATSEL=null;CS_SEL=null;CS_PICK=null;renderSide(true);return;}
   goBack();

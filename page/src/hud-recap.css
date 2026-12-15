@@ -1,0 +1,48 @@
+/* ---------- le HUD : panneau Récap (86-hud-recap.js), écran de fin de niveau de la journée ----------
+   Le bandeau du soleil et ses étoiles, six compteurs, puis les moments forts et ce qui reste à faire. Bandeaux sombres
+   dans les deux thèmes (titres pixel blancs), le reste suit les jetons du thème. */
+:root{
+  --hud-rc-sun:color-mix(in srgb,var(--warn) 30%,var(--panel));
+  --hud-rc-band:color-mix(in srgb,var(--info) 40%,#000);
+  --hud-rc-todo:color-mix(in srgb,var(--err) 50%,#000);
+}
+.rc{display:grid;gap:16px;min-width:0}
+.rc-top{display:flex;align-items:center;gap:16px;padding:12px 14px;border:3px solid #000;box-shadow:3px 3px 0 #000;background:linear-gradient(90deg,var(--hud-rc-sun),var(--hud-3) 70%)}
+.rc-top .sun{font:400 34px/1 var(--font-ui);filter:drop-shadow(0 0 6px var(--warn))}
+.rc-tt{min-width:0}
+.rc-top h4{margin:0;font:400 20px/1.15 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:2px;color:var(--warn);text-shadow:3px 3px 0 #000}
+.rc-top small{display:block;color:var(--ink);font-size:var(--fs-panel);margin-top:3px}
+.rc-top .stars{margin-left:auto;display:flex;gap:4px;font:400 30px/1 var(--font-ui);flex:none}
+.rc-top .stars i{font-style:normal;filter:drop-shadow(2px 2px 0 #000)}.rc-top .stars i.off{filter:grayscale(1) brightness(.4)}
+.rc-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.rc-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px 9px;background:var(--hud-3);border:3px solid #000;box-shadow:3px 3px 0 #000,var(--hud-ring);min-width:0;text-align:center}
+.rc-t .e{font:400 20px/1 var(--font-ui)}
+.rc-t b{font:400 30px/1.05 'BureauLabel',var(--font-mono);color:var(--ink);text-shadow:2px 2px 0 color-mix(in srgb,#000 35%,transparent)}
+.rc-t span{font:400 9px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.rc-t.ok b{color:var(--ok)}.rc-t.ko b{color:var(--err)}
+.rc-t .sctag{right:-7px;top:-11px;font:400 8px/1.2 'BureauLabel',var(--font-mono);padding:2px 4px;border-width:2px;box-shadow:2px 2px 0 #000;transform:rotate(4deg)}
+.rc-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.rc-h{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;padding:6px 9px;border:3px solid #000;box-shadow:3px 3px 0 #000;background:var(--hud-rc-band);font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:#fff;text-shadow:2px 2px 0 #000}
+.rc-h b{background:#000;color:var(--paper);padding:1px 6px;font-weight:400;text-shadow:none}
+.rc-h.todo{background:var(--hud-rc-todo)}
+.rc-r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:7px 9px;margin:0 0 7px;background:var(--hud-3);border:2px solid #000;box-shadow:2px 2px 0 #000;font-size:var(--fs-panel);line-height:1.35}
+.rc-r.hb-btn:hover,.rc-r.hb-btn:focus-visible{background:var(--hud-hi);box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.rc-r .tm{font:400 10px/1.4 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:1px 5px;white-space:nowrap}
+.rc-r .x{min-width:0;overflow-wrap:anywhere}.rc-r .x small{color:var(--muted)}.rc-r .x a{color:var(--accent);text-decoration:none}
+.rc-r .x img{max-height:18px;vertical-align:middle}
+.rc-q{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 9px;margin:0 0 7px;background:color-mix(in srgb,var(--err) 8%,var(--hud-2));border:2px solid #000;box-shadow:2px 2px 0 #000}
+.rc-q.hb-btn:hover,.rc-q.hb-btn:focus-visible{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.rc-q .e{font:400 var(--fs-name)/1 var(--font-ui);text-align:center}
+.rc-q b{display:block;font-size:var(--fs-panel)}.rc-q small{display:block;color:var(--muted);font-size:var(--fs-sec);overflow-wrap:anywhere}
+.rc-q .go{font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--warn);color:#000;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:5px 7px;white-space:nowrap}
+.rc-foot{text-align:center;font:400 10px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--muted)}
+.rc-foot kbd{font:inherit;background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
+@media (max-width:600px){
+  .rc-top{gap:10px;padding:10px}
+  .rc-top .sun{display:none}
+  .rc-top h4{font-size:16px;letter-spacing:1px}
+  .rc-top .stars{font-size:20px}
+  .rc-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}
+  .rc-t b{font-size:20px}
+  .rc-cols{grid-template-columns:minmax(0,1fr)}
+}

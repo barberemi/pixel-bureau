@@ -1,0 +1,44 @@
+/* ---------- HUD · le Mur Kanban (86-hud-kanban.js) : onglets par personne, cinq colonnes, Déployé en bande ---------- */
+.hkb-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.hkb-tab{display:inline-flex;align-items:center;gap:5px;font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.3px;padding:3px 6px 3px 4px;background:var(--hud-3);border:2px solid #000;box-shadow:2px 2px 0 #000;color:var(--ink);white-space:nowrap}
+.hkb-tab img{width:18px;height:18px;image-rendering:pixelated;background:var(--hud-bg)}
+.hkb-tab b{background:#000;color:var(--paper);padding:1px 5px;font-weight:400}
+.hkb-tab.all{padding-left:8px}
+.hkb-tab:hover{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.hkb-tab.on{background:var(--warn);color:#000}
+.hkb-w{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 46px;gap:10px;align-items:start;padding-right:6px}
+.hkb-col{min-width:0;background:var(--hud-3);border:3px solid #000;box-shadow:3px 3px 0 #000;padding:8px 7px}
+.hkb-col h5{display:flex;align-items:center;gap:6px;margin:0 0 9px;font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--ink)}
+.hkb-col h5 i{width:10px;height:10px;border:2px solid #000;flex:none}
+.hkb-col h5 span{flex:1;min-width:0;overflow-wrap:anywhere}
+.hkb-col h5 b{background:#000;color:var(--paper);padding:1px 5px;font-weight:400}
+.hkb-c{position:relative;display:grid;gap:5px;background:var(--panel);color:var(--ink);border:2px solid #000;border-left:5px solid var(--c);box-shadow:2px 2px 0 #000;padding:7px 7px 6px;margin:0 0 9px;min-width:0}
+.hkb-c:hover{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.hkb-k{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.hkb-k b,.hkb-k em{font:400 9px/1.2 'BureauLabel',var(--font-mono);font-style:normal;text-transform:uppercase;background:#000;color:var(--paper);padding:2px 4px}
+.hkb-k em{margin-left:auto}
+.hkb-t{font-size:var(--fs-sec);line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hkb-cp{font:400 8px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--paper);color:#000;border:2px solid #000;padding:1px 3px;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
+.hkb-f{display:flex;align-items:center;gap:5px;min-width:0}
+.hkb-f img{width:20px;height:20px;border:2px solid #000;image-rendering:pixelated;background:var(--hud-bg);flex:none}
+.hkb-f .n{font-size:var(--fs-meta);color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hkb-pr{flex:none;font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;padding:2px 4px;border:2px solid #000;background:var(--k);color:#000;white-space:nowrap}
+.hkb-ro{position:absolute;right:-6px;top:-9px;font:400 8px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--err);color:#000;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:2px 4px;transform:rotate(3deg)}
+.hkb-c.ro{padding-top:11px;border-left-color:var(--err)}
+.hkb-more,.hkb-none{font:400 9px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--muted);text-align:center;padding:4px 0}
+.hkb-none{padding:14px 0;border:2px dashed var(--hud-line)}
+.hkb-done{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px 0;background:var(--hud-3);border:3px solid #000;box-shadow:3px 3px 0 #000;color:var(--ink)}
+.hkb-done span{writing-mode:vertical-rl;transform:rotate(180deg);font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px}
+.hkb-done i{width:12px;height:12px;border:2px solid #000;flex:none}
+.hkb-done:hover{box-shadow:3px 3px 0 #000,inset 0 0 0 2px var(--warn)}
+.hkb-foot{margin-top:12px;font:400 9px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.hkb-foot kbd{font:400 9px/1 'BureauLabel',var(--font-mono);background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
+/* moins de place : deux colonnes, puis une seule ; Déployé en bande couchée */
+@media (max-width:900px){
+  .hkb-w{grid-template-columns:repeat(2,minmax(0,1fr));padding-right:0}
+  .hkb-done{grid-column:1/-1;flex-direction:row;justify-content:center;padding:8px}
+  .hkb-done span{writing-mode:horizontal-tb;transform:none}
+}
+@media (max-width:600px){
+  .hkb-w{grid-template-columns:minmax(0,1fr)}
+}

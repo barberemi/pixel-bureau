@@ -1,0 +1,47 @@
+/* ---------- HUD · L'Œil (86-hud-oeil.js) : la tour de Mordor à gauche, ses parchemins (renderOeil) à droite ----------
+   Le panneau garde la nuit de Mordor dans tous les thèmes, comme les parchemins de l'Œil (--mordor…, styles.css). */
+:root{
+  --hud-oe-bg:#140808;
+  --hud-oe-h1:#3a0d0d;
+  --hud-oe-h2:#1d0707;
+  --hud-oe-glow:#ff5a1f88;
+  --hud-oe-t1:#5a1a0e;
+  --hud-oe-t2:#2a0a06;
+  --hud-oe-t3:#120404;
+  --hud-oe-ring:#5a1a10;
+  --hud-oe-lave1:#ff5a1f;
+  --hud-oe-lave2:#c2320f;
+  --hud-oe-halo:#ff6a1f99;
+  --hud-oe-cell:#1d0a07;
+  --hud-oe-say:#f3d9b0;
+  --hud-oe-lbl:#d8b48a;
+  --hud-oe-zero:#7a5a48;
+}
+#immb-panel.hoe-p{background:var(--hud-oe-bg)}
+#immb-panel.hoe-p .immb-ph{background:linear-gradient(var(--hud-oe-h1),var(--hud-oe-h2))}
+#immb-panel.hoe-p .immb-ph h3{color:var(--braise-2);text-shadow:2px 2px 0 #000,0 0 8px var(--hud-oe-glow)}
+#immb-panel.hoe-p .immb-ph .e{filter:drop-shadow(0 0 4px var(--hud-oe-glow))}
+.hoe-pan{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start}
+.hoe-tour{position:sticky;top:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 10px 12px;border:3px solid #000;box-shadow:3px 3px 0 #000,inset 0 0 0 2px var(--hud-oe-ring);
+  background:radial-gradient(ellipse at 50% 30%,var(--hud-oe-t1) 0%,var(--hud-oe-t2) 45%,var(--hud-oe-t3) 75%),var(--hud-oe-t3)}
+.hoe-tour canvas{width:150px;height:225px;image-rendering:pixelated;filter:drop-shadow(0 0 14px var(--hud-oe-halo))}
+.hoe-tour .lave{width:100%;height:14px;background:repeating-linear-gradient(90deg,var(--hud-oe-lave1) 0 8px,var(--braise-2) 8px 12px,var(--hud-oe-lave2) 12px 20px);border:2px solid #000;margin-top:-6px}
+.hoe-tour .nm{font:400 13px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--braise-2);text-shadow:2px 2px 0 #000}
+.hoe-tour .say{font-size:var(--fs-panel);color:var(--hud-oe-say);text-align:center}
+.hoe-cnt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+.hoe-cnt div{background:var(--hud-oe-cell);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:5px 6px;min-width:0}
+.hoe-cnt b{display:block;font:400 16px/1.1 'BureauLabel',var(--font-mono);color:var(--braise-2)}
+.hoe-cnt span{font-size:var(--fs-meta);color:var(--hud-oe-lbl);overflow-wrap:anywhere}
+.hoe-cnt div.z b{color:var(--hud-oe-zero)}
+.hoe-list{min-width:0;color:var(--mordor-ink)}
+.hoe-list .scene.tour{display:none} /* la tour est à gauche, en grand */
+.hoe-list>div>.oe-sec:first-of-type{margin-top:0}
+.hoe-list .note{color:var(--mordor-mut)}
+#immb-panel .oe-row button[data-px]:not([data-tone]):not(:disabled){background:var(--mordor-ink);color:var(--mordor)}
+@media (max-width:600px){
+  .hoe-pan{grid-template-columns:minmax(0,1fr);gap:12px}
+  .hoe-tour{position:static;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:'fig nm' 'fig say' 'fig cnt';gap:6px 12px;align-items:start;justify-items:start}
+  .hoe-tour canvas{grid-area:fig;width:60px;height:90px}
+  .hoe-tour .lave{display:none}
+  .hoe-tour .nm{grid-area:nm}.hoe-tour .say{grid-area:say;text-align:left}.hoe-cnt{grid-area:cnt}
+}

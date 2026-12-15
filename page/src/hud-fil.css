@@ -1,0 +1,58 @@
+/* ---------- le HUD : panneau Fil (86-hud-fil.js), le fil de la journée en journal de bord ----------
+   Onglets par type, « En ce moment » épinglé, puis le journal heure par heure ; une ligne mène où elle raconte. Les
+   bandeaux restent sombres dans les deux thèmes (titres pixel blancs), le reste suit les jetons du thème. */
+:root{
+  --hud-band:color-mix(in srgb,var(--info) 40%,#000);
+  --hud-band-now:color-mix(in srgb,var(--err) 50%,#000);
+}
+.ifl{display:grid;gap:12px;min-width:0}
+.ifl-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.ifl-tab{display:inline-flex;align-items:center;gap:6px;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;background:var(--hud-2);color:var(--ink);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:6px 8px}
+.ifl-tab b{font-weight:400;background:#000;color:var(--paper);padding:2px 4px}
+.ifl-tab:hover{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.ifl-tab.on{background:var(--warn);color:#000}.ifl-tab.on b{color:var(--warn)}
+.ifl-band{display:flex;align-items:center;gap:8px;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:6px 10px;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:#fff;text-shadow:2px 2px 0 #000;background:var(--hud-band)}
+.ifl-band.now{background:var(--hud-band-now)}
+.ifl-band i{font-style:normal;margin-left:auto;font-size:8px;letter-spacing:.5px;color:color-mix(in srgb,#fff 80%,var(--info));text-shadow:none}
+.ifl-band b{font-weight:400;background:#000;color:var(--paper);padding:1px 6px;text-shadow:none;margin-left:auto}
+.ifl-band i+b{margin-left:0}
+.ifl-pins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ifl-pin{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn);padding:9px 10px;min-width:0}
+.ifl-pin.calm{box-shadow:2px 2px 0 #000,var(--hud-ring)}
+.ifl-pin.hb-btn:hover{background:var(--hud-hi)}
+.ifl-pin .x{font-size:var(--fs-panel);line-height:1.4;overflow-wrap:anywhere;min-width:0}
+.ifl-h{display:flex;align-items:center;gap:10px;margin:6px 0 -2px;font:400 10px/1 'BureauLabel',var(--font-mono);color:var(--muted)}
+.ifl-h::after{content:'';flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--hud-line) 0 6px,transparent 6px 10px)}
+.ifl-h span{background:var(--warn);color:#000;border:2px solid #000;padding:2px 6px}
+.ifl-log{display:grid;gap:5px}
+.ifl-row{display:grid;grid-template-columns:auto 26px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--hud-3);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:4px 10px 4px 6px;min-width:0}
+.ifl-row.hb-btn:hover,.ifl-row.hb-btn:focus-visible{background:var(--hud-hi);box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.ifl-row.hb-btn:hover .go{background:var(--warn);color:#000}
+.ifl-tm{font:400 10px/1 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:4px 5px;white-space:nowrap}
+.ifl .fav{width:26px;height:26px;border:2px solid #000;background:var(--chip);display:flex;align-items:center;justify-content:center;font:400 var(--fs-card)/1 var(--font-ui);color:var(--muted);image-rendering:pixelated;box-sizing:border-box;object-fit:cover}
+.ifl .fav img.pxi{width:18px;height:18px}
+.ifl-row .x{font-size:var(--fs-panel);line-height:1.4;overflow-wrap:anywhere;min-width:0}
+.ifl .x small{color:var(--muted)}
+.ifl .x a{color:var(--accent);text-decoration:none}
+.ifl .x a:hover{text-decoration:underline}
+.ifl-row .go{font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--hud-2);color:var(--muted);border:2px solid #000;padding:4px 5px;white-space:nowrap}
+.ifl-rv{font:400 var(--fs-panel)/1 var(--font-ui);padding:3px 4px;border:2px solid transparent;color:var(--accent);opacity:0}
+.ifl-row:hover .ifl-rv,.ifl-row:focus-within .ifl-rv{opacity:1}
+.ifl-rv:hover,.ifl-rv:focus-visible{opacity:1;border-color:#000;background:var(--warn);color:#000}
+@media (hover:none){.ifl-rv{opacity:1}}
+.ifl-row.ko{box-shadow:2px 2px 0 #000,inset 3px 0 0 var(--err)}
+.ifl-row.mep{box-shadow:2px 2px 0 #000,inset 3px 0 0 var(--ok)}
+.ifl-row.toi{box-shadow:2px 2px 0 #000,inset 3px 0 0 var(--warn)}
+.ifl-empty{padding:10px 12px;border:2px dashed var(--hud-line);color:var(--muted)}
+.ifl-more{justify-self:center;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--hud-2);color:var(--ink);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:7px 12px}
+.ifl-more:hover{background:var(--warn);color:#000}
+.ifl-foot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font:400 9px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-top:2px dashed var(--hud-line);padding-top:10px}
+.ifl-foot kbd{font:inherit;background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
+@media (max-width:600px){
+  .ifl-tab{padding:5px 6px;gap:4px}
+  .ifl-band i{display:none}
+  .ifl-pins{grid-template-columns:minmax(0,1fr)}
+  .ifl-row{grid-template-columns:auto 26px minmax(0,1fr) auto;gap:8px;padding:4px 6px}
+  .ifl-row .go,.ifl-row>span:empty{display:none}
+  .ifl-rv{opacity:1}
+}

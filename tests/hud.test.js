@@ -1,0 +1,125 @@
+// Le HUD (85-hud.js) : la page est le plan en plein écran ; la fiche compacte, « ✋ À toi », la carte des étages, deux
+// notifications au plus, la barre d'actions, le panneau central (immB.register), la fiche en tiroir, Données en direct, le menu.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./helpers/page.js');
+
+const SRC = path.join(__dirname, '..', 'page', 'src');
+function page() {
+  const p = load(), J = c => JSON.parse(p.run('JSON.stringify(' + c + ')'));
+  p.run(`GATES = []; CFG.atelier = true; ATELIER = atelierDemo(); SUPPORT = supportDemo(); REDACTION = redactionDemo(); T = DAY0 + 11 * 36e5; setMode('pause');`);
+  return {p, J};
+}
+
+test('la fiche compacte : sprint en % et J-n, agents en forme, mises en prod, chacun ouvre son détail dans le tiroir', () => {
+  const {J} = page();
+  const h = J('hudLeft(hudData())');
+  assert.match(h, /class="hb-btn hb-sbar"[^>]*data-act="fk" data-k="sprint"/);
+  assert.match(h, /<span>Sprint \d+ %( · J-\d+)?<\/span>/);
+  assert.match(h, /<span>Agents \d+\/\d+<\/span>/);
+  assert.match(h, /🚀 <b>\d+<\/b> MEP/);
+  assert.doesNotMatch(h, /\b(Niv\.|XP|PV)\b|quête/, 'vocabulaire sobre, pas de jeu de rôle');
+});
+
+test('« ✋ À toi » : la liste de waitList, l\'étage courant d\'abord avec « Ici », repliée par défaut', () => {
+  const {p, J} = page();
+  assert.deepEqual(J('[...HUD.collapsed].sort()'), ['map', 'toi'], 'premier passage : la carte et la liste repliées');
+  p.run('FLOOR = 3;');
+  const h = J('hudLeft(hudData())');
+  assert.match(h, /class="hb-w toi mini"/);
+  assert.match(h, /✋ À toi <b>3<\/b> <small>dont 1 ici<\/small>/);
+  assert.match(h, /<div class="hb-qh">Ici · 3e · retours de PR<\/div>/);
+  assert.deepEqual(J('HUD.toiList.map(x => x.fl)'), [3, 1, -1]);
+});
+
+test('les notifications : celle qui te concerne reste jusqu\'au ×, le dernier événement s\'efface ; deux au plus', () => {
+  const {p, J} = page();
+  p.run('renderFeed(); hudLeft(hudData());');
+  let h = J('hudNotes()');
+  assert.equal((h.match(/class="hb-t /g) || []).length <= 2, true);
+  assert.match(h, /class="hb-t hb-win sticky"/);
+  assert.match(h, /data-act="tclose"[^>]*aria-label="J'ai vu">×</);
+  const id = J('HUD.toiList.slice().sort((a,b)=>(b.t||0)-(a.t||0))[0]');
+  p.run(`HUD.seen.add('toi:' + ${JSON.stringify(id.run || id.a)});`);
+  h = J('hudNotes()');
+  assert.doesNotMatch(h, new RegExp(`<b>${id.a}</b>`), 'vue : elle ne revient pas');
+});
+
+test('la carte des étages : les étages installés, l\'étage courant marqué, pannes et décisions par étage', () => {
+  const {p, J} = page();
+  p.run('FLOOR = 1;');
+  const h = J('hudMap()');
+  assert.match(h, /class="hb-fl hb-btn cur" data-fl="1"/);
+  assert.match(h, /data-fl="0"/);
+  assert.match(h, /data-fl="-1"[\s\S]*?<span class="b w8">✋ 1<\/span>/, 'la caserne : une décision');
+  assert.match(h, /data-unfold="map"/, 'repliée : une pastille');
+});
+
+test('la barre d\'actions : six boutons et leurs touches ; L\'Œil, Récap, Scènes passent par le menu', () => {
+  const {J} = page();
+  const h = J('hudBar(hudData())');
+  assert.deepEqual([...h.matchAll(/data-open="(\w+)"/g)].map(m => m[1]), ['fil', 'etages', 'kanban', 'equipe', 'temps', 'menu']);
+  assert.deepEqual([...h.matchAll(/<kbd>([^<]+)<\/kbd>/g)].map(m => m[1]), ['F', 'E', 'K', 'Q', 'H', 'Échap']);
+  assert.doesNotMatch(h, /<button/, 'des div role=button : la police pixel automatique retirerait les émojis');
+  const m = J('hudMenuItems().map(x => x[0])');
+  for (const k of ['reprendre', 'recap', 'scenes', 'options', 'aide', 'tv']) assert.ok(m.includes(k), k);
+});
+
+test('immB.register : un panneau rendu dans le panneau central ; action() ouvre une vue sans panneau', () => {
+  const {p, J} = page();
+  p.run(`var got = null, act = 0; immB.register('essai', {title: 'Essai', icon: '🧪', render(body){ got = 'rendu'; }});
+    immB.register('vue', {action(){ act++; }});
+    hudOpen('essai');`);
+  assert.equal(J('got'), 'rendu');
+  assert.equal(J('HUD.panel'), 'essai');
+  p.run(`hudOpen('vue');`);
+  assert.equal(J('act'), 1);
+  assert.equal(J('HUD.panel'), null, 'la vue ferme le panneau ouvert');
+});
+
+test('la fiche en tiroir : select() ouvre le tiroir, rien à choisir le ferme ; la carte se replie le temps de la fiche', () => {
+  const {p, J} = page();
+  p.run(`HUD.collapsed.delete('map'); const k = chars.find(c => c.person).key; select(k);`);
+  assert.equal(J('HUD.fiche'), J('chars.find(c => c.person).key'));
+  assert.equal(J('HUD.collapsed.has("map")'), true);
+  assert.equal(J('HUD.mapAuto'), true);
+  p.run('select(null);');
+  assert.equal(J('HUD.fiche'), null);
+  assert.equal(J('HUD.collapsed.has("map")'), false, 'la carte revient');
+});
+
+test('Échap : le menu puis le panneau puis la fiche se ferment ; sinon le menu pause s\'ouvre', () => {
+  const {p, J} = page();
+  p.run(`var key = k => { const e = {key: k, target: {closest: () => null}, defaultPrevented: false, preventDefault(){}, stopImmediatePropagation(){}}; hudKey(e); };
+    KM_OPEN = null; LOUPE.cur = null; HYPER = null; TV = false; document.querySelector = () => null;`);
+  p.run(`key('Escape');`);
+  assert.equal(J('HUD.menu'), true);
+  p.run(`key('Escape');`);
+  assert.equal(J('HUD.menu'), false);
+  p.run(`immB.register('fil', {render(){}}); key('f');`);
+  assert.equal(J('HUD.panel'), 'fil', 'F ouvre le fil');
+  p.run(`key('Escape');`);
+  assert.equal(J('HUD.panel'), null);
+  p.run(`TV = true; key('Escape');`);
+  assert.equal(J('HUD.menu'), false, 'en mode TV, Échap et T sont à 75-tv.js');
+});
+
+test('Données en direct : sans relevé en direct (la démo), on le dit au lieu de retards inventés', () => {
+  const {p, J} = page();
+  p.run(`var box = {innerHTML: '', querySelectorAll: () => [], querySelector: () => ({})}; LIVE_DATA = false; hudLiveFill(box);`);
+  const h = J('box.innerHTML');
+  assert.match(h, /Pas de données en direct/);
+  assert.match(h, /État de l'installation/);
+});
+
+test('le HUD est branché : select() prévient le tiroir, le démarrage l\'installe, ?hud=0 rend la page classique', () => {
+  const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
+  assert.match(read('60-fiches.js'), /renderSide\(true\);hudSelected\(k\);\}/);
+  assert.match(read('90-boot.js'), /\nhudInit\(\);/);
+  assert.match(read('90-boot.js'), /hudRender\(\); \/\/ 85-hud\.js/);
+  assert.match(read('85-hud.js'), /\[\?&\]hud=0\\b/);
+  assert.match(read('50-panel.js'), /if\(hudOn\(\)&&\(HUD\.panel\|\|HUD\.menu\)\)return;/);
+});

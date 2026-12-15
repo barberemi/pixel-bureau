@@ -18,6 +18,7 @@ function loop(now){
       timeUi();replayMark(); // 68-atelier.js : le liseré et la pastille du rejeu
       if(document.activeElement!==slider)slider.value=Math.round((T-RSTART)/Math.max(1,REND-RSTART)*1000);
       renderRecap();renderKpis();renderWho();mtBar();waitChip();renderFeed();updateFresh();updateTv();if(mode!=='live')updateBadge();
+      hudRender(); // 85-hud.js
       if(!document.querySelector('.side details[open]'))renderSide();else refreshStatus();
     }
     pumpSheets(8);
@@ -265,3 +266,4 @@ window.addEventListener('kronn:page-data',onPageData);
 if(TV){document.body.classList.add('tv');NAMES_BEFORE_TV=NAMES;NAMES='all';}
 applyViewParams(window.KronnPageData); // /standalone/pages/<id>?tv=1 : l'écran mural démarre en mode TV
 requestAnimationFrame(loop);
+hudInit(); // 85-hud.js : la page en HUD (?hud=0 : la page classique)
