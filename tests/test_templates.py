@@ -32,6 +32,24 @@ class TemplatesTest(unittest.TestCase):
                 rel = os.path.relpath(f, ROOT)
                 self.assertNotIn("{" * 2, templates.script_code(rel, cfg), rel)
 
+    def test_every_internal_module_imported_by_a_workflow_is_inlined(self):
+        """Chaque « from _x import » d'un script de workflows/ est recopié dans le script publié (LIB_IMPORT) : Kronn
+        lance le script seul, sans le dossier workflows/. Oublié pour _discussion (#405), les crons live et poche
+        échouaient à chaque minute sur « No module named '_discussion' » (2026-12-16)."""
+        import glob
+        cfg = json.loads(open(os.path.join(ROOT, "tests", "fixtures", "bureau.config.json"), encoding="utf-8").read())
+        imp = re.compile(r"^from (_\w+) import", re.M)
+        for f in sorted(glob.glob(os.path.join(ROOT, "workflows", "*.py"))):
+            if os.path.basename(f).startswith("_"):
+                continue
+            mods = set(imp.findall(open(f, encoding="utf-8").read()))
+            if not mods:
+                continue
+            rel = os.path.relpath(f, ROOT)
+            out = templates.script_code(rel, cfg)
+            for m in sorted(mods):
+                self.assertNotRegex(out, rf"(?m)^from {m} import", f"{rel} : {m} n'est pas recopié dans le script publié")
+
     def test_every_rendered_script_fits_in_one_linux_argument(self):
         """Kronn passe chaque script en un seul argument « python3 -c » : sous Linux, 128 Kio au plus par argument
         (MAX_ARG_STRLEN), au-delà « Argument list too long » (CI de la PR #210 : chaine.py rendu à 137 Ko). Chaque script
