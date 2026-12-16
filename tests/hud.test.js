@@ -20,7 +20,7 @@ test('la fiche compacte : sprint en % et J-n, agents en forme, mises en prod, ch
   assert.match(h, /class="hb-btn hb-sbar"[^>]*data-act="fk" data-k="sprint"/);
   assert.match(h, /<span>Sprint \d+ %( · J-\d+)?<\/span>/);
   assert.match(h, /<span>Agents \d+\/\d+<\/span>/);
-  assert.match(h, /🚀 <b>\d+<\/b> MEP/);
+  assert.match(h, /🚀 <b>\d+<\/b><span class="u"> MEP<\/span>/);
   assert.doesNotMatch(h, /\b(Niv\.|XP|PV)\b|quête/, 'vocabulaire sobre, pas de jeu de rôle');
 });
 
@@ -204,7 +204,7 @@ test('le haut sur une seule ligne de 41 px (ordinateur) : la fiche compacte (por
   const css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8');
   const m = /@media \(min-width:601px\)\{([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('le HUD fin (ordinateur)')));
   assert.ok(m, 'le bloc du HUD fin');
-  for (const r of [/\.hb-col\.l\{top:8px;flex-direction:row/, /\.hb-mc\{height:41px/, /\.hb-sbar\.ag,body\.immb \.hb-mc \.hb-chip:not\(\.ko\):not\(\.pay\)\{display:none\}/, /\.hb-toib\{height:41px/, /\.hb-pill\{height:41px/, /\.hb-top\{top:8px/])
+  for (const r of [/\.hb-col\.l\{top:8px;flex-direction:row/, /\.hb-mc\{height:41px/, /\.hb-mc \.hb-sbar\.ag\{display:none\}/, /\.hb-toib\{height:41px/, /\.hb-pill\{height:41px/, /\.hb-top\{top:8px/])
     assert.match(m[1], r);
   assert.doesNotMatch(m[1], /\.hb-hot|\.hb-k\b/, 'la barre d\'actions du bas reste la même');
 });
@@ -216,8 +216,9 @@ test('le portrait de la fiche compacte ouvre la fiche du boss dans le tiroir', (
   assert.match(h, new RegExp(`class="hb-btn hb-avb"[^>]*data-act="fk" data-k="${k}"`));
 });
 
-test('la fiche de paie en bouton 💰 à côté du sprint', () => {
-  const {p, J} = page();
-  p.run(`PAYR = PAYR || {x: 0, y: 0, w: 1, h: 1};`);
-  assert.match(J('hudLeft(hudData())'), /class="hb-btn hb-chip pay"[^>]*data-act="fk" data-k="paie"[^>]*>💰</);
+test('la fiche compacte : les mises en prod du jour (🚀) à côté du sprint, qui ouvrent leur liste', () => {
+  const {J} = page();
+  assert.match(J('hudLeft(hudData())'), /class="hb-btn hb-chip mep"[^>]*data-act="fk" data-k="tv"/);
+  const css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8');
+  assert.doesNotMatch(css, /\.hb-chip:not\(\.ko\)/, 'le bouton des MEP reste visible');
 });

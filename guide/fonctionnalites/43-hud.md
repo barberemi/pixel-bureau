@@ -4,7 +4,7 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 
 ![Le HUD à 11 h, la carte des étages dépliée](../img/hud.png)
 
-**En haut, une seule ligne fine** pour cacher le moins de plan possible. À gauche, **la fiche compacte** : ton portrait (un clic, ta fiche), le sprint (avancement en points et jours restants, « Sprint 45 % · J-2 »), la fiche de paie des agents (💰) et, s'il y en a, les agents en panne (☠) ; chacun ouvre son détail dans le tiroir. Au téléphone, elle montre aussi les agents en forme (« Agents 12/14 ») et les mises en prod du jour (🚀).
+**En haut, une seule ligne fine** pour cacher le moins de plan possible. À gauche, **la fiche compacte** : ton portrait (un clic, ta fiche), le sprint (avancement en points et jours restants, « Sprint 45 % · J-2 »), les mises en prod du jour (🚀) et, s'il y en a, les agents en panne (☠) ; chacun ouvre son détail dans le tiroir. Au téléphone, elle montre aussi les agents en forme (« Agents 12/14 »).
 
 **« ✋ À toi »**, juste à côté : le nombre de décisions qui t'attendent, tous étages (la même liste que la tuile « À toi »). Un clic la déroule ; à un étage, ce qui t'attend ici passe d'abord (« dont 1 ici »). Une ligne mène à l'étage, la décision ouverte.
 

@@ -234,7 +234,7 @@ body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
   body.immb .hb-col.l{top:8px;flex-direction:row;align-items:flex-start;gap:8px} /* la fiche et « À toi » côte à côte, à la hauteur de la barre de l'heure */
   body.immb .hb-mc{height:41px;box-sizing:border-box;padding:3px 8px 3px 3px;gap:6px}
   body.immb .hb-mc .av{width:29px;height:29px}
-  body.immb .hb-mc .hb-sbar.ag,body.immb .hb-mc .hb-chip:not(.ko):not(.pay){display:none} /* l'avatar et le sprint seuls (les agents en panne restent signalés) */
+  body.immb .hb-mc .hb-sbar.ag{display:none} /* portrait, sprint, mises en prod du jour, agents en panne : « Agents 14/14 » faisait doublon avec ☠ */
   body.immb .hb-w.toi .hb-toib{height:41px;box-sizing:border-box;padding:0 10px;animation:none;box-shadow:3px 3px 0 #000,inset 0 0 0 2px color-mix(in srgb,#fff 35%,var(--warn))} /* sans halo qui pulse (il le faisait paraître décalé), le liseré intérieur comme ses voisins */
   body.immb .hb-pill{height:41px;box-sizing:border-box} /* la pastille des étages à la hauteur de la ligne */
   body.immb .hb-top{top:8px;padding:3px 6px 3px 10px;gap:8px}
@@ -242,7 +242,9 @@ body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
   body.immb .hb-col.r{top:8px}
   body.immb #immb-drawer{top:56px}
 }
-@media (max-width:1400px) and (min-width:601px){body.immb .hb-toib small{display:none}} /* écran plus étroit : le compte seul, la barre de l'heure garde sa place */
+@media (max-width:1400px) and (min-width:601px){body.immb .hb-toib small,body.immb .hb-chip.mep .u{display:none}}
+@media (max-width:1400px) and (min-width:601px){body.immb .hb-top{left:auto;right:108px;transform:none}} /* plus étroit : la barre de l heure se cale à droite, contre la pastille des étages, loin de la fiche et de « À toi » */
+@media (max-width:1100px) and (min-width:601px){body.immb .hb-top .hb-fln{display:none}} /* l'étage reste sur la pastille de droite */ /* écran plus étroit : le compte seul, la barre de l'heure garde sa place */
 
 /* mode TV (body.tv) : l'écran mural reste celui de 75-tv.js (son bouton Quitter ou T rend le HUD) */
 
@@ -253,7 +255,6 @@ body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
   .hb-col.l{left:8px;right:8px;top:8px;max-width:none;flex-direction:row;flex-wrap:wrap;gap:8px}
   .hb-col.l .hb-mc{flex:1 1 100%;flex-wrap:wrap;gap:6px 8px}
   .hb-mc .hb-sbar{flex:1 1 120px;width:auto}
-  .hb-mc .hb-chip.pay{display:none} /* au téléphone, la barre « Agents » mène à la paie */
   .hb-toil{width:auto}
   .hb-col.r{left:8px;right:8px;top:auto;bottom:152px;width:auto;align-items:stretch;gap:8px}
   .hb-col.r .hb-w.map{display:none}
