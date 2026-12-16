@@ -38,14 +38,17 @@ const dpSpan=d=>d<60e3?Math.max(0,Math.round(d/1e3))+' s':d<36e5?Math.round(d/60
 const dpAgo=t=>dpSpan(Math.max(0,T-ms(t)));
 const dpWho=s=>s.who?s.who.name:s.o.by||'quelqu\'un';
 const dpRef=s=>s.mine?'ta branche':s.o.ref||'?';
-// ce qui occupe l'env, en une ligne
-function dpOcc(s){
+// la carte d'un env : c (classe d'état : free, busy, mine, run, ko), chip (sa pastille), who (qui l'occupe, sans le
+// personnage), ref (la branche ou la version, vide pour ta branche), when (depuis quand, liens du run et de l'env)
+function dpCard(s,url){
   const run=s.o&&s.o.url?` · <a href="${esc(s.o.url)}" target="_blank" rel="noopener">run ↗</a>`:'';
-  if(s.asked)return `<em>⏳ demandé</em> · lancé il y a ${esc(dpSpan(Math.max(0,Date.now()-s.asked)))}`;
-  if(!s.o)return '<em>libre</em> · aucun déploiement récent';
-  if(s.run)return `<em>⏳ ${esc(dpRef(s))} arrive</em> · lancé il y a ${esc(dpAgo(s.o.start))}`+(s.mine?'':' · '+esc(dpWho(s)))+run;
-  if(s.ko)return `<em>❌ échec</em> · ${esc(dpRef(s))} · lancé il y a ${esc(dpAgo(s.o.start))}`+run;
-  return `<em>${s.mine?'✅ ta branche':esc(s.o.tag?s.o.ref+' (version)':s.o.ref)}</em> · ${esc(dpWho(s))} · il y a ${esc(dpAgo(s.o.end||s.o.start))}`+run;
+  if(s.asked)return {c:'run',chip:'⏳ demandé',who:'',ref:'',when:`lancé il y a ${esc(dpSpan(Math.max(0,Date.now()-s.asked)))}`};
+  if(!s.o)return {c:'free',chip:'libre',who:'',ref:'',when:'aucun déploiement récent'};
+  const who=s.mine?(s.run||s.ko?'ta branche':''):dpWho(s), ref=s.mine?'':s.o.tag?s.o.ref+' (version)':s.o.ref||'?';
+  if(s.run)return {c:'run',chip:'⏳ arrive',who,ref,when:`lancé il y a ${esc(dpAgo(s.o.start))}`+run};
+  if(s.ko)return {c:'ko',chip:'❌ échec',who,ref,when:`il y a ${esc(dpAgo(s.o.start))}`+run};
+  const open=s.mine&&safeUrl(url)?` · <a ${hrefOf(url)} target="_blank" rel="noopener">ouvrir ↗</a>`:'';
+  return {c:s.mine?'mine':'busy',chip:s.mine?'✅ ta branche':s.other?'pris':'à toi',who,ref,when:`il y a ${esc(dpAgo(s.o.end||s.o.start))}`+run+open};
 }
 // libellé du bouton, ou null quand il est grisé (déploiement de cette branche déjà en route)
 function dpLabel(s){
@@ -61,31 +64,33 @@ function deployBlock(box,p){
   const c=actAgent('bureau-deploy'); // un agent par bouton des fiches ; sans agent, la fusée
   if(c)host.appendChild(agentFace(c,'la-av'));else host.innerHTML='<div class="la-av" aria-hidden="true">🚀</div>';
   const t=document.createElement('div');t.className='la-t';
-  t.innerHTML=`<div class="la-n">${dpHead(c)}</div><div class="rl-s">Construit <code class="dp-br">${esc(p.head)}</code> et la pousse sur un env partagé. Qui l'occupe en ce moment :</div>`;
-  const list=document.createElement('div');list.className='dp-envs';
+  t.innerHTML=`<div class="la-n">${dpHead(c)}</div><div class="rl-s"><code class="dp-br" title="Construite et poussée sur l'env partagé choisi">${esc(p.head)}</code></div>`;
+  host.appendChild(t);
+  const list=document.createElement('div');list.className='dp-cards';
   for(const {repo,env} of envs){
-    const s=dpState(p,repo,env), E=env.toUpperCase(), id=prId(p)+'|'+env, label=dpLabel(s);
-    const row=document.createElement('div');row.className='dp-env'+(s.run||s.asked?' run':s.ko?' ko':'');
-    row.innerHTML=`<b class="dp-n">${esc(E)}</b><div class="dp-o"></div>`;
-    const o=row.querySelector('.dp-o');if(s.who&&!s.asked)o.appendChild(portrait(s.who,20));
-    o.insertAdjacentHTML('beforeend',`<span>${dpOcc(s)}</span>`);
+    const s=dpState(p,repo,env), E=env.toUpperCase(), id=prId(p)+'|'+env, label=dpLabel(s), k=dpCard(s,envUrl(repo,env));
+    const card=document.createElement('div');card.className='dp-card '+k.c;
+    card.innerHTML=`<div class="dp-card-h"><b>${DP_ICO[env]||'🚀'} ${esc(E)}</b><span class="dp-chip">${esc(k.chip)}</span></div>`+
+      `<div class="dp-card-b">${k.who?`<span class="dp-who"><span>${esc(k.who)}</span></span>`:''}`+
+      `${k.ref?`<code class="dp-br">${esc(k.ref)}</code>`:''}<small>${k.when}</small></div>`;
+    if(s.who&&!s.asked&&!s.mine){const w=card.querySelector('.dp-who');if(w)w.prepend(portrait(s.who,20));}
     const b=document.createElement('button');b.type='button';
     if(!label||!rows.has(id)){
-      b.disabled=true;b.textContent=label||'↻ Redéployer';
+      b.disabled=true;b.textContent=label||'En cours';
       b.title=label?'PR pas encore relevée par le cron équipe : le bouton arrive au prochain relevé':'Déploiement en cours';
     }else{
-      b.textContent=label;b.setAttribute('data-kronn-action','bureau-deploy');
+      b.textContent=label;b.setAttribute('data-kronn-action','bureau-deploy');if(s.other)b.dataset.tone='warn'; // jaune de la page : il chasse la branche de quelqu'un
       b.setAttribute('data-kronn-bindings',JSON.stringify(bindsFor('bureau-deploy',{id})));
       onAsked(b,'deploy|'+id,()=>{DP_ASKED[s.k]=Date.now();dpSave();});
       const warn=s.other?`⚠ ${E} porte ${s.o.tag?'la version '+s.o.ref:s.o.ref} de ${dpWho(s)} (il y a ${dpAgo(s.o.start)}) : en la remplaçant, son test s'arrête. Préviens-le s'il teste encore.`
         :'Hors prod seulement : le workflow refuse tout env ou dépôt hors réglage, et tout workflow de prod.';
       kronnModal(host,b,(s.other?'Remplacer ':'Déployer sur ')+E,{ico:'🚀',tag:label.replace(/…$/,''),name:p.head+' sur '+E,small:warn});
     }
-    row.appendChild(b);list.appendChild(row);
+    card.appendChild(b);list.appendChild(card);
   }
-  t.appendChild(list);
-  t.insertAdjacentHTML('beforeend','<div class="dp-safe">🔒 Hors prod seulement : jamais la prod.</div>');
-  host.appendChild(t);box.appendChild(host);
+  host.appendChild(list);
+  host.insertAdjacentHTML('beforeend','<div class="dp-safe">🔒 Hors prod seulement : jamais la prod.</div>');
+  box.appendChild(host);
 }
 // ---------- état d'une PR partagé par le Kanban, la fiche et les listes : CI et envs où tourne sa branche ----------
 const PR_CI={ok:['✓ CI','var(--ok)','CI verte'],ko:['✗ CI','var(--err)','CI en échec'],run:['⏳ CI','var(--warn)','CI en cours']};

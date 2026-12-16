@@ -155,7 +155,9 @@ function launchBlock(box,{action,bind,name,sub,label,title,off,done,verb,next}){
 // Avancer en bleu, reculer en gris ; chaque bouton dit la colonne visée et la raison du passage.
 const MV_ORDER=['todo','doing','review','test','deploy','done'];
 const MV_WHY={'doing>todo':'pas encore commencé','review>doing':'refusé en revue','test>review':'à revoir','deploy>test':'à retester',
-  'todo>doing':'on s\'y met','doing>review':'PR prête','review>test':'review validée','test>deploy':'test validé','deploy>done':'mis en prod à la main'};
+  'todo>doing':'on s\'y met','doing>review':'PR prête','review>test':'review validée','test>deploy':'test validé','deploy>done':'à la main'};
+// sous-ligne du bouton ▶ Deployed : la MEP y passe le ticket d'habitude, le bouton le fait à la main
+const MV_DONE_NOTE='la MEP le fait d\'habitude';
 // les boutons d'un ticket : [{m (ligne de actions.moves), to (colonne visée), why, bind}], reculer d'abord ; [] sans le workflow
 function mvRows(x){
   if(!ACTIONS.move||!ACTS||!Array.isArray(ACTS.moves))return [];
@@ -182,7 +184,7 @@ function moveBlock(side,x){
     const c=TCAT[to]||{t:m.to,c:'var(--idle)'};
     const b=document.createElement('button');b.type='button';b.className='mv-'+m.dir+(m.dir==='next'?' on':'');
     b.title=mvTitle(x,m,to);
-    b.innerHTML=`<span class="mv-col">${m.dir==='prev'?'◀ ':''}<span class="dot" style="background:${c.c}"></span>${esc(c.t)}${m.dir==='next'?' ▶':''}</span>${why?`<small>${esc(why)}</small>`:''}`;
+    b.innerHTML=`<span class="mv-col">${m.dir==='prev'?'◀ ':''}<span class="dot" style="background:${c.c}"></span>${esc(c.t)}${m.dir==='next'?' ▶':''}</span>${why?`<small>${esc(why)}${to==='done'?`<i>${MV_DONE_NOTE}</i>`:''}</small>`:''}`;
     b.setAttribute('data-kronn-action','bureau-move');b.setAttribute('data-kronn-bindings',JSON.stringify(bind));
     b.addEventListener('click',()=>{hint.innerHTML=`<b>Lancer</b> : ${esc(x.key)} passe en <b>${esc(m.to)}</b> dans Jira${mvMine(x,to)?' et t\'est affecté (personne ne l\'a)':''} (transition vérifiée par Kronn, 0 token). Sa carte change de colonne au prochain passage du cron équipe (10 min au plus).`;});
     new MutationObserver(()=>{const v=b.getAttribute('data-kronn-action-state');
@@ -192,7 +194,6 @@ function moveBlock(side,x){
     row.appendChild(b);
     kronnModal(host,b,'Déplacer un ticket',{ico:'🗂',tag:m.dir==='next'?'Avancer ▶':'◀ Reculer',name:x.key+' : '+(x.status||'')+' → '+m.to,small:x.summary});
   }
-  if(rows.some(r=>r.to==='done'))host.insertAdjacentHTML('beforeend','<div class="note mv-done">D\'habitude, la mise en prod passe le ticket en Déployé toute seule ; ce bouton le fait à la main.</div>');
   host.append(hint,note);side.appendChild(host);
 }
 function renderTicket(side,key){

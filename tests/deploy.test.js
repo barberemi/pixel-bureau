@@ -16,7 +16,7 @@ function dev(o, {asked = null} = {}) {
     const t0 = T, l0 = LIVE, a0 = DP_ASKED, dn = Date.now; T = Date.parse('2026-10-26T12:00:00Z'); Date.now = () => T;
     LIVE = {envs: ${JSON.stringify(o ? {[REPO + '|dev']: o} : {})}}; DP_ASKED = ${asked == null ? '{}' : `{'${REPO}|dev': T - ${asked}}`};
     try { const s = dpState(${JSON.stringify(PR)}, '${REPO}', 'dev');
-      return {label: dpLabel(s), occ: dpOcc(s).replace(/<[^>]+>/g, ''), other: s.other, mine: s.mine}; }
+      return {label: dpLabel(s), occ: (k => [k.chip, k.who, k.ref, k.when].filter(Boolean).join(' · ').replace(/<[^>]+>/g, ''))(dpCard(s)), other: s.other, mine: s.mine}; }
     finally { T = t0; LIVE = l0; DP_ASKED = a0; Date.now = dn; }
   })()`);
 }
@@ -40,7 +40,7 @@ test('env libre : Déployer ; pris par la branche de quelqu\'un d\'autre : Rempl
   const login = someone();
   const r = dev(run({ref: 'feat/DM-1', by: login}));
   assert.equal(r.label, '⇄ Remplacer…');
-  assert.ok(r.other && /^feat\/DM-1 · /.test(r.occ), r.occ);
+  assert.ok(r.other && /^pris · .+ · feat\/DM-1 · il y a /.test(r.occ), r.occ);
   assert.equal(dev(run({ref: '17.2.0', tag: true, by: login})).label, '⇄ Remplacer…'); // une version de MEP aussi
 });
 
@@ -53,20 +53,20 @@ test('env pris par toi (le boss) sur une autre branche : Déployer, sans avertis
 test('ta branche : en cours (grisé, temps écoulé), déployée (Redéployer), en échec (Relancer)', () => {
   const going = dev(run({status: 'in_progress', conclusion: null, end: null, start: at(4)}));
   assert.equal(going.label, null);
-  assert.match(going.occ, /^⏳ ta branche arrive · lancé il y a 4 min · run ↗$/);
+  assert.match(going.occ, /^⏳ arrive · ta branche · lancé il y a 4 min · run ↗$/);
   const done = dev(run());
   assert.equal(done.label, '↻ Redéployer');
-  assert.match(done.occ, /^✅ ta branche · /);
+  assert.match(done.occ, /^✅ ta branche · il y a /);
   const ko = dev(run({conclusion: 'failure', start: at(12)}));
   assert.equal(ko.label, '↻ Relancer');
-  assert.match(ko.occ, /^❌ échec · ta branche · lancé il y a 12 min · run ↗$/);
+  assert.match(ko.occ, /^❌ échec · ta branche · il y a 12 min · run ↗$/);
 });
 
 test('juste après un lancement : « ⏳ demandé » (grisé) jusqu\'au run GitHub, 15 min au plus', () => {
   const asked = dev(null, {asked: 30e3});
   assert.equal(asked.label, null);
   assert.match(asked.occ, /^⏳ demandé · lancé il y a 30 s$/);
-  assert.equal(dev(run({status: 'queued', conclusion: null, end: null, start: at(0)}), {asked: 30e3}).occ.startsWith('⏳ ta branche arrive'), true); // run vu
+  assert.equal(dev(run({status: 'queued', conclusion: null, end: null, start: at(0)}), {asked: 30e3}).occ.startsWith('⏳ arrive · ta branche'), true); // run vu
   assert.equal(dev(run({ref: 'feat/DM-1', start: at(60)}), {asked: 30e3}).label, null); // vieux run : toujours demandé
   assert.equal(dev(null, {asked: 16 * 60e3}).label, '🚀 Déployer'); // 15 min passées sans run : on oublie
 });

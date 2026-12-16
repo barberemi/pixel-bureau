@@ -300,11 +300,13 @@ test('fiche du ticket, « Ses PR ouvertes » : un bandeau, une carte par PR (n°
   assert.match(html, /<div class="pr-m">.*⛔ conflit.*3 de retard.*💬 5 fils.*<\/div>/);
 });
 
-test('fiche du ticket : ◀ / ▶ hors police pixel automatique, style fixe ; la note sous les boutons décollée', () => {
+test('fiche du ticket : ◀ / ▶ hors police pixel automatique, style fixe ; la remarque de ▶ Deployed dans son bouton', () => {
   assert.match(J('PX_SKIP'), /\.mv button/);
   const css = fs.readFileSync(path.join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8');
   assert.match(css, /\.mv-col\{display:inline-flex;align-items:center;gap:6px;font:400 11px\/1\.3 'BureauLabel'/);
-  assert.match(css, /\.mv-done\{[^}]*margin:12px 0 0/);
+  assert.match(css, /\.mv small i\{display:block/);
+  assert.doesNotMatch(J('moveBlock.toString()'), /mv-done/);
+  assert.equal(J('MV_WHY["deploy>done"]'), 'à la main');
 });
 
 test('env de branche : bouton sur les PR des dépôts de launch.env, brouillons compris ; ailleurs, rien', () => {
