@@ -304,6 +304,8 @@ SHOTS = {
     "kanban-volet-pr-seule": (1600, 1000, AT(11) + KB_DEMO + "const _c=kbPeople().find(c=>loosePrs(c.team).length);openPr(prId(loosePrs(_c.team)[0]));", ".bp-wide"),
     # déplacer un ticket (◀ / ▶ de sa fiche, workflow « déplacer un ticket ») : le volet d'un ticket en review, puis la carte Kronn
     "kanban-deplacer": (1600, 1000, AT(11) + KB_DEMO + "openTicket(_all.find(t=>t.cat==='review').key);", ".kbv"),
+    # un ticket à déployer : « Déployé ▶ » à la main, sa sous-ligne dit que la mise en prod le fait d'habitude
+    "kanban-deployer": (1600, 1000, AT(11) + KB_DEMO + "openTicket(_all.find(t=>t.cat==='deploy').key);", ".kbv"),
     "carte-deplacer": (1400, 1000, AT(11) + KB_DEMO + "openTicket(_all.find(t=>t.cat==='review').key);document.querySelector('.kbv .mv-next').click();", ".kmodal"),
     # un ticket réouvert (statut jira.flow.reopened) : pastille « ↺ Réouvert » dans la colonne En cours
     # tickets qui traînent : DM-6551 ramené 181 j en arrière (en cours), à côté des deux « à déployer » de la démo (6 j, 12 j)

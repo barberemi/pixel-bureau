@@ -327,7 +327,7 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--rule
 .mv button{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 10px;text-align:left;min-width:0;font-family:inherit;font-weight:400;text-transform:none;letter-spacing:0}.mv button.mv-next{align-items:flex-end;text-align:right}
 .mv button small{font-size:var(--fs-meta);font-weight:400;opacity:.9}.mv-col{display:inline-flex;align-items:center;gap:6px;font:400 11px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px}
 .mv-col .dot{width:10px;height:10px;border:2px solid #000}
-.mv-done{font-size:var(--fs-meta);margin:12px 0 0;line-height:1.4;color:var(--muted)}.mv-note:empty,.mv-hint{display:none}.kmodal .mv-hint{display:block}.kmodal .mv,.kmodal .mv-done,.kmodal .mv-note{display:none}
+.mv small i{display:block;font-style:normal;opacity:.8;margin-top:2px}.mv-note:empty,.mv-hint{display:none}.kmodal .mv-hint{display:block}.kmodal .mv,.kmodal .mv-note{display:none}
 .kbv-tag{--c:var(--warn)}
 .kbv-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px}.kbv-top .back{margin:0}.kbv-esc{font-size:var(--fs-meta);color:var(--muted)}
 @media (max-width:900px){.kb-vol .kbm{grid-template-columns:minmax(0,1fr)}.kb-vol .kbw{display:none}.kbv.side{position:static;max-height:none}}
@@ -864,6 +864,20 @@ body.tv #tvkpi{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px
 .dp-o canvas{flex:none}
 .dp-env>button{grid-column:2;justify-self:start;font-size:var(--fs-sec);padding:3px 8px}
 .dp-safe{font-size:var(--fs-meta);color:var(--muted);margin-top:6px}
+/* une carte par env (C1) : nom et pastille, qui l'occupe et sa branche, le bouton sur toute la largeur ; liseré du haut par état */
+.dp-cards{grid-column:1/3;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
+.dp-cards~.dp-safe{grid-column:1/3}.la.dp .la-av{grid-row:auto}
+.dp-card{background:var(--bg);border:1px solid var(--rule);border-top:3px solid var(--warn);display:flex;flex-direction:column;min-width:0}
+.dp-card.free,.dp-card.mine{border-top-color:var(--ok)}.dp-card.ko{border-top-color:var(--err)}
+.dp-card-h{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--rule)}
+.dp-card-h b{font-size:var(--fs-sec);letter-spacing:.06em;white-space:nowrap}
+.dp-chip{font-size:var(--fs-meta);line-height:1;padding:3px 5px;border:1px solid currentColor;white-space:nowrap;color:var(--warn)}
+.dp-card.free .dp-chip,.dp-card.mine .dp-chip{color:var(--ok)}.dp-card.ko .dp-chip{color:var(--err)}
+.dp-card.mine .dp-chip,.dp-card.run .dp-chip{background:color-mix(in srgb,currentColor 15%,transparent)}
+.dp-card-b{flex:1;display:flex;flex-direction:column;gap:4px;padding:8px;font-size:var(--fs-sec);color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.dp-who{display:flex;gap:6px;align-items:center;color:var(--ink);min-width:0}.dp-who canvas{flex:none}
+.dp-card-b .dp-br{align-self:flex-start}
+.dp-card>button{margin:0 8px 8px;font-size:var(--fs-sec);padding:4px 8px}
 /* « 🌿 Générer l'env de branche » (62-deploy.js) : état du build, ses trois étapes, la ligne qui le sépare des envs partagés */
 .dp-env.eb-l{grid-template-columns:1fr}
 .eb-st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px;font-size:var(--fs-meta);text-align:center}
