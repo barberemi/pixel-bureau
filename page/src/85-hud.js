@@ -110,7 +110,25 @@ function hudRender(){
   if(HUD.menu)hudMenu();else document.getElementById('hb-pause')?.remove();
   if(HUD.panel==='live'){const b=document.querySelector('#immb-panel .immb-pbody');if(b&&!(KM_OPEN&&b.contains(KM_OPEN))&&performance.now()>PRESS_HOLD)hudLiveFill(b);}
   if(HUD.fiche)hudDrawerTitle();
+  hudTopFit();
 }
+// la barre de l'heure : centrée, mais jamais collée à la fiche et à « À toi » (ni à la pastille des étages) ; à l'étroit,
+// elle se décale avec un écart de 12 px, et en dernier recours body.hud-tight retire les détails (hud.css)
+let HUD_FIT='';
+function hudTopFit(){
+  const top=document.getElementById('hb-top'), l=document.getElementById('hb-l'), r=document.getElementById('hb-r');
+  if(!top||!l||!r)return;
+  if(innerWidth<=600){if(HUD_FIT){top.style.left='';top.style.transform='';document.body.classList.remove('hud-tight');HUD_FIT='';}return;}
+  const tb=top.getBoundingClientRect(); // seuls comptent les voisins à la hauteur de la barre (pas les notifications du bas)
+  const edge=(box,side)=>{let v=side==='r'?0:innerWidth;for(const c of box.children){const b=c.getBoundingClientRect();if(!b.width||b.top>=tb.bottom||b.bottom<=tb.top||getComputedStyle(c).visibility==='hidden')continue;v=side==='r'?Math.max(v,b.right):Math.min(v,b.left);}return v;};
+  const place=()=>{const w=top.offsetWidth, L=edge(l,'r')+12, R=edge(r,'l')-12;return {w,L,R,x:Math.max(L,(innerWidth-w)/2)};};
+  document.body.classList.remove('hud-tight');
+  let p=place();
+  if(p.x+p.w>p.R){document.body.classList.add('hud-tight');p=place();}
+  const k=Math.round(p.x)+'|'+document.body.classList.contains('hud-tight');
+  if(k!==HUD_FIT){HUD_FIT=k;top.style.left=Math.round(p.x)+'px';top.style.transform='none';}
+}
+if(typeof addEventListener==='function')addEventListener('resize',()=>{if(HUD_LIVE)hudTopFit();});
 // ---------- le panneau central ----------
 function hudPanelEl(){
   let p=document.getElementById('immb-panel');

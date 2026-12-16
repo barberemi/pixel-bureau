@@ -222,3 +222,12 @@ test('la fiche compacte : les mises en prod du jour (🚀) à côté du sprint, 
   const css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8');
   assert.doesNotMatch(css, /\.hb-chip:not\(\.ko\)/, 'le bouton des MEP reste visible');
 });
+
+test('la barre de l\'heure : centrée, sinon décalée à 12 px de la fiche et de « À toi » ; les détails ne partent qu\'en dernier recours', () => {
+  const js = fs.readFileSync(path.join(SRC, '85-hud.js'), 'utf8'), css = fs.readFileSync(path.join(SRC, 'hud.css'), 'utf8');
+  assert.match(js, /function hudRender\(\)\{[\s\S]*?hudTopFit\(\);\n\}/, 'à chaque rendu');
+  assert.match(js, /x:Math\.max\(L,\(innerWidth-w\)\/2\)/, 'centrée, jamais avant le bloc de gauche + 12 px');
+  assert.match(js, /if\(p\.x\+p\.w>p\.R\)\{document\.body\.classList\.add\('hud-tight'\)/);
+  assert.match(css, /body\.hud-tight\.immb \.hb-toib small,body\.hud-tight\.immb \.hb-chip\.mep \.u,body\.hud-tight\.immb \.hb-top \.hb-fln\{display:none\}/);
+  assert.doesNotMatch(css, /\.hb-chip(:hover|\.ko) b\{color:#000\}/, 'au survol, le chiffre suit le texte (lisible en Newsroom)');
+});
