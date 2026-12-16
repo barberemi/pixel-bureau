@@ -1,0 +1,272 @@
+/* ---------- le HUD (mode immersif) : la page est le plan en plein écran, piloté comme un jeu (85-hud.js) ----------
+   Fenêtres pixel par-dessus le plan : la fiche compacte et « ✋ À toi » en haut à gauche, la carte des étages et les
+   notifications à droite, l'horloge en haut, la barre d'actions en bas ; un panneau central (fil, étages, Kanban…), un
+   tiroir à droite pour la fiche (le vrai #side déplacé), le menu pause. Le mode TV garde son écran (body.tv) : le HUD se
+   range. Les panneaux ajoutent leurs règles dans hud-<panneau>.css. */
+:root{
+  /* le HUD suit le thème d'interface (Darkmode sombre, Newsroom clair) : ses fenêtres sont des panneaux du thème */
+  --hud-void:var(--bg);
+  --hud-bg:var(--panel);
+  --hud-2:var(--chip);
+  --hud-3:color-mix(in srgb,var(--chip) 50%,var(--panel));
+  --hud-hi:color-mix(in srgb,var(--accent) 22%,var(--panel));
+  --hud-line:color-mix(in srgb,var(--muted) 45%,var(--panel));
+  --hud-dim:color-mix(in srgb,var(--muted) 60%,var(--panel));
+  --hud-soft:var(--ink);
+  --hud-xp1:#7ee0a0;
+  --hud-ag1:#8fb4ff;
+  --hud-win:color-mix(in srgb,var(--hud-bg) 95%,transparent);
+  --hud-ring:inset 0 0 0 2px var(--hud-line);
+}
+/* la page classique se range : seul le plan reste, en plein écran */
+body.immb:not(.tv){overflow:hidden;background:var(--hud-void)}
+.hb,.hb-col,.hb-pause,#immb-panel,#immb-drawer{color:var(--ink)}
+body.immb:not(.tv) .wrap>*:not(.main){display:none!important}
+body.immb:not(.tv) .main>*:not(:first-child){display:none!important}
+body.immb:not(.tv) .main>div:first-child>*:not(.stage){display:none!important}
+body.immb:not(.tv) .stage>*:not(.cv-wrap){display:none!important}
+body.immb:not(.tv) .stage{border:0!important;box-shadow:none!important;background:none!important;padding:0!important}
+body.immb:not(.tv) .cv-wrap{position:fixed!important;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;background:var(--hud-void);margin:0!important;border:0!important}
+body.immb:not(.tv) .cv-wrap>#cv{width:min(100vw,calc(100vh * var(--plan-ratio,2)))!important;height:auto!important;max-height:100vh;image-rendering:pixelated;border:0!important;margin:0}
+body.immb.tv .hb,body.immb.tv .hb-col,body.immb.tv .hb-pause,body.immb.tv #immb-panel,body.immb.tv #immb-drawer{display:none!important}
+body:not(.immb) .hb,body:not(.immb) .hb-col,body:not(.immb) .hb-pause{display:none!important}
+
+.hb,.hb-col{color:var(--ink);font:400 var(--fs-panel)/1.35 var(--font-ui)}
+.hb{position:fixed;z-index:20}
+.hb .px,.hb h4,.hb-col .px,.hb-col h4,.hb-pause .px,.hb-pause h4{font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px}
+.hb-win{background:var(--hud-win);border:3px solid #000;box-shadow:3px 3px 0 #000,var(--hud-ring);padding:10px 12px}
+.hb-btn{cursor:pointer;user-select:none}
+.hb-btn:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.hb kbd,.hb-col kbd,.hb-pause kbd{font:400 9px/1 'BureauLabel',var(--font-mono);background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
+
+/* colonnes : à gauche la fiche compacte et « À toi », à droite la carte en haut et les notifications en bas */
+.hb-col{position:fixed;z-index:20;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.hb-col.l{left:16px;top:14px;max-width:calc(100vw - 32px - 340px)}
+.hb-col.r{right:16px;top:14px;bottom:96px;width:360px;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.hb-col.r>*{pointer-events:auto}
+.hb-w{box-sizing:border-box}
+.hb-hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.hb-hd h4{margin:0;color:var(--warn);flex:1;min-width:0}
+.hb-fold{font:400 11px/1 'BureauLabel',var(--font-mono);width:22px;height:20px;display:flex;align-items:center;justify-content:center;background:var(--hud-2);border:2px solid #000;color:var(--ink)}
+.hb-fold:hover{background:var(--warn);color:var(--on-warn,#000)}
+/* une fenêtre repliée : une pastille à sa place */
+.hb-pill{display:none;align-items:center;gap:6px;padding:5px 8px 5px 6px;background:var(--hud-bg);border:3px solid #000;box-shadow:3px 3px 0 #000,var(--hud-ring);color:var(--ink)}
+.hb-pill .e{font:400 18px/1 var(--font-ui)}
+.hb-pill b{font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--warn);color:var(--on-warn,#000);border:2px solid #000;padding:2px 5px}
+.hb-pill:hover{box-shadow:3px 3px 0 #000,inset 0 0 0 2px var(--warn)}
+.hb-w.mini{width:auto!important;padding:0;background:none;border:0;box-shadow:none}
+.hb-w.mini>*:not(.hb-pill){display:none!important}
+.hb-w.mini>.hb-pill{display:inline-flex}
+
+/* la fiche compacte : portrait, sprint, agents, mises en prod, pannes ; chaque morceau ouvre son détail dans le tiroir */
+.hb-mc{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px}
+.hb-mc .av{width:34px;height:34px;border:2px solid #000;background:var(--chip);image-rendering:pixelated;display:block;flex:none}
+.hb-avb{display:block;line-height:0;flex:none}.hb-avb:hover .av,.hb-avb:focus-visible .av{outline:2px solid var(--warn);outline-offset:1px} /* le portrait ouvre ta fiche */
+.hb-sbar{position:relative;width:132px;height:18px;border:2px solid #000;background:color-mix(in srgb,#000 72%,var(--hud-2));flex:none} /* fond sombre dans tous les thèmes : le texte blanc reste lisible */
+.hb-sbar i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 55%,#000);box-shadow:inset 0 3px 0 color-mix(in srgb,var(--hud-xp1) 45%,transparent)} /* remplissage foncé : le texte blanc y reste lisible (4,5:1) */
+.hb-sbar.ag{width:96px}.hb-sbar.ag i{background:color-mix(in srgb,var(--info) 50%,#000);box-shadow:inset 0 3px 0 color-mix(in srgb,var(--hud-ag1) 45%,transparent)}
+.hb-sbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;color:#fff;text-shadow:1px 1px 0 #000;white-space:nowrap}
+.hb-sbar:hover{box-shadow:0 0 0 2px var(--warn)}
+.hb-chip{display:inline-flex;align-items:center;gap:4px;font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:3px 6px;color:var(--ink);white-space:nowrap}
+.hb-chip b{font-weight:400;color:inherit}.hb-chip.ko{background:var(--err);color:var(--on-err,#000)}
+.hb-chip:hover{background:var(--warn);color:var(--on-warn,#000)} /* le chiffre suit le texte (en Newsroom, blanc sur l'ambre foncé) */
+
+/* la pastille « ✋ À toi » et sa petite liste (waitList, 69-attente.js) */
+.hb-w.toi{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.hb-toib{display:inline-flex;align-items:center;gap:6px;font:400 11px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;background:var(--warn);color:var(--on-warn,#000);border:3px solid #000;box-shadow:3px 3px 0 #000;padding:6px 9px;animation:hbPulse 2.4s ease-in-out infinite}
+.hb-toib b{font-weight:400;background:#000;color:var(--b-warn,var(--warn));padding:2px 5px}
+.hb-toib small{font:400 9px/1 'BureauLabel',var(--font-mono);opacity:.8}
+@keyframes hbPulse{50%{box-shadow:3px 3px 0 #000,0 0 0 5px color-mix(in srgb,var(--warn) 35%,transparent)}}
+.hb-w.toi.mini .hb-toil{display:none}
+.hb-w.toi.mini>.hb-toib{display:inline-flex!important}
+.hb-toil{width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 200px);overflow:auto;overflow-x:hidden;padding:8px;display:grid;gap:4px;box-sizing:border-box}
+.hb-qh{font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:6px 0 2px}
+.hb-qh:first-child{margin-top:0}
+.hb-ti{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 7px;background:var(--hud-2);border:2px solid #000}
+.hb-ti:hover{box-shadow:inset 0 0 0 2px var(--warn)}
+.hb-ti .fl{font:400 10px/1 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:3px 4px;text-align:center}
+.hb-ti .t{min-width:0}.hb-ti b{display:block;font-weight:600;overflow-wrap:anywhere}.hb-ti small{display:block;color:var(--muted);font-size:var(--fs-sec);overflow-wrap:anywhere}
+.hb-ti .ag{font:400 9px/1 'BureauLabel',var(--font-mono);color:var(--muted);white-space:nowrap}
+.hb-ti.here{background:color-mix(in srgb,var(--warn) 16%,var(--hud-2))}.hb-ti.here small,.hb-ti.here .ag{color:color-mix(in srgb,var(--muted) 50%,var(--ink))}.hb-ti.here .fl{background:var(--warn);color:var(--on-warn,#000)}
+
+/* la carte des étages */
+.hb-w.map{width:250px}
+.hb-fl{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 6px;margin-bottom:4px;border:2px solid #000;background:var(--hud-2);cursor:pointer}
+.hb-fl:last-child{margin-bottom:0}
+.hb-fl .f{font:400 11px/1 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:3px 4px;text-align:center}
+.hb-fl .t{font-size:var(--fs-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-fl .w{width:8px;height:8px;border:1px solid #000;background:var(--hud-dim)}.hb-fl .w.on{background:var(--ok)}
+.hb-fl.cur{background:var(--warn);color:var(--on-warn,#000);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 40%,transparent)}
+.hb-fl .b{font:400 9px/1 'BureauLabel',var(--font-mono);background:var(--err);color:var(--on-err,#000);border:2px solid #000;padding:2px 4px;white-space:nowrap}
+.hb-fl .b.w8{background:var(--warn)}
+
+/* les notifications du fil : deux au plus ; celle qui te concerne reste (×), l'autre s'efface */
+.hb-w.feed{display:flex;flex-direction:column;gap:10px;align-items:stretch;width:100%}
+.hb-t{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;position:relative;background:var(--hud-bg)}
+.hb-t .tm{font:400 10px/1 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:3px 5px;align-self:start}
+.hb-t .x{font-size:var(--fs-body);line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.hb-t .x a{color:var(--accent);text-decoration:none}
+.hb-t.sticky{box-shadow:3px 3px 0 #000,inset 0 0 0 2px var(--warn);grid-template-columns:auto minmax(0,1fr) auto}
+.hb-t.sticky::before{content:'Pour toi';position:absolute;right:-8px;top:-11px;font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--warn);color:var(--on-warn,#000);border:2px solid #000;padding:2px 5px;transform:rotate(3deg)}
+.hb-tx{font:400 12px/1 'BureauLabel',var(--font-mono);width:22px;height:22px;display:flex;align-items:center;justify-content:center;background:var(--hud-2);border:2px solid #000;color:var(--ink);align-self:start}
+.hb-tx:hover{background:var(--err);color:var(--on-err,#000)}
+.hb-t.fade{animation:hbFade 9s steps(18) forwards;overflow:hidden}
+.hb-t.fade .tb{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--accent);transform-origin:left;animation:hbBar 9s linear forwards}
+@keyframes hbFade{0%,85%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes hbBar{to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.hb-toib{animation:none}.hb-t.fade{animation:hbFade 9s steps(1,end) forwards}.hb-t.fade .tb{animation:none}}
+
+/* en haut au centre : horloge, étage, fraîcheur, Chercher, thème */
+.hb-top{left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;white-space:nowrap}
+.hb-top .clk{font:400 26px/1 'BureauLabel',var(--font-mono);color:var(--ink);text-shadow:2px 2px 0 color-mix(in srgb,var(--muted) 45%,transparent)}
+.hb-top .rec{width:10px;height:10px;background:var(--err);border:2px solid #000}
+.hb-top .rec.rp{background:var(--warn)}
+.hb-fln{color:var(--muted)}
+.hb-fln.hb-btn:hover{color:var(--warn)}
+.hb-sb{display:inline-flex;align-items:center;gap:6px;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;color:var(--ink);padding:5px 7px}
+.hb-sb:hover{background:var(--warn);color:var(--on-warn,#000)}
+.hb-fr{display:inline-flex;align-items:center;gap:6px;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.3px;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:5px 7px;background:var(--hud-2);color:var(--ok);white-space:nowrap}
+.hb-fr svg{flex:none}.hb-fr.late{background:var(--warn);color:var(--on-warn,#000)}.hb-fr.fail{background:var(--err);color:var(--on-err,#000)}
+
+/* en bas : la barre d'actions */
+.hb-hot{left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:12px;padding:10px 10px 8px}
+.hb-k{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:68px;padding:6px 8px 5px;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;color:var(--ink)}
+.hb-k .i{font:400 20px/1 var(--font-ui);height:20px}
+.hb-k .l{font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;white-space:nowrap}
+.hb-k kbd{position:absolute;right:-6px;top:-9px;padding:2px 4px}
+.hb-k .c{position:absolute;left:-6px;top:-9px;font:400 9px/1 'BureauLabel',var(--font-mono);background:var(--err);color:var(--on-err,#000);border:2px solid #000;padding:2px 4px}
+.hb-k:hover,.hb-k.on{background:var(--warn);color:var(--on-warn,#000)}
+.hb-k.menu{background:var(--hud-line)}
+.hb-k.menu:hover,.hb-k.menu.on{background:var(--warn);color:var(--on-warn,#000)}
+
+/* le panneau central, où les panneaux se posent (immB.register) */
+#immb-panel{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-52%);width:min(920px,calc(100vw - 32px));height:min(620px,calc(100vh - 190px));display:none;flex-direction:column;padding:0;box-sizing:border-box;background:var(--hud-bg)}
+#immb-panel.on{display:flex}
+body.immb-p:not(.tv) .cv-wrap{filter:brightness(.45) saturate(.7)}
+body.immb-p .hb-col.r .hb-w.feed{visibility:hidden}
+.immb-ph,.immb-dh{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:3px solid #000;background:var(--hud-3)}
+.immb-ph .e{font:400 20px/1 var(--font-ui)}
+.immb-ph h3{margin:0;flex:1;min-width:0;font:400 16px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--ink)}
+.immb-x{font:400 16px/1 'BureauLabel',var(--font-mono);width:30px;height:28px;display:flex;align-items:center;justify-content:center;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;color:var(--ink)}
+.immb-x:hover{background:var(--err);color:var(--on-err,#000)}
+.immb-pbody{flex:1;min-height:0;overflow:auto;overflow-x:hidden;padding:14px 16px}
+.immb-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);text-align:center;border:3px dashed var(--hud-line)}
+
+/* le tiroir de la fiche : le vrai #side, déplacé */
+/* le liseré clair des fenêtres qui défilent, posé par-dessus leur contenu : une carte en bas ne passe plus dessus */
+#immb-panel::after,#immb-drawer::after{content:'';position:absolute;inset:0;box-shadow:var(--hud-ring);pointer-events:none;z-index:5}
+#immb-drawer{position:fixed;z-index:26;top:70px;right:16px;bottom:96px;width:420px;max-width:calc(100vw - 32px);display:flex;flex-direction:column;padding:0;box-sizing:border-box;background:var(--hud-bg);transform:translateX(calc(100% + 40px));visibility:hidden;transition:transform .25s steps(5),visibility 0s .25s}
+#immb-drawer.on{transform:none;visibility:visible;transition:transform .25s steps(5)}
+.immb-dh{padding:8px 10px}
+.immb-dh h3{margin:0;flex:1;min-width:0;font:400 13px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.immb-dbody{flex:1;min-height:0;overflow:auto;overflow-x:hidden}
+#immb-drawer .sidefold-btn{display:none}
+#immb-drawer #side.hud-off{display:none!important}
+#immb-drawer #side{position:static!important;display:block!important;max-height:none!important;height:auto!important;overflow:visible!important;border:0!important;box-shadow:none!important;margin:0!important;width:auto!important;top:auto!important}
+#immb-drawer .immb-alt{padding:14px}
+#immb-drawer .immb-alt .dash{margin:0 0 12px;min-height:0}
+#immb-drawer .immb-alt .cap span[style]{color:var(--ink)!important;font-weight:600} /* la couleur vive du plan (CAT_COLOR) se lit mal sur un panneau clair : la barre garde les couleurs */
+body.immb-d .hb-col.r .hb-w.feed,body.immb-d .hb-col.r .hb-w.map{visibility:hidden}
+
+/* Données en direct (panneau central) : la fraîcheur de chaque source, ↻ Relancer, le diagnostic */
+.lv{display:grid;gap:12px;min-width:0}
+.lv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lv-head .big{display:inline-flex;align-items:center;gap:8px;font:400 13px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 10px;background:var(--hud-2);color:var(--ok)}
+.lv-head .big.late{background:var(--warn);color:var(--on-warn,#000)}.lv-head .big.fail{background:var(--err);color:var(--on-err,#000)}
+.lv-head small{color:var(--muted)}
+.lv-r{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,1.2fr) auto 96px;align-items:center;gap:10px;padding:7px 10px;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;min-width:0}
+.lv-r.sub{margin-left:22px;background:var(--hud-3);box-shadow:none;border-style:dashed;border-color:var(--hud-line)}
+.lv-r .n{font-weight:600;overflow-wrap:anywhere}.lv-r.sub .n{font-weight:400;color:var(--hud-soft)}
+.lv-r .a,.lv-r .nx{font-size:var(--fs-sec);color:var(--muted);overflow-wrap:anywhere}
+.lv-r .tg{font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;padding:3px 6px;border:2px solid #000;white-space:nowrap;justify-self:start;background:var(--ok);color:var(--on-b-ok,#000)}
+.lv-r .tg.late{background:var(--warn)}.lv-r .tg.fail{background:var(--err)}.lv-r .tg.pause{background:var(--hud-dim);color:var(--ink)}
+.lv-r.fail{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--err)}.lv-r.late{box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+.lv-r .rl{justify-self:end;min-width:0}
+.lv-r .rl .relaunch{display:contents}
+.lv-r .rl .rl-n,.lv-r .rl .rl-s{display:none}
+.lv-r .rl button{font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;padding:6px 8px;border:2px solid #000;box-shadow:2px 2px 0 #000;background:var(--warn);color:var(--on-warn,#000);white-space:nowrap}
+.lv-r .rl button.rl-mini{background:var(--hud-bg);color:var(--muted)}
+.lv-r .rl button:hover{background:var(--warn);color:var(--on-warn,#000)}
+.lv-sec{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--warn);margin:6px 0 0}
+.lv .diag{padding:7px 10px;border:2px solid #000;background:var(--hud-3);font-size:var(--fs-panel);overflow-wrap:anywhere}
+.lv .diag.late{background:color-mix(in srgb,var(--err) 22%,var(--hud-3))}
+.lv .diag.warn{background:color-mix(in srgb,var(--warn) 18%,var(--hud-3))}
+.lv .lv-in{justify-self:start;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;padding:6px 8px;border:2px solid #000;box-shadow:2px 2px 0 #000;background:var(--hud-2);color:var(--ink)}
+.lv .lv-in:hover{background:var(--warn);color:var(--on-warn,#000)}
+.lv>small{color:var(--muted)}
+
+/* menu pause */
+.hb-pause{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--hud-void) 75%,transparent);display:flex;align-items:center;justify-content:center;gap:18px;padding:0 16px;box-sizing:border-box}
+.hb-pause .hb-win{padding:18px 20px}
+.hb-pm{width:330px;flex:none}
+.hb-pm h3{margin:0 0 14px;font:400 26px/1 'BureauLabel',var(--font-mono);color:var(--ink);letter-spacing:3px;text-transform:uppercase}
+.hb-o{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 6px;font:400 13px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--hud-soft)}
+.hb-o .cur{color:var(--accent);visibility:hidden}
+.hb-o.on{background:var(--hud-hi);color:var(--ink);box-shadow:inset 0 0 0 2px var(--warn)}.hb-o.on .cur{visibility:visible}
+.hb-o:hover{background:var(--hud-hi)}
+.hb-o small{font:400 9px/1 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:3px 5px}
+.hb-o.sep{border-top:2px dashed var(--hud-line);margin-top:6px;padding-top:12px}
+.hb-opts{width:380px;display:grid;gap:10px}
+.hb-opts h4,.hb-aide h4{margin:0 0 4px;color:var(--warn)}
+.hb-opt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;background:var(--hud-2);border:2px solid #000}
+.hb-opt>span:first-child{font-size:var(--fs-body)}
+.hb-sw{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.hb-sw .hb-btn{font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;padding:4px 6px;border:2px solid #000;background:var(--hud-bg);color:var(--muted)}
+.hb-sw .hb-btn.on{background:var(--warn);color:var(--on-warn,#000)}
+.hb-sw .hb-btn:hover{color:var(--ink)}
+.hb-help{font:400 9px/1.6 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--muted);letter-spacing:.5px}
+.hb-help kbd{margin:0 2px}
+/* l'aide du menu : la légende et « Comment lire le plan » de la page */
+.hb-aide{width:560px;max-height:calc(100vh - 120px);overflow:auto;overflow-x:hidden;display:grid;gap:10px;box-sizing:border-box}
+.hb-aide .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--fs-panel);margin:0;padding:8px 10px;background:var(--hud-3);border:2px solid #000}
+.hb-aide .legend span{display:inline-flex;align-items:center;gap:6px}
+.hb-aide .lh-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hb-aide .lh-grid [hidden]{display:block!important}
+.hb-aide .lh-grid>div{background:var(--hud-3);border:2px solid #000;padding:8px 10px;font-size:var(--fs-sec);line-height:1.4}
+.hb-aide .lh-grid h3{margin:0 0 4px;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--warn)}
+.hb-aide .lh-grid p{margin:0 0 5px}
+
+/* la démonstration d'une scène (#demoban, 46-gallery.js) : sous la barre de l'heure, pas dessous */
+body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
+
+/* ---------- le HUD fin (ordinateur) : une ligne de 41 px en haut (la fiche compacte, « À toi », l'heure, la pastille des étages)
+   pour cacher le moins de plan possible (la barre d'actions du bas reste la même) ; le téléphone garde son agencement plus bas ---------- */
+@media (min-width:601px){
+  body.immb .hb-col.l{top:8px;flex-direction:row;align-items:flex-start;gap:8px} /* la fiche et « À toi » côte à côte, à la hauteur de la barre de l'heure */
+  body.immb .hb-mc{height:41px;box-sizing:border-box;padding:3px 8px 3px 3px;gap:6px}
+  body.immb .hb-mc .av{width:29px;height:29px}
+  body.immb .hb-mc .hb-sbar.ag{display:none} /* portrait, sprint, mises en prod du jour, agents en panne : « Agents 14/14 » faisait doublon avec ☠ */
+  body.immb .hb-w.toi .hb-toib{height:41px;box-sizing:border-box;padding:0 10px;animation:none;box-shadow:3px 3px 0 #000,inset 0 0 0 2px color-mix(in srgb,#fff 35%,var(--warn))} /* sans halo qui pulse (il le faisait paraître décalé), le liseré intérieur comme ses voisins */
+  body.immb .hb-pill{height:41px;box-sizing:border-box} /* la pastille des étages à la hauteur de la ligne */
+  body.immb .hb-top{top:8px;padding:3px 6px 3px 10px;gap:8px}
+  body.immb .hb-top .clk{font-size:20px}
+  body.immb .hb-col.r{top:8px}
+  body.immb #immb-drawer{top:56px}
+}
+/* à l'étroit (hudTopFit, 85-hud.js) : les détails partent pour que la barre de l'heure tienne entre ses voisins */
+body.hud-tight.immb .hb-toib small,body.hud-tight.immb .hb-chip.mep .u,body.hud-tight.immb .hb-top .hb-fln{display:none}
+
+/* mode TV (body.tv) : l'écran mural reste celui de 75-tv.js (son bouton Quitter ou T rend le HUD) */
+
+/* téléphone : le plan zoomé, les fenêtres en haut, la barre d'actions sur une rangée de six */
+@media (max-width:600px){
+  body.immb:not(.tv) .cv-wrap{overflow:hidden;align-items:flex-start;padding-top:120px}
+  body.immb:not(.tv) .cv-wrap>#cv{width:250vw!important;max-width:none;max-height:none;flex:none;margin-left:-20vw}
+  .hb-col.l{left:8px;right:8px;top:8px;max-width:none;flex-direction:row;flex-wrap:wrap;gap:8px}
+  .hb-col.l .hb-mc{flex:1 1 100%;flex-wrap:wrap;gap:6px 8px}
+  .hb-mc .hb-sbar{flex:1 1 120px;width:auto}
+  .hb-toil{width:auto}
+  .hb-col.r{left:8px;right:8px;top:auto;bottom:152px;width:auto;align-items:stretch;gap:8px}
+  .hb-col.r .hb-w.map{display:none}
+  .hb-w.feed .hb-t.fade{display:none}
+  .hb-top{top:auto;bottom:84px;left:8px;transform:none;padding:3px 6px 3px 10px;gap:6px}.hb-top .clk{font-size:16px}.hb-top .hb-fln{display:none}.hb-fr .t{display:none}
+  body.immb:not(.tv) .demo-ban{top:112px;max-width:calc(100vw - 16px)} /* sous la fiche compacte */
+  .hb-hot{left:8px;right:8px;transform:none;bottom:8px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px}
+  .hb-k{min-width:0;padding:6px 2px}.hb-k kbd{display:none}
+  #immb-panel{width:calc(100vw - 16px);height:calc(100vh - 110px);top:8px;transform:translateX(-50%)}
+  body.immb-p .hb-top,body.immb-d .hb-top{visibility:hidden} /* le panneau ou le tiroir descend jusqu'à la barre d'actions */
+  #immb-drawer{top:8px;right:8px;left:8px;width:auto;bottom:84px}
+  .lv-r{grid-template-columns:minmax(0,1fr) auto}.lv-r .a,.lv-r .nx{grid-column:1}.lv-r .tg{grid-column:2;grid-row:1}.lv-r .rl{grid-column:2;grid-row:2/4}
+  .hb-pause{flex-direction:column;justify-content:flex-start;padding:16px 8px;overflow:auto}
+  .hb-pm,.hb-opts,.hb-aide{width:100%;max-width:100%}
+  .hb-aide .lh-grid{grid-template-columns:1fr}
+}

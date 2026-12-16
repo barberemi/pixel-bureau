@@ -163,8 +163,8 @@ test("comme au 1er : les fenêtres au ciel de l'heure aux 2e et 3e ; le titre de
   const {p, J} = page();
   const T = J('AT_TS'), name = 7 * T; // le nom de l'étage, en haut à gauche
   for (const w of ['RD_WINDOWS', 'RT_WINDOWS']) { assert.ok(J(w + '.length') >= 8); assert.ok(J(w).every(x => x * T > name - 20 && x * T + 1.5 * T < 46 * T), w); }
-  // audit UX 4.2 : une plaque au début du bandeau du haut, son nom tiré de ETAGES, à tous les étages
-  p.run(`RETOURS = retoursDemo(); SUPPORT = supportDemo(); var __pq = plaque, __pl = []; plaque = (c, x, y, t, a) => { __pl.push([x, y, t, a]); return 100; };
+  // audit UX 4.2 : une plaque au début du bandeau du haut, son nom tiré de ETAGES, à tous les étages (page classique, ?hud=0)
+  p.run(`document.body.classList = {contains: () => false, add() {}, remove() {}, toggle() {}}; RETOURS = retoursDemo(); SUPPORT = supportDemo(); var __pq = plaque, __pl = []; plaque = (c, x, y, t, a) => { __pl.push([x, y, t, a]); return 100; };
     setMode('pause'); setFloor(2); renderRedaction(1000); setFloor(3); renderRetours(1000); setFloor(-1); renderCaserne(1000); setFloor(1); renderAtelier(1000);
     setFloor(0); render(1000); plaque = __pq;`);
   assert.deepEqual(J('__pl.map(x => x[2])'), ['2E · RÉDACTION ET REVUE', '3E · RETOURS DE PR', '-1 · CASERNE SUPPORT', '1ER · ATELIER', 'RDC · OPEN SPACE']);

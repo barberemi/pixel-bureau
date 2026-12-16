@@ -58,6 +58,8 @@ p = lambda *a: os.path.join(ROOT, *a)
 SRC = p("page", "src")
 JS_FILES = sorted(f for f in os.listdir(SRC) if f.endswith(".js"))
 # thèmes d'interface (ui.skin, bouton 🎨) : leurs couleurs, posées après styles.css et pixel.css (habillage commun)
+# le HUD (85-hud.js) : hud.css puis une feuille par panneau (hud-<panneau>.css), après styles.css, avant l'habillage
+HUD_FILES = sorted((f for f in os.listdir(SRC) if f.startswith("hud") and f.endswith(".css")), key=lambda f: (f != "hud.css", f))
 THEME_FILES = sorted(f for f in os.listdir(SRC) if f.startswith("theme-") and f.endswith(".css"))
 
 
@@ -119,7 +121,7 @@ def page_parts(cfg=None):
             raise ValueError(f"{f} : « </style » interdit dans un thème du pack")
         return re.sub(r"@@font:([^@]*)@@", pack_font, css)
     pack = team_dir(cfg)
-    files = [os.path.join(SRC, f) for f in ["styles.css", "pixel.css"]] + list(theme_paths(cfg).values())
+    files = [os.path.join(SRC, f) for f in ["styles.css", *HUD_FILES, "pixel.css"]] + list(theme_paths(cfg).values())
     css = "".join(theme_css(f) for f in files)
     css = strip_css(css)  # KT-28 : sans commentaires ni indentation (tools/compact.py), les sources gardent les leurs
     js = alias_js(strip_js("".join(_nl(Path(os.path.join(SRC, f)).read_text()) for f in JS_FILES)))

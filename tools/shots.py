@@ -31,6 +31,9 @@ BALROG = ("LIVE={...(LIVE||{runs:[]}),quotas:[{provider:'ClaudeCode',from:new Da
 BALROG_AT = ("(()=>{const e=balFxEvents(()=>true).find(x=>x.kind==='%s');if(!e)return;Object.defineProperty(e,'t0',{get:()=>performance.now()-(%s)});"
              "FX.cur.set(e.id,e);})();")
 WAIT = "new Promise(r=>setTimeout(r,2500))"
+# le HUD à son état de départ : fenêtres repliées comme au premier passage, rien d'ouvert
+HUD0 = ("try{localStorage.removeItem('bureau:immb:collapsed');}catch(e){}HUD.collapsed=new Set(['map','toi']);HUD.seen.clear();"
+        "immB.close();immB.fiche(null);immB.menu(false);")
 # nom -> (largeur, hauteur, JS de mise en scène, sélecteur à rogner ; None = la fenêtre[, échelle de la capture[, autre plan]])
 # pages Kronn du boss simulées (#61) : 5 pages aux miniatures dessinées, le workflow pages branché, deux pages à ajouter
 DEMO_PAGES = ("ACTIONS.pages=true;BOSS_CHOICES=[{id:'demo-a',title:'Planning des congés'},{id:'demo-b',title:'Suivi des commandes'}];"
@@ -179,6 +182,24 @@ SHOTS = {
     "galerie": (1400, 1800, AT(11) + "setFloor(0);const d=document.querySelector('.legend-help');d.open=true;LEG_TAB='scenes';renderLegend();", ".gal"),
     "legende-etage": (1400, 1600, AT(11) + "setFloor(2);const d=document.querySelector('.legend-help');d.open=true;LEG_TAB='postes';renderLegend();", ".legend-help"),
     "tv": (1600, 900, AT(11) + "setTv(true);", None),
+    # le HUD (85-hud.js) : la page en plein écran ; repli par défaut (carte et « À toi »), puis la mise en scène
+    "hud": (1440, 900, AT(11) + HUD0 + "immB.collapse('map',false);", None),
+    "hud-fiche": (1440, 900, AT(11) + HUD0 + "select(chars.find(c=>c.person&&!c.boss).key);", None),
+    "hud-toi": (1440, 900, AT(11) + HUD0 + "setFloor(1);immB.collapse('toi',false);", None),
+    "hud-live": (1440, 900, AT(11) + HUD0 + "immB.live();", None),
+    "hud-menu": (1440, 900, AT(11) + HUD0 + "HUD.menuSel='options';immB.menu(true);", None),
+    "hud-aide": (1440, 900, AT(11) + HUD0 + "immB.help();", None),
+    "hud-tel": (390, 844, AT(11) + HUD0, None),
+    "hud-fil": (1440, 900, AT(11) + HUD0 + "immB.open('fil');", None),
+    "hud-recap": (1440, 900, AT(11) + HUD0 + "immB.open('recap');", None),
+    "hud-etages": (1440, 900, AT(11) + HUD0 + "immB.open('etages');", None),
+    "hud-scenes": (1440, 900, AT(11) + HUD0 + "immB.open('scenes');", None),
+    "hud-temps": (1440, 900, AT(11) + HUD0 + "immB.open('temps');", None),
+    "hud-kanban": (1440, 900, AT(11) + HUD0 + "immB.open('kanban');", None),
+    "hud-equipe": (1440, 900, AT(11) + HUD0 + "immB.open('equipe');", None),
+    "hud-oeil": (1440, 900, AT(11) + HUD0 + "immB.open('oeil');", None),
+    "hud-recherche": (1440, 900, AT(11) + HUD0 + "immB.open('recherche');const i=document.querySelector('#immb-q input');if(i){i.value='pa';i.dispatchEvent(new Event('input'));}", None),
+    "hud-theme": (1440, 900, AT(11) + HUD0 + "immB.open('theme');", None),
     # « Qui fait quoi » de l'écran mural, défilé jusqu'aux agents (actifs ou en panne, nommés par leur métier)
     # tableau des départs : le panneau du plan (mises en prod), la fenêtre (DEV, STG, PRD), « Les envs » en mode TV
     "departs-panneau": (1400, 1000, AT(11) + DEP_DEMO + "DEP_PIN=0;" + DEP_ZOOM, "#depzoom", 3),
@@ -679,10 +700,11 @@ def chrome(port=PORT):
         shutil.rmtree(user_dir, ignore_errors=True)
 
 
-def capture(call, page, w, h, js, sel, scale=1):
-    """Recharge la page, joue la mise en scène, renvoie le PNG (bytes) de l'élément sel (None = la fenêtre), ou un message d'erreur."""
+def capture(call, page, w, h, js, sel, scale=1, hud=True):
+    """Recharge la page, joue la mise en scène, renvoie le PNG (bytes) de l'élément sel (None = la fenêtre), ou un message d'erreur.
+    hud=False : la page classique (?hud=0), pour les captures qui rognent un élément de la page (panneau, chiffres, fil)."""
     call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=w < 600)
-    call("Page.navigate", url="file://" + page)
+    call("Page.navigate", url="file://" + page + ("" if hud else "?hud=0"))
     time.sleep(3)
     r = call("Runtime.evaluate", expression=js + WAIT, awaitPromise=True)
     if "exceptionDetails" in r:
@@ -716,7 +738,7 @@ def main(argv):
             for name, layout, theme in galerie():
                 if layout not in pages:
                     pages[layout] = build_page({**assemble.demo_config(), "layout": layout}, layout)
-                png = capture(call, pages[layout], 1400, 1000, galerie_js(theme), None)
+                png = capture(call, pages[layout], 1400, 1000, galerie_js(theme), None, hud=False)
                 if isinstance(png, str):
                     print(f"✗ {name} : {png}")
                     continue
@@ -745,7 +767,7 @@ def main(argv):
             scale, layout = (rest + [1, None][len(rest):])[:2]
             if layout not in pages:  # même page de démo, sur un autre plan
                 pages[layout] = build_page({**(cfg or assemble.demo_config()), "layout": layout}, layout)
-            png = capture(call, pages[layout], w, h, team_js(js) if a.team else js, sel, scale)
+            png = capture(call, pages[layout], w, h, team_js(js) if a.team else js, sel, scale, hud=name.startswith("hud"))
             if isinstance(png, str):
                 print(f"✗ {name} : {png}")
                 continue

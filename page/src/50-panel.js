@@ -146,6 +146,7 @@ function backLabel(k){
   return {kanban:'Mur Kanban',calendar:'Calendrier',tv:'Mises en prod',emp:'Employé du sprint',planning:'Planning des crons',paie:'Fiche de paie',duck:'Le canard',support:'Support',balrog:'Le Balrog',nazgul:'Le Nazgûl',oeil:"L'Œil",services:'Services extérieurs'}[s]||"Toute l'équipe";
 }
 function goBack(){
+  if(SEL_BACK[SEL_BACK.length-1]==null&&!FLOOR&&typeof hudOn==='function'&&hudOn()){SEL_BACK=[];hudFiche(null);hudOpen('equipe');return;} // HUD : « ‹ Toute l'équipe » ouvre le panneau L'équipe (85-hud.js), la liste du panneau de droite n'y est pas
   const k=SEL_BACK.length?SEL_BACK.pop():null;
   if(WIN_VIEWS[k]){select(SEL_BACK.length?SEL_BACK.pop():null,true);WIN_VIEWS[k](true);return;}
   select(k,true);
@@ -166,10 +167,13 @@ function backButton(side){
 addEventListener('keydown',e=>{
   const atPick=FLOOR&&sel==null&&!EDIT&&!!(FLOOR===-1?CS_SEL!=null||CS_PICK:FLOOR===3?RTSEL!=null:AT_PICK||ATSEL); // 68-atelier.js, 68-caserne.js : un agent, un bureau, une baie choisis à l'étage
   if(e.key!=='Escape'||TV||(sel==null&&!EDIT&&!atPick))return;
+  if(hudOn()&&(HUD.panel||HUD.menu))return; // 85-hud.js : le panneau central ou le menu pause se ferment d'abord
   if(document.querySelector('.bp-modal')||KM_OPEN||(typeof LOUPE!=='undefined'&&LOUPE.cur))return;
   const a=document.activeElement;if(a&&/^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName))return;
+  e.preventDefault(); // le HUD (85-hud.js) n'ouvre pas son menu pause sur la même touche
   if(EDIT){closeEditor();renderSide(true);return;}
   if(atPick){AT_PICK=null;ATSEL=null;CS_SEL=null;CS_PICK=null;renderSide(true);return;}
+  if(hudOn()&&!FLOOR&&SEL_BACK[SEL_BACK.length-1]==null){hudFiche(null);return;} // HUD : Échap ferme le tiroir (le bouton « ‹ Toute l'équipe », lui, ouvre L'équipe)
   goBack();
 },true);
 function drawSide(side){

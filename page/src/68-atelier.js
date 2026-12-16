@@ -321,6 +321,7 @@ function setFloor(f){
   if(typeof LOUPE!=='undefined'){LOUPE.seen=null;LOUPE.settle=performance.now()+600;LOUPE.queue=[];if(LOUPE.cur)loupeHide();}
   atelierTabs();renderSide(true);if(TV)updateTv(true); // 75-tv.js : la colonne et le bouton d'étage
   if(typeof renderLegend==='function')renderLegend(); // 46-legende.js : la légende et « Comment lire le plan » de cet étage, ses scènes
+  hudFloorChanged(); // 85-hud.js : la carte, l'étage du haut et le tiroir suivent tout de suite
 }
 // ---------- le plan de l'étage ----------
 // Une rangée de trois bureaux (cases 2 à 13), séparés par des cloisons vitrées et ouverts sur le couloir du bas. Dans un
@@ -1052,6 +1053,7 @@ const atOpen=()=>officeOpen(T);
 // partout, le nom tiré de ETAGES (audit UX 4.2) ; seulement quand l'immeuble a plusieurs étages
 function floorTitle(){
   if(floorsOn().length<2)return;
+  if(typeof hudOn==='function'&&hudOn()&&!TV)return; // le HUD dit l'étage en haut et sur sa carte : la plaque passerait sous la fiche compacte
   const e=ETAGES[FLOOR];if(e)plaque(ctx,10,6,(e.n+' · '+e.nom).toUpperCase(),e.c);
 }
 // l'heure du relevé de l'étage affiché (1er, 2e, 3e) : celle des valeurs ⏱ de ses tableaux noirs en rejeu ; '' ailleurs, et

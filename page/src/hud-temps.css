@@ -1,0 +1,71 @@
+/* ---------- HUD : « Le temps » (86-hud-temps.js) : la barre de replay posée au-dessus de la barre d'actions ----------
+   Le panneau central (classe hud-tp) se range en bas, sans en-tête ; le plan n'est pas assombri. */
+:root{
+  --hud-tp-mep:var(--ok);
+  --hud-tp-re:var(--err);
+  --hud-tp-ok:var(--warn);
+  --hud-tp-ko:#ff6b6b;
+}
+#immb-panel.hud-tp{top:auto;bottom:var(--tp-b,96px);transform:translateX(-50%);width:min(1180px,calc(100vw - 32px));height:auto;background:var(--hud-win)}
+#immb-panel.hud-tp .immb-ph{display:none}
+#immb-panel.hud-tp .immb-pbody{flex:none;overflow:visible;padding:10px 14px;display:grid;gap:8px;touch-action:none}
+body.immb-p:not(.tv):has(#immb-panel.hud-tp.on) .cv-wrap{filter:none}
+.tp-top{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;min-width:0}
+.tp-clock{display:flex;align-items:center;gap:8px;padding:2px 10px 2px 0;border-right:2px dashed var(--hud-line)}
+.tp-clock b{font:400 30px/1 'BureauLabel',var(--font-mono);color:var(--ink);text-shadow:2px 2px 0 color-mix(in srgb,#000 40%,transparent)}
+.tp-st{font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:3px 6px;color:var(--on-err,#000);transform:rotate(-3deg)}
+.tp-st.live{background:var(--ok)}.tp-st.rp{background:var(--warn)}
+.tp-b{display:inline-flex;align-items:center;gap:6px;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;background:var(--hud-2);color:var(--ink);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:7px 9px;white-space:nowrap}
+.tp-b:hover,.tp-b.on{background:var(--warn);color:var(--on-warn,#000)}
+.tp-b.live.on{background:var(--ok)}
+.tp-b.off{opacity:.55}
+.tp-b .dot{width:8px;height:8px;background:var(--err);border:2px solid #000}
+.tp-sr{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+.tp-lab{font:400 9px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;color:var(--muted);letter-spacing:.5px}
+.tp-sp{display:inline-flex;border:2px solid #000;box-shadow:2px 2px 0 #000}
+.tp-sp .hb-btn{font:400 10px/1 'BureauLabel',var(--font-mono);padding:7px 8px;background:var(--hud-2);color:var(--muted);border-right:2px solid #000}
+.tp-sp .hb-btn:last-child{border-right:0}.tp-sp .hb-btn.on{background:var(--warn);color:var(--on-warn,#000)}.tp-sp .hb-btn:hover{color:var(--ink)}
+.tp-sr .immb-x{width:28px;height:26px}
+/* la frise : la journée de 0 h à 24 h, jouée en vert (en jaune en replay), le futur hachuré, les moments forts au-dessus */
+.tp-tl{position:relative;height:62px;margin:0 6px;cursor:pointer}
+.tp-tr{position:absolute;left:0;right:0;top:30px;height:14px;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;overflow:hidden}
+.tp-tr .pl{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(var(--hud-xp1),var(--ok))}
+.hud-tp .tp-tl .pl{box-shadow:inset 0 -3px 0 color-mix(in srgb,#000 25%,transparent)}
+.tp-tr .ft{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,var(--hud-bg) 0 5px,var(--hud-2) 5px 10px)}
+.tp-tr .rest{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.tp-tl:has(.rest) .pl{background:linear-gradient(color-mix(in srgb,var(--warn) 60%,#fff),var(--warn))}
+.tp-hr{position:absolute;top:50px;transform:translateX(-50%);font:400 8px/1 'BureauLabel',var(--font-mono);color:var(--muted);white-space:nowrap}
+.tp-tk{position:absolute;top:30px;width:2px;height:6px;margin-left:-1px;background:#000}
+.tp-m{position:absolute;transform:translateX(-50%);width:18px;height:18px;display:flex;align-items:center;justify-content:center;font:400 8px/1 var(--font-ui);background:var(--hud-bg);border:2px solid var(--c);box-shadow:1px 1px 0 #000;box-sizing:border-box;z-index:3}
+.tp-m img.pxi{width:12px;height:12px}
+.tp-m::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:var(--l);background:var(--c);transform:translateX(-50%)}
+.tp-m.l0{top:8px;--l:4px}.tp-m.l1{top:-12px;--l:24px}
+.tp-m:hover{background:var(--warn)}
+.tp-m.mep,.tp-foot i.mep{--c:var(--hud-tp-mep)}.tp-m.re,.tp-foot i.re{--c:var(--hud-tp-re)}.tp-m.ok,.tp-foot i.ok{--c:var(--hud-tp-ok)}.tp-m.ko,.tp-foot i.ko{--c:var(--hud-tp-ko)}
+.tp-cur{position:absolute;top:22px;width:10px;height:30px;transform:translateX(-50%);background:var(--ok);border:2px solid #000;box-shadow:2px 2px 0 #000;box-sizing:border-box;z-index:2;pointer-events:none}
+.tp-tl:has(.rest) .tp-cur{background:var(--warn)}
+.tp-now{position:absolute;top:24px;width:2px;height:26px;background:var(--err);transform:translateX(-50%);z-index:1;pointer-events:none}
+.tp-now span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:400 8px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--err);color:var(--on-err,#000);border:2px solid #000;padding:2px 4px;white-space:nowrap}
+.tp-now.end span{left:auto;right:-2px;transform:none}.tp-now.start span{left:-2px;transform:none}
+.tp-foot{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;font:400 9px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.tp-foot .lg{display:inline-flex;align-items:center;gap:5px}
+.tp-foot .lg i{font:400 8px/1 var(--font-ui);font-style:normal;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--c);background:var(--hud-bg);box-sizing:border-box}
+.tp-foot .lg i img.pxi{width:10px;height:10px}
+.tp-go{display:inline-flex;align-items:center;gap:6px}
+.tp-in{width:6ch;font:400 10px/1 'BureauLabel',var(--font-mono);background:var(--hud-bg);color:var(--ink);border:2px solid #000;padding:4px 5px;text-align:center}
+.tp-in[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--err)}
+.tp-foot .nx{margin-left:auto;color:var(--ink);background:var(--hud-3);border:2px solid #000;padding:4px 7px;max-width:38ch;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-foot .nx b{font-weight:400;color:var(--warn)}
+.tp-foot kbd{font:400 9px/1 'BureauLabel',var(--font-mono);background:var(--paper);color:#000;border:2px solid #000;padding:1px 4px}
+/* téléphone : la barre sur toute la largeur, la vitesse et les sauts sur leur rangée, les heures de quatre en quatre */
+@media (max-width:600px){
+  #immb-panel.hud-tp{width:calc(100vw - 16px);top:auto;transform:translateX(-50%)}
+  #immb-panel.hud-tp .immb-pbody{padding:8px}
+  .tp-top{gap:6px}
+  .tp-clock b{font-size:20px}
+  .tp-b{padding:6px 6px}
+  .tp-sr{margin-left:0;gap:6px}
+  .tp-hr.odd{display:none}
+  .tp-foot .lg,.tp-foot>span:last-child{display:none}
+  .tp-foot .nx{margin-left:0;max-width:100%}
+}

@@ -61,7 +61,7 @@ def capture_all(names):
             w, h, js, sel, *rest = shots.SHOTS[n]
             scale = (rest + [1])[0]
             call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=w < 600)
-            call("Page.navigate", url="file://" + page)
+            call("Page.navigate", url="file://" + page + ("" if n.startswith("hud") else "?hud=0"))  # le HUD (85-hud.js) range la page classique
             time.sleep(3)
             r = call("Runtime.evaluate", expression=js + shots.WAIT, awaitPromise=True)
             if "exceptionDetails" in r:
