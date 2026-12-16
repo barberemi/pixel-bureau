@@ -42,3 +42,10 @@ test('les Combles ouvertes : leur tuile se clique ; un clic sur un étage y mont
   p.run(`HUD.panel = 'etages'; BODY.onclick({target: {closest: s => s === '[data-hef]' ? {dataset: {hef: '1'}} : null}})`);
   assert.deepEqual(J('[FLOOR, HUD.panel]'), [1, null]);
 });
+
+test('les vignettes des étages pas encore vus sont dessinées hors écran à l\'ouverture du panneau, sans toucher l\'étage affiché', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', '86-hud-etages.js'), 'utf8');
+  assert.match(src, /heShot\(true\);[^\n]*\n  heShotAll\(\);/);
+  assert.match(src, /finally\{FLOOR=keep\.FLOOR;AT_H=keep\.AT_H;ctx=keep\.ctx;\}/, 'l\'étage, la hauteur et la toile reviennent');
+  assert.match(src, /\(f===4&&!comblesOn\(\)\)/, 'les Combles fermées restent sous cadenas');
+});

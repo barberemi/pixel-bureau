@@ -5,7 +5,7 @@
 // digicode du RDC n'est pas trouvé.
 // Les vignettes : seul l'étage affiché est dessiné, sur la toile du plan. On en garde une image réduite, prise au fil de
 // l'eau quand on s'y trouve (l'étage posé depuis un moment, pas pendant une scène ni l'hyperespace), et à l'ouverture du
-// panneau. Un étage jamais visité depuis l'ouverture de la page montre son icône.
+// panneau ; un étage pas encore vu est dessiné une fois hors écran à l'ouverture du panneau (heShotAll).
 const HE_TH={}; // étage -> {url, at}
 const HE_W=360, HE_TTL=120e3, HE_SETTLE=1500;
 let HE_SEEN={f:null,since:0}, HE_TIMER=null;
@@ -21,6 +21,28 @@ function heShot(force){
     const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(cv0,0,0,c.width,c.height);
     HE_TH[FLOOR]={url:c.toDataURL('image/jpeg',.8),at:now};
   }catch(e){}
+}
+// les étages jamais vus : dessinés une fois hors écran (FLOOR, AT_H et ctx échangés le temps d'une image, comme oeFace,
+// 69-oeil.js), chacun posé comme en y arrivant ; l'étage affiché et la toile du plan ne bougent pas
+const HE_DRAW={1:n=>{AT_MEM.fresh=true;AT_MEM.src=null;AT_MEM.boss=null;AT_MEM.scenes=[];AT_MEM.leaving=atNone();renderAtelier(n);},
+  '-1':n=>{csReset();renderCaserne(n);},3:n=>{rtReset();renderRetours(n);},2:n=>{rdReset();renderRedaction(n);},4:n=>{cbReset();renderCombles(n);},
+  0:n=>{needTeleport=true;render(n);}};
+function heShotAll(){
+  const cv0=document.getElementById('cv');
+  if(!cv0||!DATA||TV||SCENE_DEMO||HYPER)return;
+  const keep={FLOOR,AT_H,ctx}, now=performance.now();
+  for(const f of heOrder()){
+    if(f===keep.FLOOR||HE_TH[f]||(f===4&&!comblesOn())||!HE_DRAW[f])continue;
+    try{
+      const w=f?AT_W:W, h=f?atRows(f)*AT_TS:H, c=document.createElement('canvas');c.width=w;c.height=h;
+      ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;FLOOR=f;if(f)AT_H=h;
+      HE_DRAW[f](now);
+      const t=document.createElement('canvas');t.width=HE_W;t.height=Math.max(1,Math.round(HE_W*h/w));
+      const g=t.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(c,0,0,t.width,t.height);
+      HE_TH[f]={url:t.toDataURL('image/jpeg',.8),at:now};
+    }catch(e){}
+    finally{FLOOR=keep.FLOOR;AT_H=keep.AT_H;ctx=keep.ctx;}
+  }
 }
 // une veille légère (une vérification toutes les 2 s, une image au plus toutes les 2 min par étage)
 function heWatch(){if(HE_TIMER||!HUD_ON||typeof setInterval!=='function')return;HE_TIMER=setInterval(()=>{if(hudOn())heShot(false);},2000);}
@@ -69,6 +91,7 @@ function heHtml(){
 }
 immB.register('etages',{title:'Les étages',icon:'🗺',render(body){
   heShot(true); // l'étage affiché, tel qu'il est maintenant
+  heShotAll(); // les autres, dessinés une fois hors écran s'ils n'ont pas encore d'image
   body.innerHTML=heHtml();
   body.onclick=ev=>{const t=ev.target.closest('[data-hef]');if(!t)return;const f=+t.dataset.hef;immB.close();if(f!==FLOOR)immB.floor(f);};
 }});
