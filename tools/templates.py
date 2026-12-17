@@ -164,7 +164,7 @@ TEMPLATES = {
     # gate, lues par les postes de la rédaction, de la chaîne, de la revue et de « corriger » (workflows/_memoire.py) ;
     # sans aucun de ces workflows installés, ou memoire.actif à false : pas créé
     "memoire": ("workflow", ("workflows", "memoire"), {n: "workflows/memoire.py" for n in ("releve", "propose", "applique", "fin")}),
-    # failles Composer du site : chaque matin de semaine, composer audit ; des avis : ta gate, puis un ticket et sa PR pour
+    # failles Composer du site : chaque matin du lundi au jeudi, composer audit ; des avis : ta gate, puis un ticket et sa PR pour
     # toutes (réglage cve) ; sans réglage cve ou sans Jira : pas créé
     "cve": ("workflow", ("workflows", "cve"), {n: "workflows/cve.py" for n in ("releve", "pr", "choix", "fin")}),
     "ask": ("quick_prompt", ("actions", "ask"), {}),

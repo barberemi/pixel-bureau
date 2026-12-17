@@ -1,13 +1,13 @@
 {
  "kind": "workflow",
  "key": "cve",
- "doc": "Failles Composer du site : chaque matin de semaine, composer audit sur la base à jour ; des avis : la mise à jour ciblée du lock, ta gate, puis un ticket Jira (toutes les failles du relevé, sprint actif, assigné à toi, En cours) et sa PR (labels de CI, assignée à toi). Aucun avis : fin à 0 token. Relancé à la main : un nouveau relevé, un nouveau ticket.",
+ "doc": "Failles Composer du site : chaque matin du lundi au jeudi, composer audit sur la base à jour ; des avis : la mise à jour ciblée du lock, ta gate, puis un ticket Jira (toutes les failles du relevé, sprint actif, assigné à toi, En cours) et sa PR (labels de CI, assignée à toi). Aucun avis : fin à 0 token. Relancé à la main : un nouveau relevé, un nouveau ticket.",
  "definition": {
   "name": "Le Bureau · failles Composer",
   "project_id": "@@kronn.project_id@@",
   "trigger": {
    "type": "Cron",
-   "schedule": "0 @@cve.heures@@ * * 1-5"
+   "schedule": "0 @@cve.heures@@ * * 1-4"
   },
   "actions": [],
   "safety": {

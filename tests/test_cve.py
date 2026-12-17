@@ -1,4 +1,4 @@
-"""Failles Composer (python3 -m unittest tests/test_cve.py) : le modèle cve rendu (cron du matin en semaine, une gate,
+"""Failles Composer (python3 -m unittest tests/test_cve.py) : le modèle cve rendu (cron du matin, du lundi au jeudi, une gate,
 aucun agent), et workflows/cve.py : titres, branche, corps du ticket et de la PR, champs de création, choix de la
 transition, passage du cron, PR avec un vrai git (remote nu) et un faux gh. Composer (Docker) n'est pas lancé ici."""
 import contextlib, copy, importlib, io, json, os, subprocess, sys, tempfile, unittest
@@ -56,7 +56,7 @@ class CveTest(unittest.TestCase):
         d = templates.render(templates.load_templates()["cve"], c)
         self.assertNotIn("@@", json.dumps(d, ensure_ascii=False))
         f = d["trigger"]["schedule"].split()
-        self.assertEqual((f[0], f[2:]), ("0", ["*", "*", "1-5"]))
+        self.assertEqual((f[0], f[2:]), ("0", ["*", "*", "1-4"]))  # pas le vendredi
         self.assertEqual(f[1], templates.assemble.local_hour_utc(c, 9))  # 9 h au bureau, été comme hiver
         st = {s["name"]: s for s in d["steps"]}
         self.assertEqual(list(st)[:2], ["releve", "validation"])  # rien n'est créé avant ta gate

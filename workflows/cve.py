@@ -9,7 +9,7 @@
 Un run = un relevé : toutes les failles vues ce matin-là dans UN ticket et UNE PR. Relancé à la main dans la journée, il
 refait tout (nouveau relevé, nouveau ticket, nouvelle PR) ; la carte signale les PR de sécurité encore ouvertes.
 
-Le cron tourne aux deux heures UTC où il est cve.heure au bureau (hiver, été), du lundi au vendredi : le passage qui ne
+Le cron tourne aux deux heures UTC où il est cve.heure au bureau (hiver, été), du lundi au jeudi (pas le vendredi, veille de week-end) : le passage qui ne
 tombe pas à cette heure-là s'arrête (code 3), comme la mémoire du soir ; « maintenant » passe toujours.
 
 Composer tourne dans Docker (image composer:<cve.composer>, la version qui a écrit le lock, plugin-api-version) : ni PHP
