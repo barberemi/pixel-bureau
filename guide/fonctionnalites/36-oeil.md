@@ -58,7 +58,7 @@ Il ne fait le travail de personne : il porte ce que l'Œil a vu. Il part de la t
 
 ![La fiche du Nazgûl et ses parchemins du jour](../img/nazgul-fiche.png)
 
-Il a sa ligne dans « Et aussi », en bas du panneau de droite, tant que la tour existe. Sa fiche liste les parchemins qu'il a portés aujourd'hui, le plus récent en haut, et renvoie à l'Œil. Elle s'ouvre aussi depuis son nom dans le fil.
+Il a sa tuile dans « Le bureau » de 👥 L'équipe (touche Q), tant que la tour existe. Sa fiche liste les parchemins qu'il a portés aujourd'hui, le plus récent en haut, et renvoie à l'Œil. Elle s'ouvre aussi depuis son nom dans le fil.
 
 ## Rejouer la journée
 

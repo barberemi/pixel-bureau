@@ -11,7 +11,7 @@ Un habillage, c'est un **thème** (les couleurs de l'interface, `page/src/theme-
 
 ## Choisir
 
-- **Le thème** : bouton 🎨 de l'en-tête (le choix de chacun, gardé dans son navigateur), `ui.skin` de `bureau.config.json` (celui de l'installation), sinon celui que propose le plan (`skin`), sinon Darkmode ([Thème de la page](fonctionnalites/13-theme-page.md)).
+- **Le thème** : bouton 🎨 de la barre du haut (le choix de chacun, gardé dans son navigateur), `ui.skin` de `bureau.config.json` (celui de l'installation), sinon celui que propose le plan (`skin`), sinon Darkmode ([Thème de la page](fonctionnalites/13-theme-page.md)).
 - **Le plan** : l'installateur les propose tous (`python3 tools/install.py`), ou la clé `layout` de `bureau.config.json` (`"layouts/newsroom.json"`), ou le plan du pack d'équipe (`team.json`). Un plan se change aussi pour toute l'équipe depuis la page ([Changer de plan pour toute l'équipe](fonctionnalites/01-plan.md#changer-de-plan-pour-toute-léquipe)).
 - **L'enseigne** : le panneau mural d'un plan affiche le nom de ton équipe, réglé dans son pack (`settings.json`, clé `enseigne`) ou dans ta config ([Le reste, facultatif](equipe.md#6-le-reste-facultatif)).
 

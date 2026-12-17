@@ -1,6 +1,6 @@
 # Qui fait quoi
 
-Une carte par personne et par agent actif : ce qu'il fait maintenant, son ticket ou son étape, depuis quand (pour un ticket : depuis son entrée dans la colonne, d'après l'historique Jira).
+Dans 👥 L'équipe (touche Q), « 📋 Qui fait quoi » à la place des tuiles (le choix est gardé) : une carte par personne et par agent actif, ce qu'il fait maintenant, son ticket ou son étape, depuis quand (pour un ticket : depuis son entrée dans la colonne, d'après l'historique Jira).
 
 ![Qui fait quoi](../img/qui-fait-quoi.png)
 
@@ -9,4 +9,4 @@ Une carte par personne et par agent actif : ce qu'il fait maintenant, son ticket
 - Au survol d'une carte : tout son texte, avec la liste complète de ses tickets (clé et titre).
 - Le compteur « pour toi » signale les cartes qui demandent une action du boss.
 - Absences (planning de l'équipe) : pendant les heures de bureau, une carte grisée en fin de grille (plus rien le soir ni le week-end), « Absence toute la journée » ou « Absence ce matin · arrive vers 13h30 », jamais la raison ; le télétravail s'écrit devant l'état (« 🏠 télétravail · en cours »). Voir [Absences et télétravail](14-absences.md).
-- Clic sur une carte : la fiche du personnage. Sur téléphone, cette liste passe avant le plan.
+- Clic sur une carte : la fiche du personnage, dans le tiroir (ou le poste d'un étage).

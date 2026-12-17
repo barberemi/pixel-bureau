@@ -18,7 +18,7 @@ L'arrivée et le départ ont chacun leur ligne dans le [fil](04-fil-et-recap.md)
 
 ![La fiche du Balrog pendant un blocage](../img/balrog-fiche.png)
 
-Tant qu'il est sorti, il a sa ligne dans « Et aussi », en bas du panneau de droite. Sa fiche s'ouvre de là, d'un clic sur lui dans le plan, ou depuis son nom dans le fil. Elle dit quel fournisseur est bloqué, depuis quelle heure, depuis combien de temps, et l'heure de retour annoncée. Dessous, les blocages du jour, avec l'heure où le canard l'a payé. Une fois reparti, la fiche reste ouvrable depuis le fil.
+Il a sa tuile dans « Le bureau » de 👥 L'équipe (touche Q), son état en étiquette. Sa fiche s'ouvre de là, d'un clic sur lui dans le plan, ou depuis son nom dans le fil. Elle dit quel fournisseur est bloqué, depuis quelle heure, depuis combien de temps, et l'heure de retour annoncée. Dessous, les blocages du jour, avec l'heure où le canard l'a payé. Une fois reparti, la fiche reste ouvrable depuis le fil.
 
 Avec « réduire les animations » : seulement le bandeau et un cadre fixe, sans le Balrog ni le canard. Sans canard dans le bureau, il redescend seul.
 

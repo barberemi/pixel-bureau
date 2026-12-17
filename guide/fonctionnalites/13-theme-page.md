@@ -14,6 +14,6 @@ La page est en pixel art : cadres en escalier, boutons en relief qui s'enfoncent
 ![Mode TV : le plan](../img/tv.png)
 
 - **Par défaut** : celui de l'équipe (`ui.skin` des réglages de son pack), sinon celui que propose le plan (`skin`), sinon Darkmode. Réglage de l'installation : `ui.skin` dans `bureau.config.json`.
-- **Choix de chacun** : le bouton 🎨 de l'en-tête passe d'un thème à l'autre ; le choix passe avant celui de l'installation, jusqu'au rechargement dans Kronn ; pour un thème durable, c'est `ui.skin` de l'installation ou `&skin=` dans l'adresse de l'écran mural. 
+- **Choix de chacun** : le bouton 🎨 de la barre du haut ouvre le choix du thème (et du décor de saison), avec un aperçu ; le choix passe avant celui de l'installation, jusqu'au rechargement dans Kronn ; pour un thème durable, c'est `ui.skin` de l'installation ou `&skin=` dans l'adresse de l'écran mural. 
 
 Ajouter un thème : [guide/developpement.md](../developpement.md#ajouter-un-thème).

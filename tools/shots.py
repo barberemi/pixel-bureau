@@ -107,20 +107,20 @@ SV_ZOOM = ("const _q=document.getElementById('cv').getBoundingClientRect(),_k=_q
            "height:(2.6*TS*_k)+'px',pointerEvents:'none'});document.body.appendChild(_z);")
 SHOTS = {
     "plan": (1400, 1000, AT(11), "#cv", 1.5),
-    # les agents des étages (69-metiers.js) : la barre « AGENTS » au-dessus des onglets, et le plan
-    "agents-etages": (1600, 1100, AT(11), ".stage"),
-    # ce qui t'attend, tous étages (69-attente.js) : la tuile « À toi » en tête des chiffres du haut, la liste déroulée
-    "attente": (1600, 640, AT(11) + "setTimeout(()=>document.querySelector('#kpis .toi').click(),300);", None),
+    # les agents des étages (69-metiers.js) : à leur place au RDC
+    "agents-etages": (1440, 900, AT(11) + HUD0, None),
+    # ce qui t'attend, tous étages (69-attente.js) : « ✋ À toi » déroulé, au RDC
+    "attente": (1440, 900, AT(11) + HUD0 + "immB.collapse('toi',false);", None),
     # agents mis en avant (« Sur le plan » : agents) : icône, prénom et métier de chacun
     "etiquettes-agents": (1400, 1000, AT(11) + "FILTER='wf';NAMES='all';renderSide();", "#cv", 1.5),
     # familles d'agents (32-familles.js) : deux pages de l'écran remplies par un cron de la démo (pages), un workflow sans
     # agent (autres), le panneau en trois sous-groupes
-    "familles-agents": (1400, 1300, AT(11) + DEMO_PAGES + "const FA=chars.filter(c=>!c.person&&!c.visitor&&!c.temp&&c.runs.length);"
+    "familles-agents": (1440, 1000, AT(11) + DEMO_PAGES + "const FA=chars.filter(c=>!c.person&&!c.visitor&&!c.temp&&c.runs.length);"
                         "FA.filter(c=>cronsOf(c).length).slice(0,3).forEach((c,i)=>{BOSS_PAGES[i].feeds=[{wf:c.runs[0].wf,trigger:'cron'}];});BOSS_PAGES[3].feeds=[{wf:'feedf00d-demo',trigger:'cron'}];"
                         "const FD=JSON.parse(JSON.stringify(DATA)),FT=new Date(T-6e4).toISOString();"
                         "FD.runs.push({wf:'feedf00d-demo',wf_name:'Stock de papier · refresh (page)',run:'r-fa1',status:'Running',start:FT,end:null,steps:[]},"
                         "{wf:'0ddba11-demo',wf_name:'Inventaire du mois',run:'r-fa2',status:'Success',start:FT,end:FT,steps:[]});"
-                        "setData(FD,true);FILTER='wf';NAMES='all';renderSide();", "#side"),
+                        "setData(FD,true);HEQ.view='tiles';HEQ.fam=null;HEQ.st=null;immB.open('equipe');document.querySelector('[data-heqo=\"fam:wf\"]').click();", "#immb-panel"),
     # ticket réouvert à 10h50 : face-à-face de Pam avec Karen (testeuse) et le mage, devant le bureau du boss
     "reopen-testeur": (1400, 1000, AT(10 + 51 / 60), "#cv", 1.5),
     # mise en prod d'Andy finie à 10h42 : le sage le félicite sur la scène du plateau TV, Michael au sax
@@ -134,7 +134,7 @@ SHOTS = {
                 "FX.cur.set('s',{id:'s',kind:'holo',c:d,v:'request_changes',n:2042,ms:12e3,t0:performance.now()-3000});}", "#cv", 1.5),
     "lettres": (1400, 1000, AT(11) + "setSpeed(1);setMode('play');{const a=mailAccounts().find(a=>a.ok);"
                 "FX.cur.set('l',{id:'l',kind:'letters',a,n:10,ms:9e3,t0:performance.now()-1000});}", "#cv", 1.5),
-    "hyperespace": (1400, 1000, AT(11) + "hyperGo('🎬 Démonstration','Gandalf','la scène commence…');HYPER.hold=.6;", ".stage"),
+    "hyperespace": (1440, 900, AT(11) + HUD0 + "hyperGo('🎬 Démonstration','Gandalf','la scène commence…');HYPER.hold=.6;", None),
     # MEP d'un autre dépôt lancée par quelqu'un hors de l'équipe et du sprint : son visiteur sur la scène du plateau TV
     "mep-visiteur": (1400, 1000, AT(11) + "LIVE={deploys:{staging:{},prod:{'api 2.4.0':{status:'in_progress',conclusion:null,"
                      "start:'2026-10-01T08:55:00Z',end:null,url:'',project:'api',repo:'acme/front_api',by:'bobvance'}}}};"
@@ -145,7 +145,7 @@ SHOTS = {
     # dernier jour du sprint (fin du sprint ramenée au jour de la démo) et premier jour, après le daily
     "scene-pizza": (1400, 1000, AT(12 + 10 / 60) + "TEAM.sprint.end='2026-10-01T15:00:00Z';", "#cv", 1.5),
     "scene-kickoff": (1400, 1000, AT(9 + 56 / 60) + "TEAM.sprint.start='2026-10-01T07:00:00Z';", "#cv", 1.5),
-    # panneau Fraîcheur (survol du badge) : données live simulées, journée en retard, équipe en échec (Jira 401), « ↻ Relancer »,
+    # 📡 Données en direct (clic sur la fraîcheur, en haut) : données live simulées, journée en retard, équipe en échec (Jira 401), « ↻ Relancer »,
     # un avertissement de la fiche de paie (tarif non mesuré, #8)
     "fraicheur": (1400, 1000, AT(11) + "LIVE_DATA=true;ACTIONS.relaunch=true;const now=Date.now(),iso=d=>new Date(now-d).toISOString();"
                   "LIVE={...(LIVE||{}),generated_at:iso(20e3)};OFFICE={...OFFICE,empty:false,generated_at:iso(42*60e3),"
@@ -153,34 +153,31 @@ SHOTS = {
                   "PAYROLL={...(PAYROLL||{}),generated_at:iso(25*60e3)};DUCKGAME=null;"
                   "for(const d of [ATELIER,REDACTION,RETOURS])if(d)d.generated_at=iso(20e3);if(STATUTS)STATUTS.generated_at=iso(42*60e3);"
                   "RELAUNCH=['office','team','payroll'].map(k=>({wf:'wf-'+k,name:'Le Bureau · '+k,bureau:k}));"
-                  "WARNINGS={payroll:['tarif non mesuré, coûts non estimés (HTTP Error 500: Internal Server Error)']};updateFresh();"
-                  "document.getElementById('freshpop').style.display='block';document.getElementById('badge').style.marginBottom='260px';", "#freshpop", 1.5),
-    "legende": (1400, 1600, AT(11) + "setFloor(0);document.querySelector('.legend-help').open=true;", ".legend-help"),
+                  "WARNINGS={payroll:['tarif non mesuré, coûts non estimés (HTTP Error 500: Internal Server Error)']};updateFresh();immB.live();", "#immb-panel"),
+    "legende": (1440, 1100, AT(11) + "setFloor(0);immB.help();", ".hb-aide"),
     # thème Darkmode (le défaut du dépôt), fiche d'un collègue ouverte
     "theme-darkmode": (1400, 1000, AT(11) + "select((chars.find(c=>c.person&&c.team&&c.team.tickets.length)||{}).key);scrollTo(0,0);", None),
     # habillage Newsroom : son thème sur son plan, l'enseigne d'une équipe au mur (réglage enseigne), fiche d'un collègue ouverte
     "theme-newsroom": (1400, 1000, AT(11).replace("applySkin('darkmode');", "applySkin('newsroom');") + "CFG.enseigne={text:'DUNDER MIFFLIN'};buildBg();"
                        "select((chars.find(c=>c.person&&c.team&&c.team.tickets.length)||{}).key);scrollTo(0,0);", None, 1, "layouts/newsroom.json"),
-    "qui-fait-quoi": (1400, 1400, AT(11), "#who"),
-    # fil à 18h30 (Important) : « En ce moment » (une validation de Dwight en attente depuis 17h52, ajoutée pour la démo,
+    "qui-fait-quoi": (1440, 1000, AT(11) + "HEQ.view='who';HEQ.fam=null;HEQ.st=null;immB.open('equipe');", "#immb-panel"),
+    # le Fil (F) à 18h30, onglet Tout : « En ce moment » (une validation de Dwight en attente depuis 17h52, ajoutée pour la démo,
     # et les repères du jeudi), les rétablissements de Creed et Meredith, la validation de 9h01 décidée en 2 min, Stanley lancé à la main
     "fil": (1400, 1400, AT(18.5) + "const dw=byKey.dwight.runs.filter(r=>r._s<=T),iso=h=>new Date(DAY0+h*3600e3).toISOString();"
             "dw[dw.length-1].status='WaitingApproval';dw[dw.length-1].steps=[...(dw[dw.length-1].steps||[]),{n:'publier_la_revue',k:'Gate',s:'WaitingApproval',at:iso(17+52/60),ms:0}];"
             "dw[0].steps=[...(dw[0].steps||[]),{n:'publier_la_revue',k:'Gate',s:'Success',at:iso(9+1/60),ms:120e3}];"
-            "byKey.stanley.runs[0].man=1;FEED_MODE='important';renderFeed();document.querySelector('#feed').style.maxHeight='620px';"
-            "document.querySelector('#feed').style.overflow='hidden';", ".feed"),
-    # fil « Tout » à 15h20 : la rétro de 15h, les visites (David, Gandalf à la réouverture, Yoda à la prod), un commentaire
+            "byKey.stanley.runs[0].man=1;renderFeed();HFIL.tab='tout';immB.open('fil');", "#immb-panel"),
+    # le Fil à 15h20, onglet Équipe : la rétro de 15h, les visites (David, Gandalf à la réouverture, Yoda à la prod), un commentaire
     # et une question à Creed posés depuis la page (ajoutés pour la démo)
     "fil-tout": (1400, 1600, AT(15 + 20 / 60) + "const iso=h=>new Date(DAY0+h*3600e3).toISOString();DATA.actions=[{k:'comment',at:iso(11.5),ok:true,key:'DM-7089',"
-                 "txt:'Je regarde avec Karen'},{k:'ask',at:iso(12.2),wf:byKey.creed.wf[0],q:'Pourquoi tes derniers runs échouent ?'}];FEED_MODE='all';renderFeed();document.querySelector('#feed').style.maxHeight='960px';"
-                 "document.querySelector('#feed').style.overflow='hidden';", ".feed"),
+                 "txt:'Je regarde avec Karen'},{k:'ask',at:iso(12.2),wf:byKey.creed.wf[0],q:'Pourquoi tes derniers runs échouent ?'}];renderFeed();HFIL.tab='equipe';immB.open('fil');", "#immb-panel"),
     # absences (démo : Clark absent, Darryl absent le matin, Holly en télétravail) : fiche du calendrier de l'équipe
     "calendrier": (1600, 1000, AT(11) + "select('calendar');", ".bp-wide"),
-    "recap": (1400, 1200, AT(11) + "RECAP_OPEN=true;renderRecap();", "#recap"),
-    "rejouer": (1400, 1200, AT(9.7) + "setMode('play');", ".stage", 1.5),
+    "recap": (1440, 1000, AT(11) + HUD0 + "immB.open('recap');", "#immb-panel"),
+    "rejouer": (1440, 900, AT(9.7) + HUD0 + "setMode('play');immB.open('temps');", None),
     # galerie des scènes (46-gallery.js), dans « Comment lire le plan » ouvert : ce que le bureau de démo sait jouer
-    "galerie": (1400, 1800, AT(11) + "setFloor(0);const d=document.querySelector('.legend-help');d.open=true;LEG_TAB='scenes';renderLegend();", ".gal"),
-    "legende-etage": (1400, 1600, AT(11) + "setFloor(2);const d=document.querySelector('.legend-help');d.open=true;LEG_TAB='postes';renderLegend();", ".legend-help"),
+    "galerie": (1440, 1000, AT(11) + HUD0 + "immB.open('scenes');", "#immb-panel"),
+    "legende-etage": (1440, 1100, AT(11) + "setFloor(2);LEG_TAB='postes';renderLegend();immB.help();", ".hb-aide"),
     "tv": (1600, 900, AT(11) + "setTv(true);", None),
     # le HUD (85-hud.js) : la page en plein écran ; repli par défaut (carte et « À toi »), puis la mise en scène
     "hud": (1440, 900, AT(11) + HUD0 + "immB.collapse('map',false);", None),
@@ -286,7 +283,7 @@ SHOTS = {
     # l'employé du sprint : le premier sur son socle doré, le classement en lignes à médailles (60-fiches.js)
     "employe-sprint": (1400, 1200, AT(11) + "select('emp');", "#side"),
     "fiche-boss": (1400, 1200, AT(11) + "select((chars.find(c=>c.boss)||{}).key);", "#side"),
-    "panneau-equipe": (1400, 1400, AT(11) + "FILTER=null;select(null);", "#side"),
+    "panneau-equipe": (1440, 1000, AT(11) + HUD0 + "HEQ.view='tiles';HEQ.fam=null;HEQ.st=null;immB.open('equipe');", "#immb-panel"),
     # la testeuse avec 7 tickets en test et son travail Jira de la semaine (simulés) : ligne d'état courte, compteurs, tickets
     # la facilitatrice : ses tickets de la semaine (simulés) en bandeaux et lignes, puis le sprint en carte
     "fiche-facilitatrice": (1400, 1600, AT(11) + "const k=chars.find(c=>c.roleKind==='sm');k.jira_id=k.jira_id||'sm';TEAM.work=Object.assign({},TEAM.work,{[k.jira_id]:"
@@ -301,7 +298,8 @@ SHOTS = {
     "kanban-volet": (1600, 1000, AT(11) + KB_DEMO + "openKanban({who:KB_W,ticket:KB_K});", ".bp-wide"),
     "kanban-volet-pr": (1600, 1000, AT(11) + KB_DEMO + "openKanban({who:KB_W,ticket:KB_K});openPr(prId(KB_P));", ".bp-wide"),
     # une PR sans ticket dans le sprint (« Ses autres PR ouvertes ») : le Kanban filtré sur son auteur, la PR dans le volet
-    "kanban-volet-pr-seule": (1600, 1000, AT(11) + KB_DEMO + "const _c=kbPeople().find(c=>loosePrs(c.team).length);openPr(prId(loosePrs(_c.team)[0]));", ".bp-wide"),
+    "kanban-volet-pr-seule": (1600, 1000, AT(11) + KB_DEMO + "const _lp=p=>{const m=new Set(p.tickets.map(x=>x.key));return p.prs.filter(x=>!(x.keys||[]).some(k=>m.has(k)));},"
+                              "_c=kbPeople().find(c=>_lp(c.team).length);openPr(prId(_lp(_c.team)[0]));", ".bp-wide"),
     # déplacer un ticket (◀ / ▶ de sa fiche, workflow « déplacer un ticket ») : le volet d'un ticket en review, puis la carte Kronn
     "kanban-deplacer": (1600, 1000, AT(11) + KB_DEMO + "openTicket(_all.find(t=>t.cat==='review').key);", ".kbv"),
     # un ticket à déployer : « Déployé ▶ » à la main, sa sous-ligne dit que la mise en prod le fait d'habitude
@@ -376,7 +374,7 @@ SHOTS = {
     # l'Œil du RDC (69-oeil.js) : la tour de l'entrée regarde ce qui t'attend (démo : une relecture demandée, une PR avec
     # des retours, une PR en conflit), sa fiche, et l'œil fermé quand rien n'attend
     "oeil": (1400, 1000, AT(11), "#cv", 1.5),
-    "oeil-fiche": (1400, 1000, AT(11) + "select('oeil');", "#side"),
+    "oeil-fiche": (1440, 1000, AT(11) + HUD0 + "immB.open('oeil');", "#immb-panel"),
     # le Nazgûl, messager de l'Œil (69-nazgul.js) : il pose le rapport du matin sur le bureau du boss
     "nazgul": (1400, 1000, AT(11) + "setSpeed(1);setMode('play');FX.cur.set('n',{id:'n',kind:'nazgul',"
                "txt:'📜 Le rapport de l\\'Œil : 3 nouveautés depuis hier soir',ms:9e3,t0:performance.now()-1500});", "#cv", 1.5),
@@ -398,11 +396,11 @@ SHOTS = {
     # la borne : la partie du dernier sprint prête à copier pour Sprint Quest (dataset sprintquest simulé)
     "combles-borne": (1600, 1100, AT(17.7) + "ACTIONS.sprintquest=true;CFG.combles_url='https://claude.ai/artifact/exemple';"
                       "SPRINTQUEST={generated_at:new Date(T-60e3).toISOString(),warnings:[],data:{name:'SPRINT 26-45',dates:'30 OCT-13 NOV',life:[5,4,5,4,4],stops:[],vs:[{l:'TICKETS LIVRÉS',v:'22 / 31'},{l:'MISES EN PROD',v:'3'},{l:'POINTS LIVRÉS',v:'61 / 80'},{l:'TICKETS TESTÉS / RÉOPEN',v:'19 / 2'},{l:'CAFÉS (1/PR + 2/MEP)',v:'24'}],quiz:[{},{},{},{},{}],boss:[{t:'snail',n:'DM-7311',pv:'9 J'},{t:'hydra',n:'PR #2041',pv:'14 COMM.'},{t:'ghost',n:'GITHUB EN PANNE',pv:'2 H'}]}};"
-                      "comblesUnlock();setFloor(4);CB_PICK='borne';SIDE_FOLDED=false;renderSide(true);", "#side", 1.5),
+                      "comblesUnlock();setFloor(4);CB_PICK='borne';immB.fiche('floor');", "#side", 1.5),
     # en décembre, le sapin de Noël à côté de la borne ouvre Pixel Noël (rétro de l'année) ; sa fiche et la demande pour Claude
     "combles-noel": (1600, 1100, AT(22.5) + "CB_NOEL_FORCE=true;comblesUnlock();setFloor(4);", None),
     "combles-sapin": (1600, 1100, AT(17.7) + "CB_NOEL_FORCE=true;CFG.noel_url='https://claude.ai/artifact/exemple';"
-                      "comblesUnlock();setFloor(4);CB_PICK='sapin';SIDE_FOLDED=false;renderSide(true);", "#side", 1.5),
+                      "comblesUnlock();setFloor(4);CB_PICK='sapin';immB.fiche('floor');", "#side", 1.5),
     "digicode": (1600, 1100, AT(11) + "digiOpen();for(const k of 'UUDD')digiPress(k);", ".bp-modal"),
     "temps-gagne-ia": (1400, 1000, AT(11) + "ACTIONS.ai_time=true;ACTION_BINDS['bureau-aitime']={ticket:'key'};"
                        "const all=[...TEAM.people.flatMap(p=>p.tickets),...(TEAM.unassigned||[])];ACTS={tickets:all.map(t=>({key:t.key})),prs:[]};"
@@ -450,8 +448,7 @@ SHOTS = {
                          "d=document.createElement('div');d.id='shotclip';Object.assign(d.style,{position:'absolute',left:(r.left+scrollX+(bx-4.5)*TS*k)+'px',"
                          "top:(r.top+scrollY+(by-3)*TS*k)+'px',width:10*TS*k+'px',height:6*TS*k+'px',pointerEvents:'none'});document.body.appendChild(d);},2000);",
                          "#shotclip", 1.5),
-    "panneau-replie": (1440, 820, AT(11) + "SIDE_FOLDED=true;renderSide(true);scrollTo(0,document.querySelector('.main').offsetTop-8);", None),
-    "mobile": (390, 1200, AT(11), None),
+    "mobile": (390, 844, AT(11) + HUD0, None),
     # thèmes saisonniers (46-themes.js), forcés sur la journée de démo, de jour (11h) et le soir (20h15)
     **{f"theme-{name}": (1400, 1000, AT(h) + f"THEME_FORCE='{tid}';", "#cv", 1.5)
        for name, tid, h in (("halloween", "halloween", 20.25), ("halloween-jour", "halloween", 11), ("noel", "noel", 11),
@@ -521,8 +518,9 @@ SHOTS = {
                "{id:'k3',title:'🦆 Pourquoi le cache vide le panier ?',project:null,updated:at(-20),awaiting:false}];select('duck');"
                "scrollTo(0,document.querySelector('.main').offsetTop-8);", None),
     # invité de passage (clé guests du roster) : David Wallace, de 11h16 à 11h40 dans la démo, ici chez Jan
-    # bas du panneau, vue « Tous », équipe et agents repliés : « Et aussi » = invités présents (David Wallace, ici chez Jan) + le canard
-    "panneau-et-aussi": (1400, 1600, AT(11.5) + "FILTER=null;COLLAPSED[\"L'équipe\"]=true;COLLAPSED['Les agents']=true;renderSide();", "#side"),
+    # l'Équipe (Q), vue « Tous », défilée jusqu'en bas : les visiteurs (David Wallace, ici chez Jan) et « Le bureau » (le canard…)
+    "panneau-et-aussi": (1440, 1000, AT(11.5) + HUD0 + "HEQ.view='tiles';HEQ.fam=null;HEQ.st=null;immB.open('equipe');"
+                         "setTimeout(()=>{const b=document.querySelector('#immb-panel .immb-pbody');b.scrollTop=b.scrollHeight;},300);", "#immb-panel"),
     "invite": (1400, 1000, AT(11.5) + "select('g_david');", "#cv", 1.5),
     # brouillon tiré de guide/img/croquis.png par « python3 tools/plan.py from-image » (premier tour, sans retouche)
     # courrier (48-mail.js, démo : un compte de l'appli Mail et un Gmail) : les deux boîtes dehors, à droite du bureau du boss
@@ -533,7 +531,7 @@ SHOTS = {
     # Mes todos (47-todos.js, démo : 4 à faire, 1 avec le canard, 2 faites) : le tableau en liège au mur du boss, planning des
     # absences à sa gauche ; la fenêtre en colonnes, avec un ajout et une todo cochée pas encore enregistrés
     # Chercher (64-search.js) : « panier », les tickets et les PR qui en parlent
-    "chercher": (1400, 1000, AT(11) + "openSearch();const i=document.querySelector('.sr-in input');i.value='panier';i.dispatchEvent(new Event('input'));", ".sr-win"),
+    "chercher": (1440, 900, AT(11) + HUD0 + "immB.open('recherche');const i=document.querySelector('#immb-q input');i.value='panier';i.dispatchEvent(new Event('input'));", "#immb-q"),
     # « 🌿 Générer l'env de branche » (launch.env) : sur la PR du ticket, dans le volet du Mur Kanban
     "env-branche": (1600, 1240, AT(11) + KB_DEMO + "ACTIONS.env=true;ACTION_BINDS['bureau-env']={pr_number:'id',action:'id'};CFG.env_repos=[CFG.github_repo];"
                    "ACTS.prs.forEach(p=>{p.env='reposer';});KB_P.env_url='https://www.carrousel.testing.dunder-mifflin.com';"
@@ -632,10 +630,10 @@ def team_js(js):
     """Mise en scène d'une capture pour un pack : le thème de l'équipe (ui.skin de ses réglages) au lieu du Darkmode."""
     return js.replace("applySkin('darkmode');", "applySkin((CFG.ui||{}).skin);")
 
-# aux étages, un clic sur un bureau ou un agent rouvre le panneau replié : ces captures choisissent la fiche par script, sans
-# clic, et ouvrent donc le panneau elles-mêmes
+# aux étages, un clic sur un bureau ou un agent ouvre le panneau de l'étage dans le tiroir : ces captures choisissent la fiche
+# par script, sans clic, et ouvrent donc le tiroir elles-mêmes (la sélection de l'étage est gardée)
 for _n in ("atelier-fiche", "atelier-discuter", "atelier-discussion", "atelier-panne", "atelier-reprise", "fait-code", "fait-fini", "fait-controles", "fait-retours", "fait-revue", "fait-caserne"):
-    SHOTS[_n] = (*SHOTS[_n][:2], SHOTS[_n][2] + "SIDE_FOLDED=false;renderSide(true);", *SHOTS[_n][3:])
+    SHOTS[_n] = (*SHOTS[_n][:2], SHOTS[_n][2] + "immB.fiche('floor');", *SHOTS[_n][3:])
 
 # pages Kronn à part (templates.SIDE_PAGES) avec leur dataset de démo (data/<dataset>.json, équipe fictive) :
 # nom -> (largeur, hauteur, fichier de page/, dataset) ; rognées sur #app
@@ -702,11 +700,11 @@ def chrome(port=PORT):
         shutil.rmtree(user_dir, ignore_errors=True)
 
 
-def capture(call, page, w, h, js, sel, scale=1, hud=True):
-    """Recharge la page, joue la mise en scène, renvoie le PNG (bytes) de l'élément sel (None = la fenêtre), ou un message d'erreur.
-    hud=False : la page classique (?hud=0), pour les captures qui rognent un élément de la page (panneau, chiffres, fil)."""
+def capture(call, page, w, h, js, sel, scale=1):
+    """Recharge la page (le HUD, comme on la voit), joue la mise en scène, renvoie le PNG (bytes) de l'élément sel (None = la
+    fenêtre), ou un message d'erreur."""
     call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=w < 600)
-    call("Page.navigate", url="file://" + page + ("" if hud else "?hud=0"))
+    call("Page.navigate", url="file://" + page)
     time.sleep(3)
     r = call("Runtime.evaluate", expression=js + WAIT, awaitPromise=True)
     if "exceptionDetails" in r:
@@ -723,6 +721,8 @@ def capture(call, page, w, h, js, sel, scale=1, hud=True):
     # fenêtre du Bureau, ou ce qu'elle contient) s'y recentre de 7 px et sortirait du cadre ; il tient dans la vue, on la garde
     beyond = bool(clip) and not clip.pop("fixed", False)
     shot = call("Page.captureScreenshot", format="png", captureBeyondViewport=beyond, **({"clip": clip} if clip else {}))
+    if "data" not in shot:
+        return f"capture refusée : {json.dumps(shot)[:200]}"
     return base64.b64decode(shot["data"])
 
 
@@ -740,7 +740,7 @@ def main(argv):
             for name, layout, theme in galerie():
                 if layout not in pages:
                     pages[layout] = build_page({**assemble.demo_config(), "layout": layout}, layout)
-                png = capture(call, pages[layout], 1400, 1000, galerie_js(theme), None, hud=False)
+                png = capture(call, pages[layout], 1400, 1000, galerie_js(theme), None)
                 if isinstance(png, str):
                     print(f"✗ {name} : {png}")
                     continue
@@ -769,7 +769,7 @@ def main(argv):
             scale, layout = (rest + [1, None][len(rest):])[:2]
             if layout not in pages:  # même page de démo, sur un autre plan
                 pages[layout] = build_page({**(cfg or assemble.demo_config()), "layout": layout}, layout)
-            png = capture(call, pages[layout], w, h, team_js(js) if a.team else js, sel, scale, hud=name.startswith("hud"))
+            png = capture(call, pages[layout], w, h, team_js(js) if a.team else js, sel, scale)
             if isinstance(png, str):
                 print(f"✗ {name} : {png}")
                 continue

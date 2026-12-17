@@ -1,8 +1,8 @@
-# Le HUD : la page en plein écran
+# L'écran : se repérer
 
-La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que montrait la page (les chiffres du haut, le panneau de droite, le fil, la barre de lecture) reste à une touche, dans des fenêtres pixel posées par-dessus le plan.
+Le Bureau, c'est le plan en plein écran, piloté comme un jeu vidéo. Par-dessus, une barre fine en haut, la carte des étages à droite, une barre d'actions en bas ; le reste (le fil, le Kanban, l'équipe, le temps, les fiches) s'ouvre à une touche, dans des fenêtres pixel posées sur le plan. Les autres pages du guide partent de cet écran.
 
-![Le HUD à 11 h, la carte des étages dépliée](../img/hud.png)
+![Le Bureau à 11 h, la carte des étages dépliée](../img/hud.png)
 
 **En haut, une seule ligne fine** pour cacher le moins de plan possible. À gauche, **la fiche compacte** : ton portrait (un clic, ta fiche), le sprint (avancement en points et jours restants, « Sprint 45 % · J-2 »), les mises en prod du jour (🚀) et, s'il y en a, les agents en panne (☠) ; chacun ouvre son détail dans le tiroir. Au téléphone, elle montre aussi les agents en forme (« Agents 12/14 »).
 
@@ -61,12 +61,12 @@ La page est le plan en plein écran, piloté comme un jeu vidéo. Tout ce que mo
 
 **Le menu pause** (Échap quand rien n'est ouvert, ou ☰) : Reprendre, le Récap du matin (R), les Scènes (S), les Options (thème, loupe, noms sur le plan, mode TV), l'Aide (la légende, « Comment lire le plan » et toutes les touches) et le Mode TV (T). ↑ ↓ pour choisir, Entrée pour valider.
 
-**Le mode TV** (T, ou l'adresse `?tv=1` de l'écran mural) reste l'[écran d'open space](06-mode-tv.md) ; T ou Échap rend le HUD.
+**Le mode TV** (T, ou l'adresse `?tv=1` de l'écran mural) reste l'[écran d'open space](06-mode-tv.md) ; T ou Échap ramène à cet écran.
 
-**Au téléphone**, le plan zoomé, la fiche compacte en haut, la barre d'actions en bas sur une rangée.
+**Au téléphone**, le plan zoomé, la fiche compacte en haut, la barre d'actions en bas sur une rangée (voir [Téléphone](11-mobile.md)).
 
 | Aide | Téléphone |
 | --- | --- |
-| ![L'aide du menu](../img/hud-aide.png) | ![Le HUD au téléphone](../img/hud-tel.png) |
+| ![L'aide du menu](../img/hud-aide.png) | ![Au téléphone](../img/hud-tel.png) |
 
-Le repli des fenêtres est gardé par le navigateur. L'adresse `?hud=0` rend la page classique (dépannage, captures du guide).
+Le repli des fenêtres est gardé par le navigateur.

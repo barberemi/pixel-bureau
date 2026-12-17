@@ -9,7 +9,7 @@ Quand un message attend, l'écran de l'ordinateur du boss passe au rouge, cligno
 ![L'ordinateur du boss en alerte, survolé](../img/support-ecran.png)
 
 - **Au survol seulement**, l'infobulle : le canal, le nombre à traiter, l'auteur et l'heure du dernier message. Pas de bulle permanente sur le plan.
-- **Au clic** : la console du canal, dans le panneau de droite (comme la boîte aux lettres), avec « ← » pour revenir.
+- **Au clic** : la console du canal, dans le tiroir à droite (comme la boîte aux lettres) ; Échap revient à la vue d'avant.
 - Rien à traiter : l'écran redevient normal.
 - **En mode TV**, l'ordinateur du boss et l'agent Support restent en alerte (la console, elle, ne s'ouvre pas), et le bandeau « EN DIRECT » annonce chaque nouveau message du jour (« 🚒 Support : nouveau message de Pam, « sujet » »), puis rappelle toutes les heures un message que personne n'a pris (« attend depuis 2 h »). Jamais le texte du message : le prénom et le sujet, ou le début du message.
 - Réglage « réduire les animations » du système : l'écran reste rouge, sans clignoter.
@@ -18,7 +18,7 @@ Quand un message attend, l'écran de l'ordinateur du boss passe au rouge, cligno
 
 Les fils des 7 derniers jours, du plus récent au plus ancien, chacun avec son état.
 
-![La console Support, dans le panneau de droite](../img/support-panneau.png)
+![La console Support, dans le tiroir](../img/support-panneau.png)
 
 1. **Nouveau** : l'auteur, l'heure et le message ; le projet à investiguer (un de tes projets Kronn, ou « Sans projet »), « 🔎 Investiguer » et « Ouvrir dans Teams ↗ ». Investiguer ouvre la carte Kronn dans une fenêtre, pour un commentaire si tu veux (une piste, un contexte).
 2. **Investigation en cours** : l'agent Support et depuis quand, le lien vers sa discussion Kronn. Tu peux y lire ce que trouve chaque poste et y écrire. L'avancement poste par poste se suit à la [caserne Support](25-caserne.md), au -1.

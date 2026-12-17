@@ -40,10 +40,10 @@ Au 3e, le panneau liste les bureaux (la PR, son auteur, le poste en cours, la ba
 
 ## Depuis le RDC
 
-- **Sa ligne dans la tuile « L'immeuble »** en haut de page : les PR en correction sur les trois bureaux (une fenêtre allumée par bureau), celles dont les corrections t'attendent, les pannes ; les PR poussées aujourd'hui et la file au survol. Un clic monte au 3e.
+- **Sa ligne sur la carte des étages** (à droite) et sa tuile dans 🗺 Étages (touche E) : un voyant vert quand une PR est en correction, celles dont les corrections t'attendent (« ✋ n »), les pannes. Un clic monte au 3e.
 - **« Qui fait quoi »** : sous les postes du 1er, une carte par bureau du 3e (« 🛠 3e étage ») : le poste en cours, ✋ quand ses corrections t'attendent, 🧯 quand un poste est en panne, les fils à traiter et corrigés, l'auteur. Le même numéro de bureau qu'à l'étage ; un clic y monte et ouvre le bureau. Le mode TV les montre aussi.
 - **Le fil de la journée** : une PR qui monte au 3e, ses corrections qui t'attendent, les corrections poussées et les réponses postées, un poste en panne. Un clic monte au 3e et ouvre le bureau de la PR ; « ⏵ revoir » rejoue le moment sur le plan du 3e.
-- **⌘K** trouve les PR du 3e par leur nom, leur dépôt, leur titre, leur auteur ou le poste en cours.
+- **🔍 Chercher** (/) trouve les PR du 3e par leur nom, leur dépôt, leur titre, leur auteur ou le poste en cours.
 - **Le mode TV** : le bouton d'étage (ou la touche E) passe par le 3e ; `?tv=1&floor=alt` y passe quand il a une PR.
 - **Les scènes** (« Comment lire le plan ») au 3e : une PR monte au 3e, le Kanban avance, à toi de valider, la PR est poussée, contrôles rouges, le soir au 3e. Elles se jouent à toute heure, dès le premier clic, depuis les PR de la démo quand aucune n'est en cours.
 - **Le rejeu** : le curseur du temps reconstruit l'étage à l'heure choisie, d'après les moments du relevé. Le tableau RETOURS DU JOUR suit : les PR poussées et celles des 7 jours (le relevé moins les push d'après le curseur), les bureaux au travail et les pannes de cette heure-là ; les fils et les jetons, non datés, gardent le relevé, grisés et précédés de ⏱ (« ⏱ = relevé de hh:mm » au bout de la pastille du rejeu). Les palettes de l'entrepôt gardent la file du relevé, plus les PR du rejeu au-delà de trois bureaux.
