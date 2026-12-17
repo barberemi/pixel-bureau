@@ -4,8 +4,9 @@
 
 | Dossier | Contenu |
 | --- | --- |
-| `page/office_template.html` | Squelette : en-tête, canvas, barre de lecture, panneau, les 4 blocs `kronn-action` (Kronn les lit dans le HTML statique), marqueurs `/*__STYLES__*/` et `/*__SCRIPTS__*/` |
-| `page/src/styles.css` | Toute la feuille de style |
+| `page/office_template.html` | Squelette : en-tête, canvas, barre de lecture, panneau (rangés par le HUD, sauf le canvas), les 4 blocs `kronn-action` (Kronn les lit dans le HTML statique), marqueurs `/*__STYLES__*/` et `/*__SCRIPTS__*/` |
+| `page/src/styles.css` | La feuille de style de la page ; `hud.css` et `hud-*.css` celles du HUD, après elle |
+| `page/src/85-hud.js`, `page/src/86-hud-*.js` | Le HUD, l'écran de la page ([L'écran](fonctionnalites/00-ecran.md)) : il cache l'en-tête, la barre de lecture et le panneau, et en reprend des morceaux (le panneau devient le tiroir, `#who` et le Mur passent dans ses panneaux). Un panneau s'ajoute par `immB.register(nom, {title, icon, render})`. `?hud=0` rend la page classique : pour le dépannage, jamais pour les captures |
 | `page/src/NN-*.js` | Le script, concaténé **dans l'ordre des noms** en un seul `<script>` (une portée globale, pas de modules) : config `00`, plan `10`, sprites `20`, données `30-33`, états `35`, dessin `40-45`, panneau, actions, fiches et éditeur `50-65`, récap `69`, tuiles, fil et « Qui fait quoi » `70-72`, mode TV `75-76`, souris `80`, boucle et démarrage `90` |
 | `workflows/` | Scripts Python des étapes Exec ; `_lib.py` = socle commun et `_plan.py` = règles des plans (aussi utilisées par `tools/plan.py`), recopiés dans chaque script qui les importe au rendu (Kronn lance `python3 -c` sans fichier voisin) ; `templates/` = modèles des workflows et du Quick Prompt |
 | `layouts/` | Plans de bureau (format `bureau-layout/1`) ; `darkmode.json` = le plan type (équipe neuve), `newsroom.json` = la rédaction de l'habillage Newsroom (40 x 20, zones de places, propose son thème), `exemple-startup.json` = un autre bureau (30 x 16, sans plateau TV) |

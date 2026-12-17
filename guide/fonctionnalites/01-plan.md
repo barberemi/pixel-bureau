@@ -28,9 +28,9 @@ La couleur de l'hologramme dit à quoi sert un agent, la légende sous le plan l
 | 📺 Pages | violet | Les workflows qui remplissent une page Kronn : leur intérimaire prend le nom de la page (« Core Web Vitals »), un seul par page ; un agent nommé y entre par un cron qui publie dans une page (le reviewer de PR) | En salle de réunion, devant l'écran mural, le temps de la mise à jour |
 | 🛰 Autres | ambre | Les intérimaires de passage, sans page (« Intérimaire 1 », « Intérimaire 2 »…), et un agent nommé qui tourne seul en cron, sans page ni bouton | À sa place, ou aux places libres |
 
-La famille se calcule : la fiche de paie relève qui publie dans chaque page (`pages_snapshot.py`, `feeds` des pages de l'écran et des autres pages). Ajouter une page à l'écran ne change rien à la famille de son cron ; un agent du pack peut être forcé (`agents[].family` : `jour`, `page` ou `autre`). Dans le panneau, « ⚙ Agents » ouvre une seconde rangée pour mettre une seule famille en avant sur le plan.
+La famille se calcule : la fiche de paie relève qui publie dans chaque page (`pages_snapshot.py`, `feeds` des pages de l'écran et des autres pages). Ajouter une page à l'écran ne change rien à la famille de son cron ; un agent du pack peut être forcé (`agents[].family` : `jour`, `page` ou `autre`). Dans 👥 L'équipe (touche Q), « ⚙ Agents » met les agents en avant sur le plan, avec leurs noms ; la famille de chacun est sa couleur.
 
-![Les agents d'une famille mis en avant](../img/familles-agents.png)
+![Les agents mis en avant depuis l'Équipe](../img/familles-agents.png)
 
 ## Ajouter un agent
 
@@ -97,30 +97,27 @@ Le sprint a ses rendez-vous : le premier jour, juste après le daily, l'équipe 
 
 L'anneau sous les pieds double la couleur par une forme (lisible par les daltoniens) : plein = au travail, pointillés = attend une validation, tirets = en panne.
 
-Sous le plan, la légende suit l'étage affiché : au RDC les états et les hologrammes, au 1er les couleurs des postes, au 2e celles des tickets et les verdicts des revues, au 3e les colonnes du Kanban des fils, au -1 les états des pompiers. « ? Comment lire le plan » s'ouvre sur un onglet à la fois : au RDC Qui, Où, États, Enveloppes ; aux étages Qui, Où, Postes et Moments ; partout 🎬 Scènes en dernier (la [galerie](05-rejouer.md#les-scènes-du-bureau)). L'onglet Postes se tire de la liste des postes que l'étage dessine, chacun avec sa phrase : un poste ajouté ou renommé y paraît de lui-même.
+La légende est dans le menu (☰ ou Échap), « ❔ Aide » : elle suit l'étage affiché (au RDC les états et les hologrammes, au 1er les couleurs des postes, au 2e celles des tickets et les verdicts des revues, au 3e les colonnes du Kanban des fils, au -1 les états des pompiers), puis « Comment lire le plan » (qui, où, les états, les enveloppes au RDC ; les postes et les moments aux étages) et toutes les touches. Les postes se tirent de la liste des postes que l'étage dessine, chacun avec sa phrase : un poste ajouté ou renommé y paraît de lui-même. Les scènes à jouer ont leur panneau, 🎬 Scènes (touche S, voir la [galerie](05-rejouer.md#les-scènes-du-bureau)).
 
-| Au RDC | Au 2e, l'onglet Postes |
+| Au RDC | Au 2e |
 | --- | --- |
 | ![Légende « Comment lire le plan » au RDC](../img/legende.png) | ![Les postes de la rédaction et les étapes d'une revue](../img/legende-etage.png) |
 
 ## Détails
 
-- Chaque agent porte une icône et son métier à côté de son prénom (« 🔎 Dwight · Reviewer de PR », « 🚨 Creed · Erreurs prod ») : sur le plan, dans Qui fait quoi, dans le panneau et sur sa fiche. L'icône est devinée depuis le nom du workflow (🔎 revue, 📰 veille, ⚡ performance, 🚨 erreurs, 🧪 tests, 🚀 MEP, 🧳 migration…). Un agent cron au repos ajoute l'heure de son prochain passage, à l'heure du bureau : « ⏰ 12h », « ⏰ demain 8h20 », « ⏰ lundi 9h30 » (rien quand il travaille) ; dans le panneau, elle s'affiche sous son état. En mode TV, seul le métier s'affiche.
+- Chaque agent porte une icône et son métier à côté de son prénom (« 🔎 Dwight · Reviewer de PR », « 🚨 Creed · Erreurs prod ») : sur le plan, dans l'Équipe et Qui fait quoi, et sur sa fiche. L'icône est devinée depuis le nom du workflow (🔎 revue, 📰 veille, ⚡ performance, 🚨 erreurs, 🧪 tests, 🚀 MEP, 🧳 migration…). Un agent cron au repos ajoute l'heure de son prochain passage, à l'heure du bureau : « ⏰ 12h », « ⏰ demain 8h20 », « ⏰ lundi 9h30 » (rien quand il travaille) ; dans l'Équipe, elle s'affiche sous son état. En mode TV, seul le métier s'affiche.
 
 ![Les agents et leur métier](../img/etiquettes-agents.png)
 - Clic sur un personnage : sa fiche (voir [Fiches](07-fiches.md)). Survol : son nom et ce qu'il fait.
 - La lumière suit le soleil au bureau : fenêtres, crépuscule, voile de nuit qui s'ouvre autour de chaque personnage, lampes des bureaux occupés.
 - Quand un run en lance un autre, une enveloppe passe d'un agent à l'autre (sous-run, déclenchement, validation, discussion).
-- Le panneau liste tout le monde en tuiles de plateau, comme l'appli de poche : le mur, le personnage, le nom en étiquette noire et son état penché en coin (Au travail, T'attend, En panne…). Deux colonnes, quatre quand le panneau passe sous le plan ; une tuile prend toujours une seule case. Le champ « Chercher quelqu'un… » filtre par nom ou rôle, sans accents ni majuscules. Les onglets (Tous, Équipe, Agents, Visiteurs) mettent une famille en avant sur le plan, avec ses noms. Un agent au repos n'y montre que son icône et son prénom ; son métier et l'heure de son prochain passage s'affichent au survol, ou dès qu'il travaille.
-- Chaque étage, RDC compris, a son titre en haut à gauche du plan (« RDC · OPEN SPACE », « 1ER · ATELIER »…). En rejeu, un liseré ambre entoure le plan et « ⏪ Rejeu 11:00 » s'affiche au bout des onglets d'étage.
-- En bas du panneau, « Et aussi » liste les invités du moment (Yoda, Gandalf, un invité de passage…), tant qu'ils sont dans le bureau, et le canard, avec ce qu'il fait (« se promène · cafétéria », « attend ta réponse »). Survol : il ressort sur le plan. Clic : sa fiche. Ce groupe n'apparaît que dans la vue « Tous ».
+- 👥 L'équipe (touche Q) montre tout le monde en tuiles de plateau, comme l'appli de poche : le personnage, le nom et son état penché en coin (Au travail, T'attend, En panne…). Les familles (Tous, Équipe, ⚙ Agents, 💬 Visiteurs) mettent un groupe en avant sur le plan, avec ses noms ; les onglets d'état (Au travail, T'attend, En panne, En réunion, Absents) filtrent, avec leurs comptes. Un clic ouvre la fiche.
+- Chaque étage, RDC compris, a son titre en haut à gauche du plan (« RDC · OPEN SPACE », « 1ER · ATELIER »…). En rejeu, un liseré ambre entoure le plan et le point à côté de l'heure, en haut, passe à l'ambre.
+- Dans l'Équipe, après les collègues et les agents : les visiteurs du jour (Yoda, Gandalf, un invité de passage…), puis « Le bureau » : l'Œil, le Balrog, le Nazgûl, le canard (avec ce qu'il fait : « se promène · cafétéria », « attend ta réponse »), les services, le courrier, les post-it des crons, la fiche de paie, le plateau TV, l'employé du sprint, le Support. Clic : sa fiche. Ces groupes n'apparaissent que dans la vue « Tous ».
 
-![« Et aussi » : un invité de passage et le canard](../img/panneau-et-aussi.png)
-- Le plan prend toute la largeur de l'écran, sans dépasser sa hauteur. Les étages suivent la même règle que le RDC et replient le panneau de droite : un agent y est au moins aussi grand qu'au RDC, à toutes les tailles d'écran (à 1440 × 900 : ×0,79 au RDC, ×0,88 aux étages).
-- « Replier › » en haut du panneau le réduit à une bande : le plan prend presque toute la largeur (×1 sur un écran de 1440 px au lieu de ×0,8). Un clic sur un personnage le rouvre.
-- Au clavier : la première tabulation propose « Aller au plan », « Aller au fil » et « Aller au panneau ». Tab jusqu'à la liste de l'équipe, flèches pour passer d'une personne à l'autre (elle ressort sur le plan), Entrée pour ouvrir sa fiche ; Entrée ou Espace sur un titre de groupe (« L'équipe », « Qui fait quoi »…) le replie ou le déplie.
-
-![Panneau replié : le plan prend la place](../img/panneau-replie.png)
+![« Le bureau » dans l'Équipe : les objets et le canard](../img/panneau-et-aussi.png)
+- Le plan prend tout l'écran, aux étages comme au RDC ; les fenêtres se posent par-dessus.
+- Au clavier : une lettre par panneau (F, E, K, Q, H, O, R, S, / ; la liste dans l'Aide), Échap pour revenir en arrière ou ouvrir le menu, ↑ ↓ et Entrée dans le menu.
 - Les bulles des tickets affichent depuis combien de jours le ticket est dans sa colonne (« 📗 7685 · en revue · 6 j »).
 - Sur les bureaux, des piles montrent le travail de chacun (survol : le détail ; clic : la fiche de la personne, qui liste ses tickets) :
   - devant chaque collègue, sous son écran, une barre par ticket ouvert (5 au plus), de la couleur de son statut : vert en cours, bleu en revue, violet en test, bleu-vert à déployer, gris à faire ;

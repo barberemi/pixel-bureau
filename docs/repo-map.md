@@ -19,9 +19,11 @@ pixel-bureau/
 │   ├── *bilan.html            # pages Kronn à part (templates.SIDE_PAGES) : chaîne, Support, rédaction, retours, revue, rejeu (rejeu-bilan.html)
 │   └── src/
 │       ├── NN-*.js            # 00 config, 10 plan, 20 sprites, 30-39 données/états/scènes/canard, 40-47 dessin,
-│       │                      # 50-65 panneau/actions/fiches/éditeur, 69-72 récap/fil/Qui fait quoi, 75-76 TV, 80 souris, 90 boucle
+│       │                      # 50-65 panneau/actions/fiches/éditeur, 69-72 récap/fil/Qui fait quoi, 75-76 TV, 80 souris,
+│       │                      # 85 le HUD (l'écran par défaut), 86-hud-* ses panneaux, 90 boucle
 │       ├── styles.css         # feuille de style principale
 │       ├── pixel.css          # habillage pixel commun à tous les thèmes
+│       ├── hud.css, hud-*.css # le HUD et une feuille par panneau, après styles.css
 │       └── theme-*.css        # thème (couleurs seulement) : darkmode ; les autres viennent du pack d'équipe
 ├── workflows/                 # scripts Python des étapes Exec des crons Kronn
 │   ├── _lecteurs.py           # « Ce qu'il fait » : lecteurs des journaux d'agents, recopié dans les seuls relevés qui l'importent
@@ -64,6 +66,7 @@ Sources : [src: file: guide/developpement.md:5] [src: file: .gitignore:2].
 | `poche/` (`app.js`, `index.html`) · `workflows/poche.py` + `workflows/_poche.py` | Bureau de poche : l'appli du téléphone (GitHub Pages, `.github/workflows/poche.yml`, hors de la page Kronn) et son cron « Le Bureau · poche » qui parle par ntfy (commandes signées HMAC, vérifiées par `_poche.verify` ; état, catalogue, journal du jour par `_poche.journal`, récap du soir) ; têtes par `tools/poche_avatars.py`, icône de chacun par `tools/poche_icone.py` (Python pur, appelé par `tools/templates.py`) [src: file: workflows/poche.py:1] [src: file: poche/app.js:1] |
 | `page/office_template.html` | Squelette HTML de la page et blocs `kronn-action` des boutons [src: file: guide/developpement.md:7] |
 | `page/src/00-config.js` / `page/src/90-boot.js` | Premier script (plan embarqué `__LAYOUT__`, `readLayout`) et dernier (boucle `loop` et démarrage) [src: file: page/src/00-config.js:1] [src: file: page/src/90-boot.js:1] |
+| `page/src/85-hud.js` + `page/src/86-hud-*.js` | Le HUD, l'écran de la page : le plan en plein écran, barre du haut, carte des étages, barre d'actions, notifications, tiroir (le vrai `#side` déplacé), menu pause ; chaque panneau s'enregistre par `immB.register` (fil, étages, Kanban, équipe, temps, récap, scènes, Œil, recherche, thème). Il cache le reste de la page classique (`hud.css`), dont il réutilise des morceaux (`#side`, `#who`, le Mur) ; `?hud=0` rend la page classique, pour le dépannage seulement : les captures (`tools/shots.py`), la régression visuelle et le smoke prennent le HUD [src: file: page/src/85-hud.js:1] [src: file: tools/shots.py:705] |
 | `page/src/00-prefs.js` | Préférences du navigateur (`pref`, `prefStr`, `setPref`, `dropPref`, clé `bureau:<k>`) : le seul accès à `localStorage` (#16) [src: file: page/src/00-prefs.js:1] |
 | `bureau.config.json` | Config propre à chaque installation (non versionnée, créée par `tools/install.py`) ; copie de test dans `tests/fixtures/bureau.config.json` [src: file: .gitignore:1] |
 | `workflows/templates/*.json` + `tools/templates.py` | Source des workflows Kronn et leur rendu (`@@…@@` remplacés), `check` et `export` [src: file: tools/templates.py:3] |
