@@ -75,6 +75,20 @@ class CveTest(unittest.TestCase):
         text = json.dumps(templates.load_templates()["cve"], ensure_ascii=False)
         self.assertNotRegex(text, r"customfield_\d+|/Users/|/home/")  # aucune valeur d'installation dans le modèle
 
+    def test_team_pack_setting_creates_the_cron_and_the_config_overrides_it(self):
+        """Le réglage cve vient du pack (settings.json, comme traductions) : sans lui dans la config, le cron est créé
+        quand même ; la config surcharge clé à clé."""
+        import shutil
+        tmp = tempfile.mkdtemp()
+        pack = os.path.join(tmp, "pack")
+        shutil.copytree(os.path.join(ROOT, "tests", "fixtures", "pack-exemple"), pack)
+        Path(pack, "settings.json").write_text(json.dumps({"cve": {"repo": "vance/frigo", "labels": ["PHP"], "composant": "frigo"}}))
+        c = {k: v for k, v in cfg(team=pack).items() if k != "cve"}
+        self.assertEqual(templates.assemble.merged(c)["cve"]["labels"], ["PHP"])
+        self.assertFalse(templates.skipped("cve", c))
+        self.assertEqual(templates.assemble.merged({**c, "cve": {"labels": ["X"]}})["cve"], {"repo": "vance/frigo", "labels": ["X"], "composant": "frigo"})
+        shutil.rmtree(tmp)
+
     def test_titles_and_branch_follow_the_team_examples(self):
         cve, e = self.cve, etat()
         self.assertEqual(cve.titre_ticket(e), "[Security] frigo Composer – Update guzzlehttp/guzzle to 7.19.1 – The advisory of 17/12/2026 "
