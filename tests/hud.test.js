@@ -231,3 +231,26 @@ test('la barre de l\'heure : centrée, sinon décalée à 12 px de la fiche et d
   assert.match(css, /body\.hud-tight\.immb \.hb-toib small,body\.hud-tight\.immb \.hb-chip\.mep \.u,body\.hud-tight\.immb \.hb-top \.hb-fln\{display:none\}/);
   assert.doesNotMatch(css, /\.hb-chip(:hover|\.ko) b\{color:#000\}/, 'au survol, le chiffre suit le texte (lisible en Newsroom)');
 });
+
+test('⌘K (ou Ctrl+K) ouvre la palette Chercher du HUD, comme /, pas la fenêtre classique', () => {
+  const {p, J} = page();
+  p.run(`var keyM = (k, m) => { const e = {key: k, metaKey: m === 'meta', ctrlKey: m === 'ctrl', target: {closest: () => null}, defaultPrevented: false, preventDefault(){}, stopImmediatePropagation(){ e.stopped = true; }}; hudKey(e); return e.stopped === true; };
+    KM_OPEN = null; LOUPE.cur = null; HYPER = null; TV = false; document.querySelector = () => null; immB.register('recherche', {render(){}});`);
+  assert.equal(J(`keyM('k', 'meta')`), true, 'la fenêtre classique (64-search.js) ne reçoit pas la touche');
+  assert.equal(J('HUD.panel'), 'recherche');
+  p.run(`hudClose(); keyM('K', 'ctrl');`);
+  assert.equal(J('HUD.panel'), 'recherche');
+});
+
+test('en rejeu à un étage, l\'heure du relevé des valeurs ⏱ est à côté de l\'heure ; rien en direct ni au RDC', () => {
+  const {p, J} = page();
+  p.run(`T = DAY0 + 6 * 36e5; FLOOR = 1;`);
+  const h = J('floorReleve()');
+  assert.ok(h, 'la démo du 1er a un relevé');
+  assert.match(J('hudTop()'), new RegExp('⏱ = relevé de ' + h));
+  assert.match(J('tpHtml()'), new RegExp('⏱ = relevé de ' + h), 'la barre du temps le dit aussi');
+  p.run(`FLOOR = 0;`);
+  assert.doesNotMatch(J('hudTop()'), /relevé de/);
+  p.run(`FLOOR = 1; setMode('live');`);
+  assert.doesNotMatch(J('hudTop()'), /relevé de/);
+});

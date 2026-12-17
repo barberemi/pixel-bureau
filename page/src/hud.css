@@ -122,6 +122,7 @@ body:not(.immb) .hb,body:not(.immb) .hb-col,body:not(.immb) .hb-pause{display:no
 .hb-top .rec{width:10px;height:10px;background:var(--err);border:2px solid #000}
 .hb-top .rec.rp{background:var(--warn)}
 .hb-fln{color:var(--muted)}
+.hb-rel{font:400 10px/1 'BureauLabel',var(--font-mono);color:var(--warn);white-space:nowrap}
 .hb-fln.hb-btn:hover{color:var(--warn)}
 .hb-sb{display:inline-flex;align-items:center;gap:6px;font:400 10px/1 'BureauLabel',var(--font-mono);text-transform:uppercase;background:var(--hud-2);border:2px solid #000;box-shadow:2px 2px 0 #000;color:var(--ink);padding:5px 7px}
 .hb-sb:hover{background:var(--warn);color:var(--on-warn,#000)}
@@ -244,6 +245,7 @@ body.immb:not(.tv) .demo-ban{top:72px;z-index:21}
 }
 /* à l'étroit (hudTopFit, 85-hud.js) : les détails partent pour que la barre de l'heure tienne entre ses voisins */
 body.hud-tight.immb .hb-toib small,body.hud-tight.immb .hb-chip.mep .u,body.hud-tight.immb .hb-top .hb-fln{display:none}
+body.hud-tight.immb .hb-top .hb-rel{display:none} /* la barre du temps le dit aussi */
 
 /* mode TV (body.tv) : l'écran mural reste celui de 75-tv.js (son bouton Quitter ou T rend le HUD) */
 
@@ -258,7 +260,7 @@ body.hud-tight.immb .hb-toib small,body.hud-tight.immb .hb-chip.mep .u,body.hud-
   .hb-col.r{left:8px;right:8px;top:auto;bottom:152px;width:auto;align-items:stretch;gap:8px}
   .hb-col.r .hb-w.map{display:none}
   .hb-w.feed .hb-t.fade{display:none}
-  .hb-top{top:auto;bottom:84px;left:8px;transform:none;padding:3px 6px 3px 10px;gap:6px}.hb-top .clk{font-size:16px}.hb-top .hb-fln{display:none}.hb-fr .t{display:none}
+  .hb-top{top:auto;bottom:84px;left:8px;transform:none;padding:3px 6px 3px 10px;gap:6px}.hb-top .clk{font-size:16px}.hb-top .hb-fln,.hb-top .hb-rel{display:none}.hb-fr .t{display:none}
   body.immb:not(.tv) .demo-ban{top:112px;max-width:calc(100vw - 16px)} /* sous la fiche compacte */
   .hb-hot{left:8px;right:8px;transform:none;bottom:8px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:6px}
   .hb-k{min-width:0;padding:6px 2px}.hb-k kbd{display:none}

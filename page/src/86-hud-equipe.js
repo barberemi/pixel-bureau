@@ -40,16 +40,20 @@ function heqTile(c,team){
 }
 const heqOtile=x=>hudBtn('heq-c'+(x.bg?' '+x.bg:'')+(heqObjSt(x)==='abs'?' abs':''),(x.tag?sceneTagHtml(x.tag):'')+`<span class="pf" data-heqcv="${esc(x.k)}">${x.ico||''}</span><span class="nm">${esc(x.n)}</span><span class="rl">${esc(x.r)}</span>`,`data-heq="${esc(x.k)}" title="Sa fiche"`);
 function heqBar(counts){
-  const seg=(k,v,l)=>hudBtn(HEQ[k]===v?'on':'',l,`data-heqo="${k}:${v==null?'':v}" aria-pressed="${HEQ[k]===v}"`);
+  const seg=(k,v,l,on=HEQ[k]===v)=>hudBtn(on?'on':'',l,`data-heqo="${k}:${v==null?'':v}" aria-pressed="${on}"`);
+  const fam0=HEQ.fam&&HEQ.fam.split(':')[0], fseg=(v,l)=>seg('fam',v,l,v==null?!HEQ.fam:fam0===v); // une famille d'agents garde « Agents » allumé
   return `<div class="heq-bar"><div class="heq-seg">${seg('view','tiles','🎴 Tuiles')}${seg('view','who','📋 Qui fait quoi')}</div>`+
-    (HEQ.view==='tiles'?`<div class="heq-seg">${seg('fam',null,'Tous')}${seg('fam','team','Équipe')}${seg('fam','wf','⚙ Agents')}${seg('fam','vis','💬 Visiteurs')}</div>`+
+    (HEQ.view==='tiles'?`<div class="heq-seg">${fseg(null,'Tous')}${fseg('team','Équipe')}${fseg('wf','⚙ Agents')}${fseg('vis','💬 Visiteurs')}</div>`+
+      (fam0==='wf'?`<div class="heq-seg heq-af" role="group" aria-label="Famille d'agents">${seg('fam','wf','Tous les agents')}`+ // les familles d'agents (32-familles.js), comme l'ancien panneau
+        AFAM_ORDER.map(k=>seg('fam','wf:'+k,`<i style="background:${AFAM[k].c}"></i>${AFAM[k].ico} ${AFAM[k].t}`)).join('')+'</div>':'')+
       `<div class="heq-tabs">${HEQ_TABS.map(([v,l,c])=>hudBtn('heq-tab'+(HEQ.st===v?' on':'')+(v&&!counts[v]?' z':''),`<i></i>${l}<b>${v?counts[v]||0:counts.all}</b>`,
         `style="--c:${c}" data-heqo="st:${v==null?'':v}" aria-pressed="${HEQ.st===v}"`)).join('')}</div>`:'')+'</div>';
 }
 // la vue Tuiles : renvoie {html, objs} (objs : les objets dont la toile se pose après coup)
 function heqTilesHtml(){
   const P=chars.filter(c=>c.person), A=chars.filter(c=>!c.person&&!c.visitor&&c.wf&&c.wf.length), V=chars.filter(c=>c.visitor&&!c.guest), B=heqObjects();
-  const fam=[['team','L\'équipe',P,''],['wf','Les agents',A,' heq-ag'],['vis','Les visiteurs du jour',V,'']].filter(g=>!HEQ.fam||g[0]===HEQ.fam);
+  const [fam0,sub]=(HEQ.fam||'').split(':'), A1=sub?A.filter(c=>famKind(c)===sub):A; // « wf:page » : une seule famille d'agents
+  const fam=[['team','L\'équipe',P,''],['wf',sub&&AFAM[sub]?AFAM[sub].t:'Les agents',A1,' heq-ag'],['vis','Les visiteurs du jour',V,'']].filter(g=>!fam0||g[0]===fam0);
   const pool=[...fam.flatMap(g=>g[2].map(heqSt)),...(HEQ.fam?[]:B.map(heqObjSt))], counts={all:pool.length};
   for(const s of pool)if(s)counts[s]=(counts[s]||0)+1;
   const keep=s=>!HEQ.st||s===HEQ.st;
@@ -88,7 +92,7 @@ function heqFill(body){
 }
 function heqClick(e,body){
   const o=e.target.closest('[data-heqo]');
-  if(o){const [k,v]=o.dataset.heqo.split(':');HEQ[k]=v||null;if(k==='view'){HEQ.view=v||'tiles';setPref('immb:equipe',HEQ.view);}
+  if(o){const d=o.dataset.heqo, i=d.indexOf(':'), k=d.slice(0,i), v=d.slice(i+1);HEQ[k]=v||null;if(k==='view'){HEQ.view=v||'tiles';setPref('immb:equipe',HEQ.view);}
     if(k==='fam'){FILTER=HEQ.fam;if(!TV)NAMES=HEQ.fam?'all':'hover';} // comme le panneau de la page : la famille en avant sur le plan, avec ses noms
     heqFill(body);return;}
   const f=e.target.closest('[data-heq]');if(f){e.stopPropagation();const k=f.dataset.heq;immB.close();immB.fiche(k);}

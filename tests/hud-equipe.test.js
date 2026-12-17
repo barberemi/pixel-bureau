@@ -85,3 +85,19 @@ test('équipe : la tuile de l\'Œil montre le haut de sa tour (oeFace), pas l\'�
   p.run(`var S = OEIR; OEIR = null; var none = heqOeil(); OEIR = S;`);
   assert.equal(J('none'), null);
 });
+
+test('équipe : « ⚙ Agents » propose les familles d\'agents ; une famille ne garde que ses agents, en avant sur le plan', () => {
+  const {p, J} = page();
+  p.run('HUD.panels.equipe.render(__body)');
+  assert.doesNotMatch(J('__body.innerHTML'), /Au quotidien/, 'pas de familles d\'agents tant que « Agents » n\'est pas choisi');
+  p.run(`heqClick(__ev(['[data-heqo]', {heqo: 'fam:wf'}]), __body)`);
+  const h = J('__body.innerHTML');
+  for (const k of J('AFAM_ORDER')) assert.ok(h.includes(`data-heqo="fam:wf:${k}"`), k);
+  const kinds = J(`[...new Set(chars.filter(c => !c.person && !c.visitor && c.wf && c.wf.length).map(famKind))]`);
+  assert.ok(kinds.length, 'la démo a des agents');
+  const k = kinds[0], want = J(`chars.filter(c => !c.person && !c.visitor && c.wf && c.wf.length && famKind(c) === ${JSON.stringify(k)}).map(c => c.key)`);
+  p.run(`heqClick(__ev(['[data-heqo]', {heqo: 'fam:wf:${k}'}]), __body)`);
+  assert.deepEqual(J('[HEQ.fam, FILTER]'), ['wf:' + k, 'wf:' + k]);
+  assert.deepEqual(keys(J).sort(), want.sort());
+  assert.match(J('__body.innerHTML'), /aria-pressed="true">⚙ Agents/, '« Agents » reste allumé');
+});

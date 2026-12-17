@@ -7,7 +7,7 @@ Un ticket, une PR, un ticket d'un étage, un collègue, un agent, une de tes pag
 ## L'ouvrir
 
 - **🔍 Chercher**, dans la barre du haut.
-- Au clavier, n'importe où : **/**. (⌘K, ou Ctrl+K hors Mac, ouvre l'ancienne fenêtre de recherche, mêmes résultats.)
+- Au clavier, n'importe où : **/**, ou ⌘K (Ctrl+K hors Mac).
 - Pas en mode TV : l'écran d'open space ne se pilote pas au clavier.
 
 Une seule fenêtre à la fois : Chercher ferme le panneau ouvert, et un panneau ou le menu ferment Chercher. Sans rien taper, la palette propose « Aller à un étage » et tes derniers résultats ouverts.

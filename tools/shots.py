@@ -114,13 +114,13 @@ SHOTS = {
     # agents mis en avant (« Sur le plan » : agents) : icône, prénom et métier de chacun
     "etiquettes-agents": (1400, 1000, AT(11) + "FILTER='wf';NAMES='all';renderSide();", "#cv", 1.5),
     # familles d'agents (32-familles.js) : deux pages de l'écran remplies par un cron de la démo (pages), un workflow sans
-    # agent (autres), le panneau en trois sous-groupes
+    # agent (autres) ; dans l'Équipe, « ⚙ Agents » puis la famille « Pages » (ses agents seuls, en avant sur le plan)
     "familles-agents": (1440, 1000, AT(11) + DEMO_PAGES + "const FA=chars.filter(c=>!c.person&&!c.visitor&&!c.temp&&c.runs.length);"
                         "FA.filter(c=>cronsOf(c).length).slice(0,3).forEach((c,i)=>{BOSS_PAGES[i].feeds=[{wf:c.runs[0].wf,trigger:'cron'}];});BOSS_PAGES[3].feeds=[{wf:'feedf00d-demo',trigger:'cron'}];"
                         "const FD=JSON.parse(JSON.stringify(DATA)),FT=new Date(T-6e4).toISOString();"
                         "FD.runs.push({wf:'feedf00d-demo',wf_name:'Stock de papier · refresh (page)',run:'r-fa1',status:'Running',start:FT,end:null,steps:[]},"
                         "{wf:'0ddba11-demo',wf_name:'Inventaire du mois',run:'r-fa2',status:'Success',start:FT,end:FT,steps:[]});"
-                        "setData(FD,true);HEQ.view='tiles';HEQ.fam=null;HEQ.st=null;immB.open('equipe');document.querySelector('[data-heqo=\"fam:wf\"]').click();", "#immb-panel"),
+                        "setData(FD,true);HEQ.view='tiles';HEQ.fam=null;HEQ.st=null;immB.open('equipe');document.querySelector('[data-heqo=\"fam:wf\"]').click();document.querySelector('[data-heqo=\"fam:wf:page\"]').click();", "#immb-panel"),
     # ticket réouvert à 10h50 : face-à-face de Pam avec Karen (testeuse) et le mage, devant le bureau du boss
     "reopen-testeur": (1400, 1000, AT(10 + 51 / 60), "#cv", 1.5),
     # mise en prod d'Andy finie à 10h42 : le sage le félicite sur la scène du plateau TV, Michael au sax
@@ -349,7 +349,7 @@ SHOTS = {
                               "etape:'orchestrateur_plan',act:{cat:'Execute',n:18,at:new Date(T-12e3).toISOString()}});setFloor(1);", None),
     "atelier-calme": (1600, 1100, AT(11) + "ATELIER={...ATELIER,rooms:ATELIER.rooms.slice(0,2),queue:[],pannes:[]};setFloor(1);", None),
     # le 1er en rejeu à 9 h 15 (audit produit F8) : les tableaux noirs à l'heure du curseur, le tour et les jetons de la
-    # rédaction du relevé en ⏱ grisés, la légende « ⏱ = relevé de 11:00 » au bout de la pastille du rejeu
+    # rédaction du relevé en ⏱ grisés, la légende « ⏱ = relevé de 11:00 » à côté de l'heure, en haut (85-hud.js, hudReleve)
     "atelier-rejeu": (1600, 1100, AT(9.25) + "setFloor(1);", None),
     # « 👁 Ce qu'il fait » (66-fait.js) : la fiche de l'agent du Code (bureau 3, lu par le lecteur Claude Code), celle de la
     # Sécurité qui a fini (son rapport), le bureau 2 aux contrôles (un sous-agent par poste) ; au 3e la correction, au 2e

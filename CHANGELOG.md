@@ -56,6 +56,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Le HUD retrouve trois choses de la page classique** : ⌘K (Ctrl+K) ouvre la palette Chercher, comme / ; en rejeu à un étage, « ⏱ = relevé de 11:00 » à côté de l'heure et dans la barre du temps, plus seulement en mode TV ; dans l'Équipe, « ⚙ Agents » propose ses familles (🧰 Au quotidien, 📺 Pages, 🛰 Autres), chacune seule en avant sur le plan.
+
 - **Les scènes de la galerie vont au bout** : une publication arrivée pendant la démonstration (le cron live, chaque minute) l'arrêtait net, si bien que le Balrog (36 s) était souvent coupé ou semblait ne jamais se lancer ; les données attendent maintenant la fin de la scène.
 - **Noël en pixel art partout** : le sapin LPC au 1er, un sucre d'orge (et non plus une citrouille) au bout des îlots du RDC, la fontaine du 2e sortie du ruban de l'entrepôt.
 - **Pixel Noël : « IL RECULE ! » et « K.O. ! LA HOTTE S'OUVRE » s'affichaient dès le début des phases 1 et 3 du Père Noël** (même famille de régression : le texte de victoire était le « else » du bouton MEP de la phase 2).
