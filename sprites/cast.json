@@ -108,7 +108,17 @@
   "shirt": "#f2d14b",
   "legs": "pants",
   "legs_color": "#355a8a"
+ }, "hank": {
+  "sex": "male",
+  "skin": "dark",
+  "hair": "buzzcut",
+  "hair_color": "#b9b5ad",
+  "torso": "longsleeve/formal",
+  "shirt": "#8fb3dc",
+  "legs": "formal",
+  "legs_color": "#23304a"
  },
+
  "ryan": {
   "sex": "male",
   "skin": "pale",

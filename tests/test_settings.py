@@ -17,6 +17,14 @@ DWIGHT = {"key": "dwight", "name": "Dwight", "role": "Reviewer de PR", "wf": ["a
 
 
 class SettingsTest(unittest.TestCase):
+    def test_every_default_casting_character_has_a_drawing(self):
+        """Un personnage du casting par défaut (team/agents.json) a son dessin : sa recette LPC dans sprites/cast.json (ou
+        un sprite commun), à son nom ou à celui de son champ sprite. Sans elle, il ne s'affiche pas (Hank, 2026-12-17)."""
+        cast = json.loads(Path(ROOT, "sprites", "cast.json").read_text())
+        common = json.loads(Path(ROOT, "sprites", "common.json").read_text())
+        agents = json.loads(Path(ROOT, "team", "agents.json").read_text())["agents"]
+        self.assertEqual([a["key"] for a in agents if (a.get("sprite") or a["key"]) not in cast and (a.get("sprite") or a["key"]) not in common], [])
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.pack = os.path.join(self.tmp, "bureau-vance")
