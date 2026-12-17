@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import templates  # noqa: E402
 
 BASE = json.loads(Path(os.path.join(ROOT, "tests", "fixtures", "bureau.config.json")).read_text())
-REGLAGE = {"repo": "vance/frigo", "labels": ["PHP", "security"], "composant": "frigo", "epic": "[RUN] {annee}",
+REGLAGE = {"repo": "vance/frigo", "labels": ["PHP", "security"], "composant": "frigo", "epic": "Maintenance {annee}",
            "champs": {"customfield_300": {"value": "Tech"}}}
 
 
@@ -92,7 +92,7 @@ class CveTest(unittest.TestCase):
     def test_titles_and_branch_follow_the_team_examples(self):
         cve, e = self.cve, etat()
         self.assertEqual(cve.titre_ticket(e), "[Security] frigo Composer – Update guzzlehttp/guzzle to 7.19.1 – The advisory of 17/12/2026 "
-                                              "is fixed and the Prevent CVE job is green again")
+                                              "is fixed and the Composer audit job is green again")
         self.assertEqual(cve.titre_pr(e, "DM-12"), "fix(Deps):DM-12 bump guzzlehttp/guzzle to 7.19.1 for the 2026-12-17 security advisory")
         self.assertEqual(cve.branche(e, "DM-12"), "fix/DM-12-bump-guzzle-7.19.1")
         # toutes les failles du relevé dans un seul ticket et une seule PR
@@ -111,7 +111,7 @@ class CveTest(unittest.TestCase):
         cve = self.cve
         self.cve.garde("r1", etat())
         sprints = {"values": [{"id": 5, "name": "26-50", "state": "closed"}, {"id": 6, "name": "26-51", "state": "active"}]}
-        epics = {"issues": [{"key": "DM-1", "fields": {"summary": "[RUN] 2025"}}, {"key": "DM-2", "fields": {"summary": "[RUN] 2026"}}]}
+        epics = {"issues": [{"key": "DM-1", "fields": {"summary": "Maintenance 2025"}}, {"key": "DM-2", "fields": {"summary": "Maintenance 2026"}}]}
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cve.cmd_champs("r1", json.dumps(sprints), json.dumps(epics), json.dumps({"accountId": "moi-123"}))
@@ -151,6 +151,29 @@ class CveTest(unittest.TestCase):
         self.assertTrue(autre.startswith("🟠"))
         self.assertIn("PR de sécurité encore ouverte : #7", autre)
         self.assertIn("1 hors famille", autre)
+
+    def test_team_wording_comes_from_the_setting(self):
+        """Nom du job CI, recette et commandes de la CI : génériques par défaut, ceux de l'équipe par le réglage."""
+        cve, e = self.cve, etat()
+        body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
+        self.assertIn("« Composer audit »", body)
+        self.assertNotIn("→ en CI", body)  # aucune commande réglée : pas de ligne
+        self.assertIn("quand on ouvre les pages principales du site", desc)
+        with mock.patch.dict(cve.CFG, {"cve": {**REGLAGE, "job": "Prevent CVE / PHP", "parcours": "la home et un article",
+                                               "verifs": ["make test", "make lint"]}}):
+            body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
+            self.assertIn("and the Prevent CVE / PHP job is green again", cve.titre_ticket(e))
+        self.assertIn("1. Le check « Prevent CVE / PHP » passe au vert.", body)
+        self.assertIn("- [ ] `make test` · `make lint` → en CI (label `ci-test`).", body)
+        self.assertIn("quand on ouvre la home et un article, alors", desc)
+        self.assertIn("le job « Prevent CVE / PHP » bloque toutes les PR", desc)
+
+    def test_hank_embodies_the_cron(self):
+        """Hank (casting par défaut, clé model cve) est rattaché au cron, rangé sous workflows et non sous models."""
+        c = cfg(workflows={"cve": "abcd1234-0000-4000-8000-000000000000"}, agents=[])
+        hank = [a for a in templates.assemble.merged(c)["agents"] if a.get("key") == "hank"]
+        self.assertEqual([(a["name"], a["wf"]) for a in hank], [("Hank", ["abcd1234"])])
+        self.assertFalse([a for a in templates.assemble.merged(cfg(agents=[]))["agents"] if a.get("key") == "hank"])  # sans le cron
 
     def test_pr_body_points_to_the_ticket_and_the_advisories(self):
         body = self.cve.corps_pr(etat(), "DM-12")

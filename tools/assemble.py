@@ -439,6 +439,8 @@ def defaults(cfg):
 # ids de workflows). La config peut surcharger chacun ; elle seule rattache un personnage à ses workflows (agents[].wf).
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
             "rejeu", "traductions", "cve")
+# crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
+CRON_MODELS = ("cve",)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
 
 
@@ -549,7 +551,8 @@ def merged(cfg):
         # l'installateur (models), sauf si la config le rattache déjà ou qu'un autre agent a déjà ce workflow ; aussi un
         # bouton des fiches (« rebase », « env » : le workflow du Bureau ou le tien, action_ids), que l'installateur ne
         # propose jamais comme agent
-        bound, models = {a.get("key") for a in out["agents"]}, {**action_ids(cfg), **(cfg.get("models") or {})}
+        bound, models = {a.get("key") for a in out["agents"]}, {**action_ids(cfg), **(cfg.get("models") or {}),
+                                                                **{k: w for k, w in (cfg.get("workflows") or {}).items() if k in CRON_MODELS}}
         used = {str(w)[:8] for a in out["agents"] for w in a.get("wf") or []}
         for a in casting:
             want = [a["model"]] if isinstance(a.get("model"), str) else a.get("model") or []

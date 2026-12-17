@@ -102,7 +102,7 @@
     "step_type": {
      "type": "ApiCall"
     },
-    "description": "Les épics ouverts du projet : le parent est celui dont le résumé est exactement cve.epic pour l'année (« [RUN] 2027 »), jamais un id en dur.",
+    "description": "Les épics ouverts du projet : le parent est celui dont le résumé est exactement cve.epic pour l'année (« Maintenance 2027 »), jamais un id en dur.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {

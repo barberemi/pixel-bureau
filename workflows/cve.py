@@ -20,9 +20,12 @@ jamais ta copie à toi.
 Réglage cve (pack ou config) :
   {"repo": "owner/depot" (défaut : github.repo), "base": "main", "dossier": "application" (où sont composer.json et .lock),
    "heure": 9, "composer": "2.11", "type": "Story", "points": 1, "labels": ["security"], "composant": "",
-   "epic": "[RUN] {annee}" (résumé exact de l'épic parent de l'année, cherché dans Jira ; vide : sans parent),
+   "epic": "Maintenance {annee}" (résumé exact de l'épic parent de l'année, cherché dans Jira ; vide : sans parent),
    "priorite": "" (vide : celle par défaut de Jira), "champs": {} (autres champs de création, tels quels),
-   "pr_labels": ["ci-test", "skip-auto-review"]}
+   "pr_labels": ["ci-test", "skip-auto-review"],
+   "job": "Composer audit" (le nom du job CI qui bloque, cité dans le ticket et la PR),
+   "parcours": "les pages principales du site" (la recette sur l'env de branche),
+   "verifs": [] (commandes de la CI citées dans la validation de la PR, ex. ["make test"])}
 Codes de sortie (signaux exit_N de Kronn) : 2 réglage absent, 3 rien à faire (aucun avis, autre passage du cron),
 4 Docker ou Composer en échec, 5 git ou gh en échec.
 """
@@ -55,6 +58,9 @@ def reglage():
     r.setdefault("labels", ["security"])
     r.setdefault("epic", "")
     r.setdefault("pr_labels", ["ci-test", "skip-auto-review"])
+    r.setdefault("job", "Composer audit")
+    r.setdefault("parcours", "les pages principales du site")
+    r.setdefault("verifs", [])
     return r
 
 
@@ -201,7 +207,7 @@ def titre_ticket(e):
     c = cibles(e)
     quoi = f"Update {c[0][0]} to {c[0][2]}" if len(c) == 1 else f"Update {len(c)} packages ({', '.join(p for p, _, _ in c)})"
     fin = (f"The advisory of {jour(e['date'])} is fixed" if n_avis(e) == 1 else f"The advisories of {jour(e['date'])} are fixed") \
-        + " and the Prevent CVE job is green again"
+        + f" and the {reglage()['job']} job is green again"
     s = f"[Security] {projet(e)} Composer – {quoi} – {fin}"
     if len(s) > 250:  # 255 au plus dans Jira
         s = f"[Security] {projet(e)} Composer – Update {len(c)} packages – {fin}"
@@ -235,21 +241,22 @@ def tire_par(e, n):
 
 def description(e):
     """Le corps du ticket, au modèle de l'équipe, en wiki markup (l'API REST v2 de Jira)."""
-    av = lignes_avis(e)
+    av, r = lignes_avis(e), reglage()
+    job = r["job"]
     paquets = ", ".join(p for p, _, _ in cibles(e))
     out = ["h2. Besoin", "",
-           f"Corriger les failles de sécurité Composer de {projet(e)} relevées le {jour(e['date'])} ({paquets}) et remettre au vert le job CI « Prevent CVE ».",
+           f"Corriger les failles de sécurité Composer de {projet(e)} relevées le {jour(e['date'])} ({paquets}) et remettre au vert le job CI « {job} ».",
            "",
-           f"*Pourquoi :* composer audit signale {len(av)} avis sur {e['base']} : le job « Prevent CVE / PHP » bloque toutes les PR.",
+           f"*Pourquoi :* composer audit signale {len(av)} avis sur {e['base']} : le job « {job} » bloque toutes les PR.",
            "", "||Paquet||Avis||Sévérité||Versions touchées||Publié (UTC)||"]
     out += [f"|{p}|[{i}|{lien}]|{s}|{v.replace('|', ' ou ')}|{d}|" if lien else f"|{p}|{i}|{s}|{v.replace('|', ' ou ')}|{d}|" for p, i, s, _, lien, v, d in av]
-    out += ["", "*Pour qui :* les visiteurs du site et des apps (correctif de sécurité en production) et l'équipe de développement (CI de nouveau lisible).",
+    out += ["", "*Pour qui :* les visiteurs du site (correctif de sécurité en production) et l'équipe de développement (CI de nouveau lisible).",
             "", f"*Périmètre :* inclus la mise à jour des paquets ci-dessous dans {e['dossier']}/composer.lock / hors périmètre toute autre dépendance.",
             "", "*Questions ouvertes :* aucune.", "",
             "h2. Critères d'acceptation", "",
-            "* Étant donné la PR du ticket, quand la CI tourne, alors le job « Prevent CVE » est vert : composer audit ne signale plus aucun avis.",
+            f"* Étant donné la PR du ticket, quand la CI tourne, alors le job « {job} » est vert : composer audit ne signale plus aucun avis.",
             f"* Les paquets du tableau « Comment faire » sont aux versions indiquées dans {e['dossier']}/composer.lock ; aucun autre paquet du lock ne change.",
-            "* Étant donné l'environnement de branche, quand on ouvre la home, une page article et un live, alors ils s'affichent normalement.",
+            f"* Étant donné l'environnement de branche, quand on ouvre {r['parcours']}, alors ils s'affichent normalement.",
             "", "h2. Mises à jour Squash", "",
             "h2. Exigences", "", "* À créer : aucune. Le ticket ne change aucun comportement fonctionnel attendu.", "",
             "h2. Tests", "", "* À ajouter : aucun. Les tests de non-régression existants et composer audit font foi.", "",
@@ -264,7 +271,7 @@ def description(e):
             "* Comptes et données de test : aucun.",
             "* Navigateurs / appareils : un navigateur desktop.",
             "* Tests automatisés ajoutés : aucun. La CI existante couvre le ticket.",
-            "* Parcours : home, une page article, un live ; ils s'affichent sans erreur.",
+            f"* Parcours : {r['parcours']} ; ils s'affichent sans erreur.",
             "", "----", "", "h2. Edit:", "",
             "Une ligne par modification du descriptif, la plus récente en haut. Pas de titre, statut, sprint, labels ni liens : "
             "ils sont dans les champs Jira. Laisser la table vide à la création.", "",
@@ -275,11 +282,11 @@ def description(e):
 def corps_pr(e, cle):
     site = ((CFG.get("jira") or {}).get("site") or "").rstrip("/")
     t = f"[{cle}]({site}/browse/{cle})" if site else cle
-    av = lignes_avis(e)
+    av, r = lignes_avis(e), reglage()
     liens = ", ".join(f"[{i}]({lien})" if lien else i for _, i, _, _, lien, _, _ in av)
     pire = av[0][2] if av else "?"
     out = ["## De quoi on parle ?",
-           f"Du ticket {t}, qui concerne la porte CI « Prevent CVE / PHP » : `composer audit` échoue sur {e['base']} "
+           f"Du ticket {t}, qui concerne la porte CI « {r['job']} » : `composer audit` échoue sur {e['base']} "
            f"({len(av)} avis, le plus grave {pire} : {liens}) et bloque toutes les PR.", "",
            f"- Mise à jour ciblée du `composer.lock` : {len(e['ecarts'])} paquet(s), rien d'autre."]
     out += [f"- `{n}` {a or '∅'} → {b or '∅'}{' (tiré par la mise à jour)' if n not in e['avis'] else ''}" for n, a, b in e["ecarts"]]
@@ -289,16 +296,18 @@ def corps_pr(e, cle):
             "- [x] Aucun test ajouté : pas de code applicatif touché ; les suites existantes et `composer audit` font foi.", "",
             "## Ce que le ticket demandait, et où ça atterrit",
             f"| Exigence ({cle}) | Statut |", "| --- | --- |",
-            "| ac-1 : job « Prevent CVE » vert, `composer audit` sans avis | "
+            f"| ac-1 : job « {r['job']} » vert, `composer audit` sans avis | "
             + ("✅ `composer audit --locked` local ; CI à confirmer |" if not e["restants"] else "⚠️ des avis restent, voir plus bas |"),
             f"| ac-2 : versions cibles, aucun autre paquet ne change | ✅ `{e['dossier']}/composer.lock` |",
-            "| ac-3 : home, article et live normaux sur l'env de branche | 🔁 recette à faire |", "",
-            "## Comment on teste ?", "1. Le check « Prevent CVE / PHP » passe au vert.", "2. PHPUnit et PHPStan verts en CI.", "",
+            f"| ac-3 : {r['parcours']} normaux sur l'env de branche | 🔁 recette à faire |", "",
+            "## Comment on teste ?", f"1. Le check « {r['job']} » passe au vert.", "2. Les autres jobs de la CI restent verts.", "",
             "## Validation",
             "- [x] `composer audit --locked` : " + ("« No security vulnerability advisories found. »" if not e["restants"]
                                                   else "des avis restent : " + ", ".join(sorted(e["restants"]))),
-            "- [x] Diff du lock relu : seuls les paquets listés changent.",
-            "- [ ] PHP : `make paratest` · `make phpstan` → en CI (label `ci-test`)."]
+            "- [x] Diff du lock relu : seuls les paquets listés changent."]
+    if r["verifs"]:
+        out.append("- [ ] " + " · ".join(f"`{v}`" for v in r["verifs"]) + " → en CI"
+                   + (f" (label `{r['pr_labels'][0]}`)." if r["pr_labels"] else "."))
     return "\n".join(out) + "\n"
 
 
