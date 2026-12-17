@@ -438,7 +438,9 @@ def defaults(cfg):
 # modèles : rythme, GitFut, affiches du Top 3, planning des absences (sans config_id) et personnages des agents (sans
 # ids de workflows). La config peut surcharger chacun ; elle seule rattache un personnage à ses workflows (agents[].wf).
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
-            "rejeu", "traductions")
+            "rejeu", "traductions", "cve")
+# crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
+CRON_MODELS = ("cve",)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
 
 
@@ -511,6 +513,8 @@ def merged(cfg):
         out["fastly"] = {**(s["fastly"] or {}), **(cfg.get("fastly") or {})}
     if "traductions" in s:  # traductions depuis Tools : adresse, envs et dépôt de l'équipe ; la config peut les surcharger
         out["traductions"] = {**(s["traductions"] or {}), **(cfg.get("traductions") or {})}
+    if "cve" in s:  # failles Composer du site : dépôt et champs du ticket de l'équipe ; la config peut les surcharger
+        out["cve"] = {**(s["cve"] or {}), **(cfg.get("cve") or {})}
     if "rejeu" in s:  # rejeu d'un ticket livré : dépôt et jeu témoin de l'équipe ; la config peut les surcharger
         out["rejeu"] = {**(s["rejeu"] or {}), **(cfg.get("rejeu") or {})}
     if s.get("branchements") or cfg.get("branchements"):  # tes workflows sur les boutons, par nom : la config l'emporte, bouton par bouton
@@ -547,7 +551,8 @@ def merged(cfg):
         # l'installateur (models), sauf si la config le rattache déjà ou qu'un autre agent a déjà ce workflow ; aussi un
         # bouton des fiches (« rebase », « env » : le workflow du Bureau ou le tien, action_ids), que l'installateur ne
         # propose jamais comme agent
-        bound, models = {a.get("key") for a in out["agents"]}, {**action_ids(cfg), **(cfg.get("models") or {})}
+        bound, models = {a.get("key") for a in out["agents"]}, {**action_ids(cfg), **(cfg.get("models") or {}),
+                                                                **{k: w for k, w in (cfg.get("workflows") or {}).items() if k in CRON_MODELS}}
         used = {str(w)[:8] for a in out["agents"] for w in a.get("wf") or []}
         for a in casting:
             want = [a["model"]] if isinstance(a.get("model"), str) else a.get("model") or []

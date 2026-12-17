@@ -164,6 +164,9 @@ TEMPLATES = {
     # gate, lues par les postes de la rédaction, de la chaîne, de la revue et de « corriger » (workflows/_memoire.py) ;
     # sans aucun de ces workflows installés, ou memoire.actif à false : pas créé
     "memoire": ("workflow", ("workflows", "memoire"), {n: "workflows/memoire.py" for n in ("releve", "propose", "applique", "fin")}),
+    # failles Composer du site : chaque matin du lundi au jeudi, composer audit ; des avis : ta gate, puis un ticket et sa PR pour
+    # toutes (réglage cve) ; sans réglage cve ou sans Jira : pas créé
+    "cve": ("workflow", ("workflows", "cve"), {n: "workflows/cve.py" for n in ("releve", "pr", "choix", "fin")}),
     "ask": ("quick_prompt", ("actions", "ask"), {}),
     "sketch": ("quick_prompt", ("actions", "sketch"), {}),
 }
@@ -314,7 +317,7 @@ REVIEW_CFG = ("review", "jira", "kronn", "models", "rhythm", "workflows", "actio
 PART_CHAINE = CHAINE_SCRIPTS + ("workflows/rejeu.py",)  # la part de la config de la chaîne (le rejeu y ajoute la sienne)
 # scripts qui ne lisent que leurs réglages : _cfg.py à la place du socle, pour se relire en entier (ils lancent un
 # déploiement ou une purge)
-SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py", "workflows/traductions.py")
+SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py", "workflows/traductions.py", "workflows/cve.py")
 MAX_SCRIPT = 110 * 1024  # marge sous les 128 Kio d'un argument (tests/test_templates.py)
 
 
@@ -449,6 +452,8 @@ def values(cfg):
         # mémoire du soir : les heures UTC de memoire.heure (défaut 22, heure du bureau) en hiver et en été ; le script ne
         # travaille qu'au passage qui tombe à cette heure-là
         "memoire.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("memoire") or {}).get("heure") or 22),
+        # failles Composer : les heures UTC de cve.heure (défaut 9, heure du bureau), même principe
+        "cve.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("cve") or {}).get("heure") or 9),
         # travail Jira des rôles sans tickets assignés (PO, SM, QA) : compte Jira de la première personne du rôle
         **{f"jira.role.{r}": role_ids(r, cfg) for r in ROLES},
         "jira.role_ids": ",".join(f'"{x}"' for r in ROLES for x in [role_ids(r, cfg)] if x),
@@ -637,6 +642,8 @@ def skipped(key, cfg):
         return not assemble.deploy_envs({**cfg, "models": {**(cfg.get("models") or {}), "deploy": "?"}})
     if key == "fastly_purge":  # aucun service Fastly réglé (fastly.services)
         return not fastly_services(cfg)
+    if key == "cve":  # aucun réglage cve (pack ou config), ou pas de Jira pour créer le ticket
+        return not ((cfg.get("jira") or {}).get("config_id") and isinstance(assemble.merged(cfg).get("cve"), dict))
     if key == "traductions":  # aucune adresse de Tools réglée (traductions.url)
         return not (cfg.get("traductions") or {}).get("url")
     if key in ("support", "support_poll", "support_skip") or key.startswith("support_"):  # console Support (#62) : canal Teams réglé (support.team, support.channel)
@@ -941,7 +948,7 @@ def templatize(key, kind, d, cfg):
     if isinstance(sch, str) and len(sch.split()) == 5:
         f, own = sch.split(), own_tr.get("schedule") or ""
         # le modèle dit lequel (cron_hours et cron_veille peuvent être égaux)
-        slot = "memoire.heures" if "@@memoire.heures@@" in own else "cron_veille" if "@@cron_veille@@" in own else "cron_hours"
+        slot = next((k for k in ("memoire.heures", "cve.heures", "cron_veille") if f"@@{k}@@" in own), "cron_hours")
         if f[1] == vals[slot]:
             d["trigger"]["schedule"] = " ".join(f[:1] + ["@@" + slot + "@@"] + f[2:])
     if kind == "workflow":

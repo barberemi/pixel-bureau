@@ -1,0 +1,350 @@
+{
+ "kind": "workflow",
+ "key": "cve",
+ "doc": "Failles Composer du site : chaque matin du lundi au jeudi, composer audit sur la base à jour ; des avis : la mise à jour ciblée du lock, ta gate, puis un ticket Jira (toutes les failles du relevé, sprint actif, assigné à toi, En cours) et sa PR (labels de CI, assignée à toi). Aucun avis : fin à 0 token. Relancé à la main : un nouveau relevé, un nouveau ticket.",
+ "definition": {
+  "name": "Le Bureau · failles Composer",
+  "project_id": "@@kronn.project_id@@",
+  "trigger": {
+   "type": "Cron",
+   "schedule": "0 @@cve.heures@@ * * 1-4"
+  },
+  "actions": [],
+  "safety": {
+   "sandbox": false,
+   "require_approval": false
+  },
+  "workspace_config": {
+   "hooks": {},
+   "require_isolation": false,
+   "main_tree_read_only": true
+  },
+  "concurrency_limit": 1,
+  "exec_allowlist": [
+   "python3"
+  ],
+  "guards": {
+   "timeout_seconds": 86400
+  },
+  "steps": [
+   {
+    "name": "releve",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Le matin (cve.heure, heure du bureau ; le cron tourne aux deux heures UTC possibles, l'autre passage s'arrête là) : composer audit sur la base à jour du dépôt (clone du Bureau, Composer dans Docker). Aucun avis : code 3, fin du run (0 token). Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/cve.py@@",
+     "releve",
+     "{{run.id}}"
+    ],
+    "exec_timeout_secs": 600,
+    "on_result": [
+     {
+      "contains": "exit_3",
+      "action": {
+       "type": "Stop"
+      }
+     }
+    ]
+   },
+   {
+    "name": "validation",
+    "step_type": {
+     "type": "Gate"
+    },
+    "description": "Toi : les avis du jour, les paquets qui bougent, le ticket et la PR prévus. Approuver crée le ticket puis la PR ; rejeter : rien n'est créé.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "gate_message": "{{steps.releve.data.stdout}}"
+   },
+   {
+    "name": "sprints",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "Le sprint actif du board : il reçoit le ticket (aucun : le ticket reste au backlog).",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/agile/1.0/board/@@jira.board@@/sprint",
+    "api_method": "GET",
+    "api_query": {
+     "state": "active",
+     "maxResults": "50"
+    }
+   },
+   {
+    "name": "epics",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "Les épics ouverts du projet : le parent est celui dont le résumé est exactement cve.epic pour l'année (« Maintenance 2027 »), jamais un id en dur.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/api/3/search/jql",
+    "api_method": "GET",
+    "api_query": {
+     "jql": "project = @@jira.project@@ AND issuetype = Epic AND statusCategory != Done ORDER BY created DESC",
+     "fields": "summary",
+     "maxResults": "100"
+    }
+   },
+   {
+    "name": "moi",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "L'identité vient du jeton (assigné à toi), jamais d'un identifiant écrit en dur.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/api/3/myself",
+    "api_method": "GET"
+   },
+   {
+    "name": "champs",
+    "step_type": {
+     "type": "CollectApiData"
+    },
+    "description": "Le corps de création typé (points en nombre, id du sprint) : titre, description au modèle de l'équipe, labels, composant, parent, sprint, toi. 0 token.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "collect_api_data": {
+     "sources": [
+      {
+       "alias": "f",
+       "quick_api_id": "",
+       "quick_exec_id": "",
+       "quick_exec": {
+        "command": "python3",
+        "args": [
+         "-c",
+         "@@script:workflows/cve.py@@",
+         "champs",
+         "{{run.id}}",
+         "{{steps.sprints.data_json}}",
+         "{{steps.epics.data_json}}",
+         "{{steps.moi.data_json}}"
+        ],
+        "timeout_secs": 30,
+        "output_format": "json"
+       },
+       "required": true
+      }
+     ],
+     "concurrent_limit": 1
+    }
+   },
+   {
+    "name": "creer",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "Création par l'API REST v2 (wiki markup). Le corps entier vient de champs.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/api/2/issue",
+    "api_method": "POST",
+    "api_body": "{{steps.champs.data.sources.f.body}}",
+    "external_effect": true
+   },
+   {
+    "name": "pr",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Branche fix/<ticket>-…, commit signé du seul composer.lock, push, PR assignée à toi avec les labels de cve.pr_labels (ci-test, skip-auto-review). 0 token.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/cve.py@@",
+     "pr",
+     "{{run.id}}",
+     "{{steps.creer.data.key}}"
+    ],
+    "exec_timeout_secs": 180
+   },
+   {
+    "name": "transitions",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "Transitions possibles du ticket créé : la bonne se choisit à l'étape suivante, aucun id en dur.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/api/3/issue/{{steps.creer.data.key}}/transitions",
+    "api_method": "GET",
+    "api_query": {}
+   },
+   {
+    "name": "choix",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "La transition vers En cours (catégorie Jira « indeterminate »).",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/cve.py@@",
+     "transition"
+    ],
+    "exec_timeout_secs": 30,
+    "exec_stdin": "{{steps.transitions.data}}"
+   },
+   {
+    "name": "transition",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "Passe par l'API bulk parce qu'elle répond 201 {taskId} : POST /issue/{key}/transitions répond 204 et casse l'étape (KT-689).",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/api/3/bulk/issues/transition",
+    "api_method": "POST",
+    "api_body": {
+     "bulkTransitionInputs": [
+      {
+       "selectedIssueIdsOrKeys": [
+        "{{steps.creer.data.key}}"
+       ],
+       "transitionId": "{{steps.choix.data.stdout}}"
+      }
+     ],
+     "sendBulkNotification": false
+    },
+    "external_effect": true
+   },
+   {
+    "name": "fin",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Le compte rendu (ticket, PR, sprint, parent), copie de travail retirée. 0 token.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/cve.py@@",
+     "fin",
+     "{{run.id}}",
+     "{{steps.creer.data.key}}"
+    ],
+    "exec_timeout_secs": 60
+   },
+   {
+    "name": "refresh",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Relance le cron team : le ticket et la PR arrivent dans la page sans attendre son passage.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/refresh.py@@",
+     "team"
+    ],
+    "exec_timeout_secs": 40
+   }
+  ]
+ }
+}

@@ -28,8 +28,9 @@ pixel-bureau/
 │   ├── _defs.py               # définitions des workflows en cache disque 10 min, partagé par gates_snapshot et office_snapshot (#17)
 │   ├── _vars.py               # variables de lancement d'un run reconstituées (Kronn ne les rend plus), recopié dans office et live
 │   ├── _lib.py, _plan.py      # socle commun et règles des plans, recopiés dans chaque script au rendu
-│   ├── _cfg.py                # la config seule, pour un script qui ne lit que ses réglages et se relit en entier (deploy.py, fastly_purge.py, traductions.py)
+│   ├── _cfg.py                # la config seule, pour un script qui ne lit que ses réglages et se relit en entier (deploy.py, fastly_purge.py, traductions.py, cve.py)
 │   ├── *_snapshot.py          # producteurs des datasets (office, live, gates, payroll, duck, absences, pages, github, gitfut, actions, statuts, oeil)
+│   ├── cve.py                 # failles Composer du site : composer audit (Docker) chaque matin, ta gate, un ticket Jira et sa PR pour toutes
 │   ├── memoire.py, rejeu.py, rejeu_bilan.py # mémoire du soir (gates boss et boss_rejeu, écrit <rejeu.dossier>/lecons.json), rejeu de Palpatine, bilan du rejeu (datasets rejeu_bilan et rejeu_resume)
 │   ├── *.py                   # autres étapes (team_shape, duck_start, todos, gate_decide et _discussion (💬 discuter la gate du plan), question_answer, relaunch, layout_save, agent_save…)
 │   └── templates/*.json       # modèles des workflows et Quick Prompts (team, live, office, canard, absences, duck, gate…)

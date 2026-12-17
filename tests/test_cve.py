@@ -1,0 +1,241 @@
+"""Failles Composer (python3 -m unittest tests/test_cve.py) : le modèle cve rendu (cron du matin, du lundi au jeudi, une gate,
+aucun agent), et workflows/cve.py : titres, branche, corps du ticket et de la PR, champs de création, choix de la
+transition, passage du cron, PR avec un vrai git (remote nu) et un faux gh. Composer (Docker) n'est pas lancé ici."""
+import contextlib, copy, importlib, io, json, os, subprocess, sys, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import templates  # noqa: E402
+
+BASE = json.loads(Path(os.path.join(ROOT, "tests", "fixtures", "bureau.config.json")).read_text())
+REGLAGE = {"repo": "vance/frigo", "labels": ["PHP", "security"], "composant": "frigo", "epic": "Maintenance {annee}",
+           "champs": {"customfield_300": {"value": "Tech"}}}
+
+
+def cfg(**over):
+    c = copy.deepcopy(BASE)
+    c["jira"] = {**c["jira"], "config_id": "abcdefab-cdef-abcd-efab-cdefabcdefab", "project": "DM", "board": 7,
+                 "site": "https://jira.frigo.test", "points_fields": ["customfield_200", "customfield_100"], "sprint_field": "customfield_400"}
+    c["github"] = {**c.get("github", {}), "repo": "vance/frigo"}
+    c["cve"] = copy.deepcopy(REGLAGE)
+    c.update(over)
+    return c
+
+
+def avis(**kw):
+    return {"advisoryId": "PKSA-1", "cve": None, "title": "Proxy header", "severity": "high", "affectedVersions": ">=7.0.0,<7.19.1",
+            "reportedAt": "2026-12-17T00:48:11+00:00", "link": "https://github.com/x/y/security/advisories/GHSA-aaaa-bbbb-cccc",
+            "sources": [{"name": "GitHubRepository", "remoteId": "GHSA-aaaa-bbbb-cccc"}], **kw}
+
+
+def etat(**kw):
+    e = {"run": "r1", "repo": "vance/frigo", "base": "main", "dossier": "application", "composer": "2.11", "date": "2026-12-17",
+         "avis": {"guzzlehttp/guzzle": [avis()]}, "versions_avant": {"guzzlehttp/guzzle": "7.18.0", "guzzlehttp/psr7": "2.13.7"},
+         "ecarts": [["guzzlehttp/guzzle", "7.18.0", "7.19.1"], ["guzzlehttp/psr7", "2.13.7", "2.13.8"]], "restants": {},
+         "hash_change": False, "api_change": [], "ouvertes": []}
+    e.update(kw)
+    return e
+
+
+class CveTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.cfg_path = os.path.join(cls.tmp, "cfg.json")
+        Path(cls.cfg_path).write_text(json.dumps(cfg()))
+        with mock.patch.dict(os.environ, {"BUREAU_CONFIG": cls.cfg_path}), mock.patch.object(sys, "path", [os.path.join(ROOT, "workflows")] + sys.path):
+            sys.modules.pop("_cfg", None)
+            sys.modules.pop("cve", None)
+            cls.cve = importlib.import_module("cve")
+        cls.cve.HOME = os.path.join(cls.tmp, "home")
+
+    def test_model_is_a_weekday_morning_cron_with_one_gate_and_no_agent(self):
+        c = cfg()
+        d = templates.render(templates.load_templates()["cve"], c)
+        self.assertNotIn("@@", json.dumps(d, ensure_ascii=False))
+        f = d["trigger"]["schedule"].split()
+        self.assertEqual((f[0], f[2:]), ("0", ["*", "*", "1-4"]))  # pas le vendredi
+        self.assertEqual(f[1], templates.assemble.local_hour_utc(c, 9))  # 9 h au bureau, été comme hiver
+        st = {s["name"]: s for s in d["steps"]}
+        self.assertEqual(list(st)[:2], ["releve", "validation"])  # rien n'est créé avant ta gate
+        self.assertEqual([n for n, s in st.items() if s["step_type"]["type"] == "Gate"], ["validation"])
+        self.assertFalse([n for n, s in st.items() if s["step_type"]["type"] == "Agent"])  # 0 token
+        self.assertEqual(st["releve"]["on_result"], [{"contains": "exit_3", "action": {"type": "Stop"}}])
+        self.assertEqual(st["validation"]["gate_message"], "{{steps.releve.data.stdout}}")
+        self.assertEqual(st["releve"]["exec_args"][-2:], ["releve", "{{run.id}}"])
+        self.assertEqual(st["creer"]["api_endpoint_path"], "/rest/api/2/issue")
+        self.assertEqual(st["sprints"]["api_endpoint_path"], "/rest/agile/1.0/board/7/sprint")
+        self.assertIn("project = DM", st["epics"]["api_query"]["jql"])
+        self.assertEqual(st["refresh"]["exec_args"][-1], "team")
+        self.assertFalse(templates.skipped("cve", c))
+        self.assertTrue(templates.skipped("cve", {k: v for k, v in c.items() if k != "cve"}))  # sans réglage cve : pas créé
+        self.assertTrue(templates.skipped("cve", cfg(jira={})))  # sans Jira non plus
+        text = json.dumps(templates.load_templates()["cve"], ensure_ascii=False)
+        self.assertNotRegex(text, r"customfield_\d+|/Users/|/home/")  # aucune valeur d'installation dans le modèle
+
+    def test_team_pack_setting_creates_the_cron_and_the_config_overrides_it(self):
+        """Le réglage cve vient du pack (settings.json, comme traductions) : sans lui dans la config, le cron est créé
+        quand même ; la config surcharge clé à clé."""
+        import shutil
+        tmp = tempfile.mkdtemp()
+        pack = os.path.join(tmp, "pack")
+        shutil.copytree(os.path.join(ROOT, "tests", "fixtures", "pack-exemple"), pack)
+        Path(pack, "settings.json").write_text(json.dumps({"cve": {"repo": "vance/frigo", "labels": ["PHP"], "composant": "frigo"}}))
+        c = {k: v for k, v in cfg(team=pack).items() if k != "cve"}
+        self.assertEqual(templates.assemble.merged(c)["cve"]["labels"], ["PHP"])
+        self.assertFalse(templates.skipped("cve", c))
+        self.assertEqual(templates.assemble.merged({**c, "cve": {"labels": ["X"]}})["cve"], {"repo": "vance/frigo", "labels": ["X"], "composant": "frigo"})
+        shutil.rmtree(tmp)
+
+    def test_titles_and_branch_follow_the_team_examples(self):
+        cve, e = self.cve, etat()
+        self.assertEqual(cve.titre_ticket(e), "[Security] frigo Composer – Update guzzlehttp/guzzle to 7.19.1 – The advisory of 17/12/2026 "
+                                              "is fixed and the Composer audit job is green again")
+        self.assertEqual(cve.titre_pr(e, "DM-12"), "fix(Deps):DM-12 bump guzzlehttp/guzzle to 7.19.1 for the 2026-12-17 security advisory")
+        self.assertEqual(cve.branche(e, "DM-12"), "fix/DM-12-bump-guzzle-7.19.1")
+        # toutes les failles du relevé dans un seul ticket et une seule PR
+        e3 = etat(avis={"a/one": [avis()], "b/two": [avis(severity="critical")], "c/three": [avis(), avis(cve="CVE-2026-1")]},
+                  versions_avant={"a/one": "1.0.0", "b/two": "2.0.0", "c/three": "3.0.0"},
+                  ecarts=[["a/one", "1.0.0", "1.0.1"], ["b/two", "2.0.0", "2.0.5"], ["c/three", "3.0.0", "3.1.0"]])
+        self.assertIn("Update 3 packages (a/one, b/two, c/three) – The advisories of 17/12/2026 are fixed", cve.titre_ticket(e3))
+        self.assertEqual(cve.titre_pr(e3, "DM-12"), "fix(Deps):DM-12 bump 3 packages for the 2026-12-17 security advisories")
+        self.assertEqual(cve.branche(e3, "DM-12"), "fix/DM-12-composer-security-2026-12-17")
+        self.assertEqual(cve.lignes_avis(e3)[0][1:3], ("GHSA-aaaa-bbbb-cccc", "critical"))  # le plus grave d'abord
+        self.assertIn("CVE-2026-1", [x[1] for x in cve.lignes_avis(e3)])  # le n° CVE quand il existe
+        long = etat(avis={f"vendor/package-with-a-long-name-{i}": [avis()] for i in range(12)})
+        self.assertLessEqual(len(cve.titre_ticket(long)), 255)
+
+    def test_ticket_fields_sprint_epic_points_and_me(self):
+        cve = self.cve
+        self.cve.garde("r1", etat())
+        sprints = {"values": [{"id": 5, "name": "26-50", "state": "closed"}, {"id": 6, "name": "26-51", "state": "active"}]}
+        epics = {"issues": [{"key": "DM-1", "fields": {"summary": "Maintenance 2025"}}, {"key": "DM-2", "fields": {"summary": "Maintenance 2026"}}]}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cve.cmd_champs("r1", json.dumps(sprints), json.dumps(epics), json.dumps({"accountId": "moi-123"}))
+        f = json.loads(out.getvalue())["body"]["fields"]
+        self.assertEqual(f["project"], {"key": "DM"})
+        self.assertEqual(f["issuetype"], {"name": "Story"})
+        self.assertEqual(f["parent"], {"key": "DM-2"})  # l'épic de l'année, par son résumé exact
+        self.assertEqual(f["customfield_400"], 6)  # le sprint actif, en id
+        self.assertEqual(f["customfield_200"], 1)  # 1 point, premier champ de points
+        self.assertEqual(f["assignee"], {"accountId": "moi-123"})
+        self.assertEqual(f["labels"], ["PHP", "security"])
+        self.assertEqual(f["components"], [{"name": "frigo"}])
+        self.assertEqual(f["customfield_300"], {"value": "Tech"})
+        self.assertIn("h2. Critères d'acceptation", f["description"])
+        self.assertIn("|guzzlehttp/psr7 (dépendance)|2.13.7|2.13.8|", f["description"])
+        self.assertIn("[GHSA-aaaa-bbbb-cccc|https://github.com/x/y/security/advisories/GHSA-aaaa-bbbb-cccc]", f["description"])
+        self.assertNotIn("parent", self.champs_sans({"issues": []}))  # pas d'épic trouvé : sans parent, pas d'échec
+        self.assertNotIn("customfield_400", self.champs_sans({"issues": []}, {"values": []}))  # pas de sprint actif : backlog
+
+    def champs_sans(self, epics, sprints=None):
+        self.cve.garde("r2", etat())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.cve.cmd_champs("r2", json.dumps(sprints or {"values": [{"id": 6, "state": "active"}]}), json.dumps(epics), "{}")
+        return json.loads(out.getvalue())["body"]["fields"]
+
+    def test_gate_card_flags_what_needs_a_look(self):
+        cve, r = self.cve, self.cve.reglage()
+        ok = cve.carte_gate(etat(), r)
+        self.assertTrue(ok.startswith("🟢 PRÊT · frigo · 1 AVIS COMPOSER"))
+        self.assertIn("▶ Créer le ticket et la PR ?", ok)
+        risque = cve.carte_gate(etat(restants={"guzzlehttp/guzzle": [avis()]}), r)
+        self.assertTrue(risque.startswith("🔴"))
+        self.assertIn("composer audit signale encore : guzzlehttp/guzzle", risque)
+        autre = cve.carte_gate(etat(ecarts=[["guzzlehttp/guzzle", "7.18.0", "7.19.1"], ["symfony/polyfill", "1.0", "1.1"]],
+                                    ouvertes=[{"number": 7, "title": "fix(Deps):DM-3 bump", "url": "u"}]), r)
+        self.assertTrue(autre.startswith("🟠"))
+        self.assertIn("PR de sécurité encore ouverte : #7", autre)
+        self.assertIn("1 hors famille", autre)
+
+    def test_team_wording_comes_from_the_setting(self):
+        """Nom du job CI, recette et commandes de la CI : génériques par défaut, ceux de l'équipe par le réglage."""
+        cve, e = self.cve, etat()
+        body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
+        self.assertIn("« Composer audit »", body)
+        self.assertNotIn("→ en CI", body)  # aucune commande réglée : pas de ligne
+        self.assertIn("quand on ouvre les pages principales du site", desc)
+        with mock.patch.dict(cve.CFG, {"cve": {**REGLAGE, "job": "Prevent CVE / PHP", "parcours": "la home et un article",
+                                               "verifs": ["make test", "make lint"]}}):
+            body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
+            self.assertIn("and the Prevent CVE / PHP job is green again", cve.titre_ticket(e))
+        self.assertIn("1. Le check « Prevent CVE / PHP » passe au vert.", body)
+        self.assertIn("- [ ] `make test` · `make lint` → en CI (label `ci-test`).", body)
+        self.assertIn("quand on ouvre la home et un article, alors", desc)
+        self.assertIn("le job « Prevent CVE / PHP » bloque toutes les PR", desc)
+
+    def test_hank_embodies_the_cron(self):
+        """Hank (casting par défaut, clé model cve) est rattaché au cron, rangé sous workflows et non sous models."""
+        c = cfg(workflows={"cve": "abcd1234-0000-4000-8000-000000000000"}, agents=[])
+        hank = [a for a in templates.assemble.merged(c)["agents"] if a.get("key") == "hank"]
+        self.assertEqual([(a["name"], a["wf"]) for a in hank], [("Hank", ["abcd1234"])])
+        self.assertFalse([a for a in templates.assemble.merged(cfg(agents=[]))["agents"] if a.get("key") == "hank"])  # sans le cron
+
+    def test_pr_body_points_to_the_ticket_and_the_advisories(self):
+        body = self.cve.corps_pr(etat(), "DM-12")
+        self.assertIn("[DM-12](https://jira.frigo.test/browse/DM-12)", body)
+        self.assertIn("`guzzlehttp/psr7` 2.13.7 → 2.13.8 (tiré par la mise à jour)", body)
+        self.assertIn("[GHSA-aaaa-bbbb-cccc](https://github.com/x/y/security/advisories/GHSA-aaaa-bbbb-cccc)", body)
+        self.assertIn("`composer update guzzlehttp/guzzle --with-dependencies --no-install` avec Composer 2.11", body)
+
+    def test_cron_passage_and_transition(self):
+        import datetime
+        d = lambda h, m=0: datetime.datetime(2026, 12, 17, h, m)
+        self.assertTrue(self.cve.autre_passage(d(8), 9))  # l'autre heure UTC : s'arrête
+        self.assertTrue(self.cve.autre_passage(d(10), 9))
+        self.assertFalse(self.cve.autre_passage(d(9), 9))
+        self.assertFalse(self.cve.autre_passage(d(8, 30), 9))  # lancé à la main : passe
+        self.assertFalse(self.cve.autre_passage(d(14), 9))
+        tr = {"transitions": [{"id": "11", "to": {"name": "À faire", "statusCategory": {"key": "new"}}},
+                              {"id": "21", "to": {"name": "Bloqué", "statusCategory": {"key": "indeterminate"}}},
+                              {"id": "31", "to": {"name": "En cours", "statusCategory": {"key": "indeterminate"}}}]}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.cve.cmd_transition(json.dumps(tr))
+        self.assertEqual(out.getvalue().strip(), "31")
+
+    def test_pr_commits_only_the_lock_signed_pushes_and_labels(self):
+        tmp = tempfile.mkdtemp()
+        log = os.path.join(tmp, "gh.log")
+        git = lambda *a, cwd=None: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+        env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        remote, copie = os.path.join(tmp, "remote.git"), os.path.join(tmp, "copie")
+        git("init", "-q", "--bare", remote)
+        git("clone", "-q", remote, copie)
+        os.makedirs(os.path.join(copie, "application"))
+        Path(copie, "application", "composer.lock").write_text("{}\n")
+        Path(copie, "autre.txt").write_text("x\n")
+        with mock.patch.dict(os.environ, env):
+            git("add", "-A", cwd=copie)
+            git("commit", "-qm", "init", cwd=copie)
+            git("push", "-q", "origin", "HEAD:main", cwd=copie)
+            Path(copie, "application", "composer.lock").write_text('{"a": 1}\n')
+            Path(copie, "autre.txt").write_text("changé\n")  # jamais commité : seul le lock part
+            bin_ = os.path.join(tmp, "bin")
+            os.makedirs(bin_)
+            Path(bin_, "gh").write_text(f'#!/bin/sh\necho "gh $*" >> {log}\ncase "$*" in "pr create"*) echo "https://github.com/vance/frigo/pull/42" ;; esac\nexit 0\n')
+            os.chmod(os.path.join(bin_, "gh"), 0o755)
+            self.cve.garde("r3", etat(copie=copie, clone=copie))
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"PATH": bin_ + ":" + os.environ["PATH"]}), contextlib.redirect_stdout(out):
+                self.cve.cmd_pr("r3", "DM-12")
+        self.assertIn("PR ouverte : https://github.com/vance/frigo/pull/42", out.getvalue())
+        msg = git("log", "-1", "--format=%B", "origin/fix/DM-12-bump-guzzle-7.19.1", cwd=copie)
+        self.assertTrue(msg.startswith("fix(Deps):DM-12 bump guzzlehttp/guzzle to 7.19.1 for the 2026-12-17 security advisory"))
+        self.assertIn("Signed-off-by: t <t@t>", msg)
+        self.assertNotIn("Co-Authored-By", msg)
+        self.assertEqual(git("show", "--name-only", "--format=", "HEAD", cwd=copie).split(), ["application/composer.lock"])
+        calls = Path(log).read_text()
+        self.assertIn("--assignee @me", calls)
+        self.assertIn("--head fix/DM-12-bump-guzzle-7.19.1", calls)
+        self.assertIn("--add-label ci-test", calls)
+        self.assertIn("--add-label skip-auto-review", calls)
+        self.assertEqual(self.cve.lit("r3")["pr"], "https://github.com/vance/frigo/pull/42")
+
+
+if __name__ == "__main__":
+    unittest.main()

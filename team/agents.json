@@ -93,6 +93,13 @@
    "icon": "🌐"
   },
   {
+   "key": "hank",
+   "name": "Hank",
+   "role": "Failles Composer",
+   "model": "cve",
+   "icon": "🛡️"
+  },
+  {
    "key": "palpatine",
    "name": "Palpatine",
    "role": "Rejouer un ticket livré",
