@@ -20,7 +20,8 @@ pixel-bureau/
 │   └── src/
 │       ├── NN-*.js            # 00 config, 10 plan, 20 sprites, 30-39 données/états/scènes/canard, 40-47 dessin,
 │       │                      # 50-65 panneau/actions/fiches/éditeur, 69-72 récap/fil/Qui fait quoi, 75-76 TV, 80 souris,
-│       │                      # 85 le HUD (l'écran par défaut), 86-hud-* ses panneaux, 90 boucle
+│       │                      # 85 le HUD (l'écran par défaut), 86-hud-* ses panneaux, 87 kiosque (bandeau des alertes,
+│       │                      # écran BREAKING NEWS ; 87-kiosque-carte.js généré), 90 boucle
 │       ├── styles.css         # feuille de style principale
 │       ├── pixel.css          # habillage pixel commun à tous les thèmes
 │       ├── hud.css, hud-*.css # le HUD et une feuille par panneau, après styles.css
@@ -30,9 +31,10 @@ pixel-bureau/
 │   ├── _defs.py               # définitions des workflows en cache disque 10 min, partagé par gates_snapshot et office_snapshot (#17)
 │   ├── _vars.py               # variables de lancement d'un run reconstituées (Kronn ne les rend plus), recopié dans office et live
 │   ├── _lib.py, _plan.py      # socle commun et règles des plans, recopiés dans chaque script au rendu
-│   ├── _cfg.py                # la config seule, pour un script qui ne lit que ses réglages et se relit en entier (deploy.py, fastly_purge.py, traductions.py, cve.py)
+│   ├── _cfg.py                # la config seule, pour un script qui ne lit que ses réglages et se relit en entier (deploy.py, fastly_purge.py, traductions.py, cve.py, kiosque.py)
 │   ├── *_snapshot.py          # producteurs des datasets (office, live, gates, payroll, duck, absences, pages, github, gitfut, actions, statuts, oeil)
 │   ├── cve.py                 # failles Composer du site : composer audit (Docker) chaque matin, ta gate, un ticket Jira et sa PR pour toutes
+│   ├── kiosque.py             # le kiosque : alertes d'info des sources du réglage kiosque (secours, pause sur refus), regroupées par alerte, dataset kiosque
 │   ├── memoire.py, rejeu.py, rejeu_bilan.py # mémoire du soir (gates boss et boss_rejeu, écrit <rejeu.dossier>/lecons.json), rejeu de Palpatine, bilan du rejeu (datasets rejeu_bilan et rejeu_resume)
 │   ├── *.py                   # autres étapes (team_shape, duck_start, todos, gate_decide et _discussion (💬 discuter la gate du plan), question_answer, relaunch, layout_save, agent_save…)
 │   └── templates/*.json       # modèles des workflows et Quick Prompts (team, live, office, canard, absences, duck, gate…)
@@ -44,6 +46,7 @@ pixel-bureau/
 │   ├── plan.py, plan_prompt.md  # vérif/aperçu/partage des plans, brouillon depuis une image (CLI claude)
 │   ├── test.sh, smoke.py, cdp.py  # tests + contrôle de fumée (Chrome headless) ; theme.py : contrastes d'un thème
 │   ├── shots.py               # captures de la doc -> guide/img/
+│   ├── carte.py               # terres de la carte du kiosque (Natural Earth) -> page/src/87-kiosque-carte.js, lancé à la main
 │   └── lpc_sheet.py           # planche LPC générée -> planche du Bureau (marche de côté réparée), pour un pack
 ├── tests/                     # *.test.js (node --test), test_*.py (unittest), fixtures/, helpers/page.js
 ├── layouts/                   # plans de bureau bureau-layout/1 : darkmode (type), newsroom, exemple-startup

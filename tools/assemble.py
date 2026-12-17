@@ -187,7 +187,7 @@ def local_hour_utc(cfg, hour):
 def cron_schedules(cfg=None):
     """Calendrier de chaque cron du Bureau : celui de ses modèles (workflows/templates), heures calées sur le bureau."""
     out = {}
-    for key in ("office", "live", "team", "payroll", "canard", "absences", "courrier", "support_poll"):
+    for key in ("office", "live", "team", "payroll", "canard", "absences", "courrier", "support_poll", "kiosque"):
         path = p("workflows", "templates", key + ".json")
         if os.path.exists(path):
             s = (json.loads(Path(path).read_text())["definition"].get("trigger") or {}).get("schedule")
@@ -438,7 +438,7 @@ def defaults(cfg):
 # modèles : rythme, GitFut, affiches du Top 3, planning des absences (sans config_id) et personnages des agents (sans
 # ids de workflows). La config peut surcharger chacun ; elle seule rattache un personnage à ses workflows (agents[].wf).
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
-            "rejeu", "traductions", "cve")
+            "rejeu", "traductions", "cve", "kiosque")
 # crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
 CRON_MODELS = ("cve",)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
@@ -515,6 +515,8 @@ def merged(cfg):
         out["traductions"] = {**(s["traductions"] or {}), **(cfg.get("traductions") or {})}
     if "cve" in s:  # failles Composer du site : dépôt et champs du ticket de l'équipe ; la config peut les surcharger
         out["cve"] = {**(s["cve"] or {}), **(cfg.get("cve") or {})}
+    if "kiosque" in s:  # le kiosque : sources des alertes d'info de l'équipe ; la config peut les surcharger
+        out["kiosque"] = {**(s["kiosque"] or {}), **(cfg.get("kiosque") or {})}
     if "rejeu" in s:  # rejeu d'un ticket livré : dépôt et jeu témoin de l'équipe ; la config peut les surcharger
         out["rejeu"] = {**(s["rejeu"] or {}), **(cfg.get("rejeu") or {})}
     if s.get("branchements") or cfg.get("branchements"):  # tes workflows sur les boutons, par nom : la config l'emporte, bouton par bouton

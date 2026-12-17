@@ -157,6 +157,7 @@ function refreshAll(){TEAM=mergedTeam();const o=mergedOffice();if(o)setData(o,OF
   BOSS_PAGES=readBossPages(k)||[];PAGELIST=readPageList(k);PAGE_TV=readPageTv(k); // 47-bosspages.js (#61), 47-projo.js
   TODOS=readTodos(k); // 47-todos.js
   STATUTS=readStatuts(k); // 48-statuts.js (démo : après refreshAll, qui fixe le jour affiché)
+  KIOSQUE=readKiosque(k); // 87-kiosque.js : les alertes d'info du bandeau (cron kiosque ; démo : après refreshAll)
   OEIL=readOeil(k); // 69-oeil.js : tes PR et les relectures demandées (cron office ; démo : après refreshAll)
   REJEU_SUM=readRejeuSum(k);
   SPRINTQUEST=readSprintQuest(k); // 68-combles.js : les données de la partie Sprint Quest, préparées depuis la borne
@@ -172,6 +173,7 @@ function refreshAll(){TEAM=mergedTeam();const o=mergedOffice();if(o)setData(o,OF
   if(!applyAgents(readAgents(k)||{}))refreshAll(); // 31-agents.js : agents ajoutés depuis la page (#64)
   if(!STATUTS&&DEMO)STATUTS=svDemo();
   if(!OEIL&&DEMO)OEIL=oeilDemo();
+  if(!KIOSQUE&&DEMO)KIOSQUE=kiosqueDemo();
   if(!ABSENCES&&DEMO)ABSENCES=absencesDemo();
   if(!MAILS&&DEMO)MAILS=mailDemo();
   if(!TODOS&&DEMO)TODOS=todosDemo(); // 47-todos.js
@@ -215,6 +217,8 @@ function onPageData(e){
   if(bp||pl)bpRefresh(); // 47-bosspages.js : la fenêtre ouverte suit (#61)
   const sv=readStatuts(k)||readStatuts(window.KronnPageData);
   if(sv)STATUTS=sv; // 48-statuts.js
+  const kq=readKiosque(k)||readKiosque(window.KronnPageData);
+  if(kq)KIOSQUE=kq; // 87-kiosque.js : le bandeau suit le cron sans recharger la page
   const oe=readOeil(k)||readOeil(window.KronnPageData);
   if(oe)OEIL=oe; // 69-oeil.js
   const rj=readRejeuSum(k)||readRejeuSum(window.KronnPageData);

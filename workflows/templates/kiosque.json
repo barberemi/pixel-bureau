@@ -1,0 +1,75 @@
+{
+ "kind": "workflow",
+ "key": "kiosque",
+ "definition": {
+  "name": "Le Bureau · kiosque",
+  "project_id": "@@kronn.project_id@@",
+  "trigger": {
+   "type": "Cron",
+   "schedule": "*/2 @@cron_hours@@ * * *"
+  },
+  "steps": [
+   {
+    "name": "releve",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Déterministe (0 token) : les alertes d'info des éditions du réglage kiosque (source, sinon secours), regroupées par alerte, avec leur lieu et leur chapô.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/kiosque.py@@",
+     "releve"
+    ],
+    "exec_timeout_secs": 90
+   },
+   {
+    "name": "publish",
+    "step_type": {
+     "type": "PublishPageData"
+    },
+    "description": "Remplace le dataset kiosque de la page Le Bureau : le bandeau du HUD et l'écran BREAKING.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "page_publish": {
+     "page_id": "@@page_id@@",
+     "writes": [
+      {
+       "dataset": "kiosque",
+       "operation": "replace",
+       "value_from": "steps.releve.data.stdout"
+      }
+     ]
+    }
+   }
+  ],
+  "actions": [],
+  "safety": {
+   "sandbox": false,
+   "require_approval": false
+  },
+  "workspace_config": {
+   "hooks": {},
+   "require_isolation": false,
+   "main_tree_read_only": true
+  },
+  "concurrency_limit": 1,
+  "exec_allowlist": [
+   "python3"
+  ]
+ }
+}

@@ -9,6 +9,7 @@ const FRESH_SRC=[
   {key:'canard',label:'Canard d\'équipe',period:3600e3,grace:600e3,gen:()=>DUCKGAME&&DUCKGAME.generated_at},
   {key:'absences',label:'Absences (planning)',period:3600e3,grace:600e3,gen:()=>ABSENCES&&!ABSENCES.demo&&ABSENCES.generated_at},
   {key:'courrier',label:'Courrier',period:600e3,grace:300e3,gen:()=>MAILS&&!MAILS.demo&&MAILS.generated_at},
+  {key:'kiosque',label:'Kiosque (alertes d\'info)',period:120e3,grace:300e3,gen:()=>KIOSQUE&&!KIOSQUE.demo&&KIOSQUE.generated_at}, // 87-kiosque.js
   {key:'support_poll',label:'Support (Teams)',period:900e3,grace:600e3,gen:()=>SUPPORT&&!SUPPORT.demo&&SUPPORT.generated_at}, // #62
   // parties publiées par un cron déjà listé (cron : sa clé) : une ligne en retrait sous lui, sans bouton (le sien les relance
   // toutes) ; elle dit laquelle est figée quand une étape du cron casse. Un étage seulement s'il est installé.
