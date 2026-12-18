@@ -17,7 +17,9 @@ Accroché au mur du bureau du boss, entre le calendrier de l'équipe (décalé �
 
 ![La fenêtre Mes todos](../img/todos-fenetre.png)
 
-- **À faire** : une carte par todo, sa priorité, ✓ Fait, 🦆 Au canard, et × pour la supprimer. En bas, le champ « Nouvelle todo… » et sa priorité (Normal, Urgent, Plus tard), puis Entrée ou ＋.
+Chaque todo est une carte de l'appli : un cadre noir, et en étiquette penchée dans son coin sa priorité (Urgent en rouge, Normal en bleu, Plus tard en gris), « 🦆 réfléchit » ou « 🦆 t'attend » chez le canard, « Faite » une fois faite. 🗑, au bout de ses boutons, la supprime.
+
+- **À faire** : une carte par todo, ✓ Fait et 🦆 Au canard. En bas, le champ « Nouvelle todo… » et sa priorité (Normal, Urgent, Plus tard), puis Entrée ou ＋.
 - **🦆 Avec le canard** : le canard ouvre une discussion Kronn sur la todo, avec son texte pour sujet, et y réfléchit. La carte dit s'il y réfléchit ou s'il **t'attend**, et « Ouvrir la discussion ↗ » mène à la discussion. Quand il a une question, il vient te voir à ton bureau, comme pour toute discussion du canard. Rien d'autre n'est lancé : aucun agent ne se met au travail sans que tu le demandes.
 - **Faites** : celles d'aujourd'hui et d'hier, ↩ À faire pour en reprendre une. Les plus anciennes restent dans Kronn.
 - **Glisser une carte** d'une colonne à l'autre revient au même : vers le canard, c'est « Au canard ».

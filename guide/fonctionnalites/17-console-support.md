@@ -16,7 +16,7 @@ Quand un message attend, l'écran de l'ordinateur du boss passe au rouge, cligno
 
 ## La console
 
-Les fils des 7 derniers jours, du plus récent au plus ancien, chacun avec son état.
+Les fils des 7 derniers jours, du plus récent au plus ancien, chacun avec son état en étiquette penchée dans le coin de l'enveloppe.
 
 ![La console Support, dans le tiroir](../img/support-panneau.png)
 
