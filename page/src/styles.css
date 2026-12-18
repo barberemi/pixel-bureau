@@ -362,6 +362,27 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--rule
 .td-save{margin-top:12px;padding:8px 10px;border:1px dashed var(--warn);font-size:var(--fs-sec)}
 .td-save-row{display:flex;justify-content:space-between;align-items:center;gap:8px}.td-save .hint:empty{display:none}
 .td-save .td-lost{margin:4px 0 0;color:var(--warn);font-weight:600}
+/* Temps passé IA (47-tempsia.js) : le tri en cartes de l'appli, case pixel, fusion en deux clics, points du sprint */
+.ti-top{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;font-size:var(--fs-meta);color:var(--muted);margin:0 0 8px}.ti-top b{color:var(--ink)}
+.ti-sec{margin:14px 0 2px;font-size:var(--fs-sec);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.ti-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media (max-width:760px){.ti-grid{grid-template-columns:minmax(0,1fr)}}
+.ti-card{margin:14px 4px 6px 0}.ti-card.ti-full{grid-column:1/-1}.ti-card.off{opacity:.55}
+.ti-card.src{outline:3px solid var(--accent);outline-offset:3px}.ti-card.tgt{outline:3px dashed var(--accent);outline-offset:3px}
+.ti-card .ap-l button{margin:2px 6px 2px 0}
+button.ti-ck{position:relative;flex:none;width:18px;height:18px;padding:0;margin:0;background:var(--panel);cursor:pointer}
+button.ti-ck.on{background:var(--brand,var(--accent))}
+button.ti-ck.on::after{content:'';position:absolute;left:2px;top:8px;width:2px;height:2px;color:var(--on-brand,#fff);background:currentColor;box-shadow:2px 2px,4px 4px,6px 2px,8px 0,10px -2px,12px -4px}
+.ti-sub{font-size:var(--fs-meta);color:var(--muted);padding-left:8px;border-left:2px solid var(--rule)}
+.ti-why{color:var(--warn)}
+.ti-ban{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;margin:0 0 8px;border:2px solid var(--accent);font-weight:600}
+.ti-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}.ti-form .ti-wide{grid-column:1/-1}
+.ti-form label{display:grid;gap:2px;font-size:var(--fs-meta);color:var(--muted)}
+.ti-form input,.ti-form select{font:inherit;font-size:var(--fs-panel);padding:4px 6px;color:var(--ink);background:var(--panel);border:2px solid var(--rule);min-width:0}
+.ti-sum{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ti-pts{display:flex;flex-wrap:wrap;gap:0;align-items:center}.ti-pts>span{margin-right:6px}
+.ti-pts button{min-width:34px;padding:4px 6px}.ti-mod{background:var(--warn);color:var(--on-warn)}
+.ti-done{margin:6px 0;font-size:var(--fs-panel)}
+.ti-modal [data-kronn-action]::after{content:none}
 .td-modal [data-kronn-action]::after{content:none}.td-open{display:block;margin:8px 0}.st-row .td-open{display:inline-block;margin:0}
 /* « Nouvel agent » : le « + » d'une baie de la salle Serveurs (66-newagent.js, #64) */
 .na-modal{width:min(640px,calc(100vw - 32px));left:max(16px,calc(50% - 320px))}

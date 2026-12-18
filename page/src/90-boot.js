@@ -156,6 +156,7 @@ function refreshAll(){TEAM=mergedTeam();const o=mergedOffice();if(o)setData(o,OF
   SUPPORT=readSupport(k); // 48-support.js (#62)
   BOSS_PAGES=readBossPages(k)||[];PAGELIST=readPageList(k);PAGE_TV=readPageTv(k); // 47-bosspages.js (#61), 47-projo.js
   TODOS=readTodos(k); // 47-todos.js
+  TI=readTempsIa(k); // 47-tempsia.js : le tri du récap Temps passé IA
   STATUTS=readStatuts(k); // 48-statuts.js (démo : après refreshAll, qui fixe le jour affiché)
   KIOSQUE=readKiosque(k); // 87-kiosque.js : les alertes d'info du bandeau (cron kiosque ; démo : après refreshAll)
   OEIL=readOeil(k); // 69-oeil.js : tes PR et les relectures demandées (cron office ; démo : après refreshAll)
@@ -177,6 +178,7 @@ function refreshAll(){TEAM=mergedTeam();const o=mergedOffice();if(o)setData(o,OF
   if(!ABSENCES&&DEMO)ABSENCES=absencesDemo();
   if(!MAILS&&DEMO)MAILS=mailDemo();
   if(!TODOS&&DEMO)TODOS=todosDemo(); // 47-todos.js
+  if(!TI&&DEMO)TI=tempsIaDemo(); // 47-tempsia.js
   if(!SUPPORT&&DEMO)SUPPORT=supportDemo();
   ATELIER=readAtelier(k)||(DEMO?atelierDemo():null); // 68-atelier.js : 1er étage
   RETOURS=readRetours(k)||(DEMO?retoursDemo():null); // 68-retours.js : 3e étage
@@ -227,6 +229,8 @@ function onPageData(e){
   if(sq)SPRINTQUEST=sq; // 68-combles.js : la borne suit sa préparation (en cours, puis prête) sans recharger la page
   const td=readTodos(k)||readTodos(window.KronnPageData);
   if(td)todosArrived(td);else if(dk)tdRefresh(); // 47-todos.js : le tableau et la fenêtre suivent (canard compris)
+  const ti=readTempsIa(k)||readTempsIa(window.KronnPageData);
+  if(ti)tempsIaArrived(ti); // 47-tempsia.js : la fenêtre du tri suit le récap (trié, posté)
   const gf=readGitfut(k)||readGitfut(window.KronnPageData);
   if(gf)GITFUT=gf;
   const ac=readActs(k)||readActs(window.KronnPageData);

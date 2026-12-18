@@ -260,7 +260,11 @@ function gateCard(parent,run,who){
       kronnModal(w,b,d==='discuss'?'Discuter le plan':'Décision de gate',()=>({c:who&&chars.find(x=>x.name===who),ico:d==='discuss'?'💬':'✋',name:clean(run.wf_name)+(g.gate?' · étape '+g.gate:''),
         small:d==='discuss'?'Ta question à l\'agent dans le commentaire (facultatif)':who?'Validation demandée par '+who:''}));row.appendChild(w);
     }
-    box.append(row,st);}
+    box.append(row,st);
+    if(TI&&g.run===TI.run&&g.gate==='tri'){ // Temps passé IA (47-tempsia.js) : le tri se fait dans sa fenêtre, qui approuve cette gate
+      const o=document.createElement('button');o.type='button';o.className='on ti-open';o.textContent='🗂 Ouvrir le tri';o.onclick=()=>tiOpen();
+      row.insertBefore(o,row.firstChild);
+    }}
   else{
     waitBtn(box,'Décider',"Le bouton arrive d'ici une minute : la gate arrive sur la page au prochain passage du cron live (chaque minute)."); // 51-scene.js
   }
