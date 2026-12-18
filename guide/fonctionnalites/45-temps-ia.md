@@ -2,10 +2,22 @@
 
 Le récap de fin de sprint de ce que tu as fait sur l'outillage IA (workflows, agents, Le Bureau, Kronn) quand ce travail n'a pas son propre ticket Jira. Chaque sprint, une automatisation Jira te crée un ticket de suivi « [Suivi] Temps passé IA » avec un tableau vide Date | Workflow | Action | Détail ; le Bureau le remplit pour toi, après ton tri et ta validation.
 
+## Angela, au RDC
+
+Le récap est incarné par **Angela** (⏱ Temps passé IA), au RDC comme les autres agents.
+
+![Angela pose son registre sur le bureau du boss](../img/angela-registre.png)
+
+- **Le registre** : le jeudi, quand le récap attend ta validation, elle va au bureau du boss et y pose un registre ; sa bulle « ⏱ N pts à valider » reste jusqu'à ta décision. La loupe montre la scène quand elle commence, et la galerie du RDC la rejoue (« Le registre », ▶ voir).
+- **Le fil** : « Angela a préparé le récap du sprint X (N lignes, ~H) » quand le tri t'attend, puis « posté dans <ticket> · N pts ».
+- **Sa fiche** : ce qu'elle fait maintenant, son programme (le jeudi à 15 h, la semaine de fin de sprint), **🗂 Ouvrir le tri** quand sa gate attend, et **▶ Lancer** pour lancer le récap tout de suite, sans rien à remplir.
+
+![La fiche d'Angela](../img/fiche-angela.png)
+
 ## Quand il passe
 
 - **Le jeudi de la fin du sprint**, vers 15 h (réglage `temps_ia.heure`). Les autres jeudis, il ne fait rien.
-- **À la main** quand tu veux : ↻ Relancer sur la ligne « temps passé IA » du panneau 📡 Fraîcheur.
+- **À la main** quand tu veux : **▶ Lancer** sur la fiche d'Angela (ou ↻ Relancer sur la ligne « temps passé IA » du panneau 📡 Fraîcheur). Le garde-fou s'applique aussi.
 - **Garde-fou dès le départ** : pas de ticket de suivi ouvert pour le sprint, ou un tableau qui a déjà une ligne remplie, et le récap s'arrête tout de suite, sans agent (0 jeton). Il ne réécrit jamais un tableau rempli.
 
 ## Ce qu'il relève
@@ -14,7 +26,7 @@ Sur les dates du sprint, l'historique de Claude Code des projets d'outillage IA 
 
 ## Le tri
 
-Le récap t'attend dans « ✋ À toi » : sur sa carte de validation, **🗂 Ouvrir le tri** ouvre la fenêtre.
+Le récap t'attend dans « ✋ À toi » : sur sa carte de validation (ou la fiche d'Angela), **🗂 Ouvrir le tri** ouvre la fenêtre.
 
 ![La fenêtre du tri](../img/temps-ia-fenetre.png)
 
