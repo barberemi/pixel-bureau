@@ -4,7 +4,7 @@
 // Le bandeau rouge, sous la barre de l'heure, enchaîne les alertes de moins de 2 h, la plus récente d'abord, dans la langue
 // du Bureau quand l'alerte y existe (sinon l'autre, avec son étiquette). Un clic ouvre l'écran : le carton BREAKING NEWS, le
 // globe qui tourne, ralentit sur le pays et zoome sur la ville, puis l'article (titre, image, chapô, lien), dans la fenêtre
-// du gabarit (openDialog) en plein écran : Échap ou × ferme.
+// du gabarit (openDialog), une grande modale : Échap ou × ferme.
 // Terres : 87-kiosque-carte.js (Natural Earth). Seulement dans le HUD ; rien sans dataset.
 let KIOSQUE=null;
 function readKiosque(src){
@@ -89,15 +89,15 @@ function kqProj(lon,lat,lon0,lat0,R,cx,cy){
   return [cx+R*Math.cos(p)*Math.sin(dl),cy-R*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(dl))];
 }
 const KQ_COL={space:[5,7,15],sea:[23,58,107],land:[76,194,124],coast:[46,140,88]};
-function kqGlobe(ctx,img,lon0,lat0,R){
-  const W=img.width,H=img.height,d=img.data,r=Math.PI/180,sp=Math.sin(lat0*r),cp=Math.cos(lat0*r),cx=W/2,cy=H/2,fine=R>H;
+function kqGlobe(ctx,img,lon0,lat0,R,cx=img.width/2,cy=img.height/2){
+  const W=img.width,H=img.height,d=img.data,r=Math.PI/180,sp=Math.sin(lat0*r),cp=Math.cos(lat0*r),fine=R>H;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const i=(y*W+x)*4,X=(x+.5-cx)/R,Y=(cy-y-.5)/R,q=X*X+Y*Y;
     let c=KQ_COL.space,k=1;
     if(q<=1){
       const z=Math.sqrt(1-q),lat=Math.asin(Math.max(-1,Math.min(1,z*sp+Y*cp)))/r,lon=lon0+Math.atan2(X,z*cp-Y*sp)/r;
       c=kqLand(lon,lat,fine)?KQ_COL.land:KQ_COL.sea;k=.55+.45*z; // ombre vers le bord
-    }else if(((x*7+y*13)%97)===0)c=[120,130,170]; // quelques étoiles
+    }else if(((Math.imul(x,73856093)^Math.imul(y,19349663))>>>0)%173===0)c=[150,160,200]; // quelques étoiles, semées au hasard (fixe)
     d[i]=c[0]*k;d[i+1]=c[1]*k;d[i+2]=c[2]*k;d[i+3]=255;
   }
   ctx.putImageData(img,0,0);
@@ -130,15 +130,20 @@ function kqFrame(now){
   if(!KQ.open||!el){KQ.raf=0;return;}
   const x=kqItems().find(y=>y.id===KQ.open);
   if(!x){kqClose();return;}
-  const e=kqReduced()?1e9:now-KQ.t0, cv=el.querySelector('canvas'), ctx=cv.getContext('2d');
-  if(!KQ.img)KQ.img=ctx.createImageData(cv.width,cv.height);
-  const c=kqCam(x,e,cv.height);
-  kqGlobe(ctx,KQ.img,c.lon,c.lat,c.R);
-  if(x.lat!=null&&e>KQ_TL.land-300){const p=kqProj(x.lon,x.lat,c.lon,c.lat,c.R,cv.width/2,cv.height/2);if(p)kqPin(ctx,p,e,e>KQ_TL.zoom?kqPlain(x.ville||x.pays||'').toUpperCase():null);}
+  const e=kqReduced()?1e9:now-KQ.t0, cv=el.querySelector('canvas'), ctx=cv.getContext('2d'), art=el.querySelector('.kq-art');
+  // le canevas épouse la carte (environ 260 pixels de haut, agrandis net) : les étoiles partout, pas de bandes
+  const m=cv.parentNode, sc=Math.max(1,(m.clientHeight||260)/260), W=Math.max(40,Math.round((m.clientWidth||400)/sc)), H=Math.max(40,Math.round((m.clientHeight||260)/sc));
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;KQ.img=null;}
+  if(!KQ.img)KQ.img=ctx.createImageData(W,H);
+  // le globe au centre de ce qui reste visible : il glisse à gauche quand l'article arrive à droite (côte à côte seulement)
+  const side=art.offsetLeft>0?art.offsetWidth/sc:0, k=kqEase((e-KQ_TL.art)/450), cx=(W-side*k)/2, cy=H/2;
+  const c=kqCam(x,e,Math.min(H,W-side));
+  kqGlobe(ctx,KQ.img,c.lon,c.lat,c.R,cx,cy);
+  if(x.lat!=null&&e>KQ_TL.land-300){const p=kqProj(x.lon,x.lat,c.lon,c.lat,c.R,cx,cy);if(p)kqPin(ctx,p,e,e>KQ_TL.zoom?kqPlain(x.ville||x.pays||'').toUpperCase():null);}
   el.querySelector('.slam').hidden=e>KQ_TL.slam;
   el.querySelector('.st').textContent=c.st;
   el.querySelector('.co').textContent=x.lat!=null&&e>KQ_TL.land?`${Math.abs(x.lat).toFixed(2)}° ${x.lat<0?'S':'N'} · ${Math.abs(x.lon).toFixed(2)}° ${x.lon<0?'O':'E'}`:'';
-  const art=el.querySelector('.kq-art');if(e>KQ_TL.art&&art.classList.contains('off'))art.classList.remove('off');
+  if(e>KQ_TL.art&&art.classList.contains('off'))art.classList.remove('off');
   if(e>=1e9)return void(KQ.raf=0); // mouvement réduit : l'état final, une fois
   KQ.raf=requestAnimationFrame(kqFrame);
 }
