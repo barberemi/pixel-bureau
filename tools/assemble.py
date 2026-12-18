@@ -264,6 +264,8 @@ def page_config(cfg):
         "atelier_chain": str((cfg.get("models") or {}).get("impl_chain") or branche_atelier(cfg) or "")[:8],  # tickets sortis aujourd'hui (runs de la chaîne)
         # le rejeu (models.impl_rejeu) : ses runs restent hors du 1er et du RDC ; Palpatine les joue à la salle des serveurs
         "rejeu_wf": str((cfg.get("models") or {}).get("impl_rejeu") or "")[:8],
+        # le récap Temps passé IA (workflows.temps_ia) : Angela (49-angela.js) l'incarne au RDC, son registre au bureau du boss
+        "tempsia_wf": str((cfg.get("workflows") or {}).get("temps_ia") or "")[:8],
         "combles_url": combles_url(cfg),  # l'étage secret (68-combles.js) : la borne ouvre Sprint Quest
         "noel_url": combles_noel_url(cfg),  # en décembre, le sapin des Combles ouvre Pixel Noël
     }
@@ -441,7 +443,7 @@ def defaults(cfg):
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
             "rejeu", "traductions", "cve", "kiosque", "temps_ia")
 # crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
-CRON_MODELS = ("cve",)
+CRON_MODELS = ("cve", "temps_ia")  # temps_ia : Angela, le récap Temps passé IA (49-angela.js)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
 
 
