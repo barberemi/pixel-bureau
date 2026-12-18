@@ -24,8 +24,8 @@ OFFICE = [("dwight", "Dwight"), ("jim", "Jim"), ("stanley", "Stanley"), ("phylli
           ("erin", "Erin"), ("ryan", "Ryan")]
 ROLES = {"dev": ("Développement", None), "lead": ("Tech Lead", "lead"), "qa": ("Test", "qa"), "po": ("Product owner", "po"),
          "sm": ("Facilitation", "sm")}  # libellés neutres : le rôle, pas la personne
-DATASETS = ["office", "live", "team", "gates", "payroll", "avatars", "agents", "bosspages", "pagelist", "gitfut", "layout", "actions", "duck", "absences", "mails", "mail_rules", "support", "todos", "atelier", "retours", "redaction", "statuts", "sprintquest", "oeil", "rejeu_resume"]
-CRONS = ("office", "live", "team", "payroll", "canard", "absences", "courrier", "support_poll", "chaine_bilan", "support_bilan", "redaction_bilan", "retours_bilan", "revue_bilan", "rejeu_bilan")
+DATASETS = ["office", "live", "team", "gates", "payroll", "avatars", "agents", "bosspages", "pagelist", "gitfut", "layout", "actions", "duck", "absences", "mails", "mail_rules", "support", "todos", "atelier", "retours", "redaction", "statuts", "sprintquest", "oeil", "rejeu_resume", "kiosque"]
+CRONS = ("office", "live", "team", "payroll", "canard", "absences", "courrier", "support_poll", "chaine_bilan", "support_bilan", "redaction_bilan", "retours_bilan", "revue_bilan", "rejeu_bilan", "kiosque")
 # les lignes de la revue de PR : ajoutées une par revue (reviews, review_meta), ou mises à jour par session (review_sessions)
 DATASET_KINDS = {"reviews": "time_series", "review_meta": "time_series", "review_sessions": "collection"}
 DATASET = lambda name: {"name": name, "kind": DATASET_KINDS.get(name, "snapshot"), "max_points": 50000}  # noqa: E731

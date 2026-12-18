@@ -115,6 +115,7 @@ function hudRender(){
   if(HUD.menu)hudMenu();else document.getElementById('hb-pause')?.remove();
   if(HUD.panel==='live'){const b=document.querySelector('#immb-panel .immb-pbody');if(b&&!(KM_OPEN&&b.contains(KM_OPEN))&&performance.now()>PRESS_HOLD)hudLiveFill(b);}
   if(HUD.fiche)hudDrawerTitle();
+  kqStrip(); // 87-kiosque.js : le bandeau des alertes d'info, sous la barre de l'heure (placée au rendu d'avant)
   hudTopFit();
 }
 // la barre de l'heure : centrée, mais jamais collée à la fiche et à « À toi » (ni à la pastille des étages) ; à l'étroit,

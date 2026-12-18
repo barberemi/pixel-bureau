@@ -187,6 +187,10 @@ SHOTS = {
     "hud-menu": (1440, 900, AT(11) + HUD0 + "HUD.menuSel='options';immB.menu(true);", None),
     "hud-aide": (1440, 900, AT(11) + HUD0 + "immB.help();", None),
     "hud-tel": (390, 844, AT(11) + HUD0, None),
+    # le kiosque (87-kiosque.js) : le bandeau des alertes d'info sous la barre de l'heure, puis l'écran BREAKING NEWS à sa fin
+    # (globe posé sur la ville, article ouvert) ; trois alertes fictives de la démo
+    "hud-kiosque": (1440, 900, AT(11) + HUD0 + "KQ.i=0;KQ.sig='';hudRender();", None),
+    "hud-kiosque-ecran": (1440, 900, AT(11) + HUD0 + "kqOpen(kqItems()[0].id);KQ.t0=performance.now()-1e9;", None),
     "hud-fil": (1440, 900, AT(11) + HUD0 + "immB.open('fil');", None),
     "hud-recap": (1440, 900, AT(11) + HUD0 + "immB.open('recap');", None),
     "hud-etages": (1440, 900, AT(11) + HUD0 + "immB.open('etages');", None),

@@ -167,6 +167,9 @@ TEMPLATES = {
     # failles Composer du site : chaque matin du lundi au jeudi, composer audit ; des avis : ta gate, puis un ticket et sa PR pour
     # toutes (réglage cve) ; sans réglage cve ou sans Jira : pas créé
     "cve": ("workflow", ("workflows", "cve"), {n: "workflows/cve.py" for n in ("releve", "pr", "choix", "fin")}),
+    # le kiosque : les alertes d'info (breakings) des éditions du réglage kiosque, toutes les 2 min, pour le bandeau du HUD
+    # et l'écran BREAKING ; sans réglage kiosque : pas créé
+    "kiosque": ("workflow", ("workflows", "kiosque"), {"releve": "workflows/kiosque.py"}),
     "ask": ("quick_prompt", ("actions", "ask"), {}),
     "sketch": ("quick_prompt", ("actions", "sketch"), {}),
 }
@@ -317,7 +320,7 @@ REVIEW_CFG = ("review", "jira", "kronn", "models", "rhythm", "workflows", "actio
 PART_CHAINE = CHAINE_SCRIPTS + ("workflows/rejeu.py",)  # la part de la config de la chaîne (le rejeu y ajoute la sienne)
 # scripts qui ne lisent que leurs réglages : _cfg.py à la place du socle, pour se relire en entier (ils lancent un
 # déploiement ou une purge)
-SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py", "workflows/traductions.py", "workflows/cve.py")
+SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py", "workflows/traductions.py", "workflows/cve.py", "workflows/kiosque.py")
 MAX_SCRIPT = 110 * 1024  # marge sous les 128 Kio d'un argument (tests/test_templates.py)
 
 
@@ -644,6 +647,9 @@ def skipped(key, cfg):
         return not fastly_services(cfg)
     if key == "cve":  # aucun réglage cve (pack ou config), ou pas de Jira pour créer le ticket
         return not ((cfg.get("jira") or {}).get("config_id") and isinstance(assemble.merged(cfg).get("cve"), dict))
+    if key == "kiosque":  # aucun réglage kiosque (pack ou config) avec une source ou un secours
+        k = cfg.get("kiosque")
+        return not (isinstance(k, dict) and any(isinstance(k.get(s), dict) and k[s].get("url") for s in ("source", "secours")))
     if key == "traductions":  # aucune adresse de Tools réglée (traductions.url)
         return not (cfg.get("traductions") or {}).get("url")
     if key in ("support", "support_poll", "support_skip") or key.startswith("support_"):  # console Support (#62) : canal Teams réglé (support.team, support.channel)
