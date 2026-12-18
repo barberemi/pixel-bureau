@@ -74,6 +74,9 @@ function galleryScenes(){
   const palp=palpChar(); // 49-palpatine.js : le rejeu d'un ticket livré, à la salle des serveurs
   if(palp&&palpPlace())add({fam:'Petits moments',ok:true,c:palp,ico:'⚡',n:palp.name+' rejoue un ticket',d:'Lumières baissées, il foudroie la baie des serveurs ; sa bulle suit l\'étape du run',
     w:'Pendant un rejeu (sa fiche, ou un ticket terminé)',play:{len:60e3,speed:1,setup:s=>{SCENE_DEMO.flag='palp';}}});
+  const ang=angelaScene(); // 49-angela.js : le récap Temps passé IA, son registre au bureau du boss
+  if(ang)add({fam:'Petits moments',ok:true,c:ang,ico:'⏱',n:'Le registre',d:ang.name+' va au bureau du boss et y pose son registre ; sa bulle donne les points à valider',
+    w:'Le jeudi de la fin du sprint, quand le récap Temps passé IA attend ta validation',play:{len:40e3,speed:1,setup:s=>{SCENE_DEMO.flag='angela';SCENE_DEMO.angela=ang.key;}}});
   const sp=typeof spAgent==='function'&&SUPPORT&&spAgent();
   if(sp)add({fam:'Petits moments',ok:true,c:sp,ico:'🧯',n:sp.name+' : feu éteint',d:'Réponse postée dans le fil Support',w:'3 min après la réponse',
     play:{len:3*60e3,speed:10,setup:s=>{SUPPORT=Object.assign({},SUPPORT,{threads:[...(SUPPORT.threads||[]),{id:'demo',from:'Démonstration',at:galIso(s-120e3),text:'Démonstration',url:'',state:'done',replies:1,mine:{at:galIso(s),text:'Démonstration'}}]});}}});

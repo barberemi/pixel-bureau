@@ -376,6 +376,7 @@ const lastRun=(c,w)=>c.top&&c.top.filter(r=>String(r.wf).startsWith(String(w.wf)
 // agent cron : « ⏰ Son programme », un bloc par cron (programme en clair, anneau jusqu'au prochain passage, dernier run)
 // et « ↻ Passer maintenant » s'il est relançable ; ses crons ne reviennent pas dans « Relancer »
 function programmeBlock(side,c){
+  if(angelaIs(c))return; // 49-angela.js : son programme et ▶ Lancer sont dans son bloc
   const list=cronsOf(c);if(!list.length)return;
   const box=foldSection(side,'programme','⏰ Son programme',null); // replié par défaut : une section longue
   for(const x of list){
@@ -393,7 +394,7 @@ function relaunchBlock(side,c){
   if(!ACTIONS.relaunch)return;
   if(!c.wf||!c.wf.length)return;
   const crons=cronsOf(c).map(x=>x.wf);
-  const list=RELAUNCH.filter(w=>c.wf.includes(String(w.wf).slice(0,8))&&!crons.includes(w.wf));if(!list.length)return;
+  const list=RELAUNCH.filter(w=>c.wf.includes(String(w.wf).slice(0,8))&&!crons.includes(w.wf)&&w.bureau!=='temps_ia');if(!list.length)return; // Angela : ▶ Lancer dans son bloc (49-angela.js)
   const box=foldSection(side,'relance','Relancer',list.length,true);
   for(const w of list){
     const host=document.createElement('div');host.className='relaunch';host.setAttribute('data-kronn-action-slot-host','');
