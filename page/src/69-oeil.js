@@ -180,7 +180,11 @@ function oeChips(t){
   if(p&&p.threads>0)c.push(['',plural(p.threads,'fil','fils')]);
   if(p&&p.conflict)c.push(['cf','conflit']);
   if(p&&p.ci==='ko')c.push(['cf','CI rouge']);
-  return c.length?`<div class="oe-chips">${c.map(([k,v])=>`<span class="${k}">${esc(v)}</span>`).join('')}</div>`:'';
+  // l'état principal (le premier qui a un ton) en étiquette de coin, comme les cartes de l'appli ; son auteur reste en pastille
+  const i=c.findIndex(([k])=>k), main=i<0?null:c.splice(i,1)[0], at=main?main[1].indexOf(' · '):-1;
+  if(main&&at>0)c.unshift(['',main[1].slice(at+3)]);
+  return (main?`<span class="oe-tag ${main[0]}">${esc(at>0?main[1].slice(0,at):main[1])}</span>`:'')+
+    (c.length?`<div class="oe-chips">${c.map(([k,v])=>`<span class="${k}">${esc(v)}</span>`).join('')}</div>`:'');
 }
 function oeCard(t,grey){
   const row=document.createElement('div');row.className='oe-row'+(grey?' oe-grey':'')+(t.k===OE_CUR?' oe-now':'')+(t.kind==='asked'||t.kind==='notready'?' oe-as':'');

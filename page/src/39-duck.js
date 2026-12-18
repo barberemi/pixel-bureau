@@ -241,15 +241,14 @@ function renderDuck(side){
   const list=DUCKS.slice().sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')));
   const db=foldSection(side,'duck-discs','Ses discussions',list.length,true);
   if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='Personne ne lui a parlé ces 14 derniers jours.';db.appendChild(e);return;}
-  const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';
+  // une carte de l'appli (ap-card) par discussion : « Attend ta réponse » ou son âge en étiquette de coin
   for(const d of list){
-    const li=document.createElement('li'), t=ms(d.updated);
-    li.innerHTML=`<span class="dot" style="background:${d.awaiting?'var(--warn)':'var(--idle)'}"></span>`+
-      `<span>${discLink(d.id,esc(String(d.title||'').replace(/^🦆\s*/,'')))}<br><small style="color:var(--muted)">${esc(d.project||'Sans projet')}${t?' · '+esc(fmtDay(t)):''}</small></span>`+
-      `<span class="k">${d.awaiting?'<b style="color:var(--warn)">attend ta réponse</b>':''}</span>`;
-    ul.appendChild(li);
+    const card=document.createElement('div'), t=ms(d.updated);card.className='ap-card dk-card';
+    card.innerHTML=`<span class="sctag" style="background:${d.awaiting?'var(--env-gold)':'var(--sc-idle)'}">${d.awaiting?'Attend ta réponse':t?esc(fmtDay(t)):'Discussion'}</span>`+
+      `<div class="tk-ht">${esc(String(d.title||'').replace(/^🦆\s*/,''))}</div><div class="ap-l"><span class="ap-c">${esc(d.project||'Sans projet')}</span></div>`+
+      `<div class="ap-l ap-go">${discLink(d.id,d.awaiting?'💬 Lui répondre ↗':'Ouvrir ↗')}</div>`;
+    db.appendChild(card);
   }
-  db.appendChild(ul);
 }
 // « 14:05 » aujourd'hui, « lun. 5 oct. » avant
 function fmtDay(t){

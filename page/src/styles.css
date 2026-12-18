@@ -357,6 +357,10 @@ button.back kbd{font:var(--fs-meta) var(--font-mono);border:1px solid var(--rule
 .td-m,.td-act{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;align-items:center}.td-act button{font-size:var(--fs-meta);padding:2px 7px}
 .td-chip{background:var(--chip);padding:1px 7px}.td-wait{color:var(--warn);font-weight:700}
 .td-del{position:absolute;top:4px;right:4px;width:20px;height:20px;padding:0;font-size:var(--fs-panel);line-height:1}
+/* les todos en cartes de l'appli : cadre, ombre et étiquette de coin d'ap-card ; supprimer au bout des actions */
+.td-card.ap-card{display:block;margin:16px 10px 12px 0;padding:12px 12px 10px;cursor:grab}
+.td-card.ap-card .td-t{font-weight:600;line-height:1.3}.td-card.ap-card>.sctag{max-width:70%;overflow:hidden;text-overflow:ellipsis}
+.td-act .td-del{position:static;width:auto;height:auto;padding:2px 7px;margin-left:auto;font-size:var(--fs-meta)}
 .td-add{display:flex;gap:6px}.td-add input{flex:1;min-width:0}
 .td-add input,.td-add select{padding:6px 8px;font:inherit;font-size:var(--fs-panel);color:var(--ink);background:var(--panel);border:1px solid var(--rule)}
 .td-save{margin-top:12px;padding:8px 10px;border:1px dashed var(--warn);font-size:var(--fs-sec)}
@@ -548,6 +552,11 @@ body.tv #tvticker{display:block;position:fixed;left:0;right:0;bottom:0;height:48
 .relaunch>button:disabled{opacity:.5;cursor:not-allowed}
 .relaunch>.note{grid-column:1/3}
 .relaunch.kmodal{display:block}
+/* les blocs d'une fiche d'agent en cartes de l'appli (Lancer, Son programme, Relancer, Lui poser une question) */
+.relaunch.rl-card:not(.kmodal){position:relative;display:block;background:var(--chip);color:var(--ink);border:3px solid #000;box-shadow:3px 3px 0 #000;padding:12px 12px 10px;margin:16px 14px 14px 0}
+.relaunch.rl-card:not(.kmodal)>.sctag{right:-8px;top:-12px;font:400 10px/1.2 'BureauLabel',var(--font-mono);padding:2px 6px;border-width:2px;box-shadow:2px 2px 0 #000;max-width:70%;overflow:hidden;text-overflow:ellipsis}
+.relaunch.rl-card:not(.kmodal)>button{margin-top:8px}.relaunch.rl-card:not(.kmodal) .rl-s{margin-top:2px}
+.kmodal>.sctag{display:none}
 .tk-last{border:1px solid var(--rule);border-left:3px solid var(--accent);padding:8px 10px;margin:0 0 8px;font-size:var(--fs-panel)}
 .tk-last .tk-h{font-size:var(--fs-meta);font-weight:700;text-transform:uppercase;color:var(--muted)}.tk-last .tk-t{margin:2px 0}.tk-last small{color:var(--muted)}
 .tk-gh{margin:0 4px;font-size:var(--fs-meta);color:var(--muted);text-decoration:none}.prm{font-size:var(--fs-meta);white-space:nowrap}.prm.err{color:var(--err);font-weight:700}
@@ -631,6 +640,9 @@ button.wc.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:
 .wc .wn{font-weight:650;font-size:var(--fs-panel);display:flex;justify-content:space-between;gap:6px}
 .wc .ws{font-weight:500;font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
 .wc .ww{font-size:var(--fs-panel);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;border-left:3px solid var(--tk);padding-left:5px;margin-top:2px}
+.wc{position:relative;overflow:visible}.who-grid{row-gap:18px;padding-top:10px}
+.wc .wtag{position:absolute;right:-8px;top:-12px;z-index:4;font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;padding:2px 6px;border:2px solid #000;box-shadow:2px 2px 0 #000;transform:rotate(3deg);background:var(--sc-idle);color:#000;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.wc.attn .wtag{background:var(--env-gold)}.wc .wtag:empty{display:none}
 .wc .wsub{font-size:var(--fs-sec);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .wc.abs{background:transparent}.wc.abs .wp img{filter:grayscale(1)}.wc.abs .wn,.wc.abs .ww{color:var(--muted)} /* absence (36-absences.js) */
 /* fiche « Calendrier de l'équipe » (36-absences.js) : ● bureau, 🏠 télétravail, — absence ; case coupée = demi-journée */
@@ -929,6 +941,10 @@ body.tv #tvkpi{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px
 .sp-new,.sp-failed{--c:var(--env-red)}.sp-gate{--c:var(--env-gold)}.sp-resolved{--c:var(--env-green)}.sp-run{--c:var(--env-blue)}.sp-answered,.sp-ignored{opacity:.75}
 .sp-top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.sp-t{color:var(--muted);font-size:var(--fs-sec)}
 .sp-tag{color:var(--on-accent)}
+/* l'état d'une demande, du courrier et d'un env de déploiement en étiquette de coin, comme les cartes de l'appli */
+.sp-card .sp-top .sp-tag,.ml-row .ml-tags>.ml-tag:first-child,.ml-hand .ml-tags>.ml-tag:first-child,.dp-card .dp-card-h .dp-chip{position:absolute;right:-8px;top:-12px;z-index:4;transform:rotate(3deg);border:2px solid #000;box-shadow:2px 2px 0 #000;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dp-card{position:relative;overflow:visible;margin-top:10px}
+.dp-card .dp-card-h .dp-chip{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;padding:2px 6px;color:#000;background:var(--env-gold)}
+.dp-card.free .dp-card-h .dp-chip,.dp-card.mine .dp-card-h .dp-chip{color:#000;background:var(--env-green)}.dp-card.ko .dp-card-h .dp-chip{color:#fff;background:var(--env-red)}
 .sp-subj{margin:6px 0 0;font-weight:700}.sp-txt{margin:6px 0 0;line-height:1.4}.sp-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .sp-r{font-size:var(--fs-sec);padding:1px 7px;background:var(--chip)}.sp-txt a{color:var(--accent);overflow-wrap:anywhere}
 .sp-s{margin-top:8px;color:var(--muted);font-size:var(--fs-sec)}.sp-s a,.sp-l{color:var(--accent);font-size:var(--fs-sec)}
@@ -1020,7 +1036,13 @@ body:not(.tv) .cv-wrap.rejeu{outline:4px solid var(--warn);outline-offset:-4px}
    qui ne se coupe pas à ses frontières (rtBrk) se coupe quand même plutôt que de sortir de la carte */
 .rt-win .rt-tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
 .rt-win .rt-card code{font:700 var(--fs-meta) var(--font-mono);background:rgba(0,0,0,.08);padding:0 3px;overflow-wrap:anywhere}
-.rt-win .rt-card.cur{border-color:var(--err-deep)}.rt-win .rt-card.on{box-shadow:inset 0 0 0 3px var(--accent)!important}
+/* un fil en carte de l'appli : cadre, ombre dure, l'auteur (ou « 🛠 en cours ») en étiquette de coin */
+.rt-win .rt-card{position:relative;border:3px solid #000;box-shadow:3px 3px 0 #000!important;margin:22px 8px 12px 0;width:calc(100% - 8px);padding:10px 8px 8px}
+.rt-win .rt-card>.sctag{right:-8px;top:-12px;font:400 9px/1.2 'BureauLabel',var(--font-mono);padding:2px 5px;border-width:2px;box-shadow:2px 2px 0 #000;max-width:80%;overflow:hidden;text-overflow:ellipsis}
+.rt-win .rt-card>.sctag.cur{background:var(--env-gold)}
+:root[data-skin] body:not(.tv) .rt-win .rt-card{margin:22px 8px 12px 0;border:3px solid #000} /* plus précis que l'habillage pixel des boutons */
+:root[data-skin] body:not(.tv) .rt-win .rt-card.cur{border-color:var(--err-deep)}
+.rt-win .rt-card.cur{border-color:var(--err-deep)}.rt-win .rt-card.on{box-shadow:3px 3px 0 #000,inset 0 0 0 3px var(--accent)!important}
 .rt-det{background:var(--panel);color:var(--ink);padding:12px;display:flex;flex-direction:column;gap:8px;font:var(--fs-panel)/1.45 var(--font-ui)}
 .rt-det .mono{font:700 var(--fs-sec) var(--font-mono);color:var(--accent);overflow-wrap:anywhere}.rt-det p{margin:0;overflow-wrap:anywhere}
 .rt-det code{font:700 var(--fs-meta) var(--font-mono);background:var(--chip);padding:1px 4px}.rt-det .mut{color:var(--muted)}
@@ -1169,6 +1191,9 @@ body.tv .mtbar{display:none}
 .oe-s{color:var(--mordor-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oe-chips{display:flex;flex-wrap:wrap;gap:6px}
 .oe-chips span{font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;border:2px solid #000;padding:2px 6px;background:var(--mordor-ink);color:var(--mordor)}
+.oe-tag{position:absolute;right:-8px;top:-12px;z-index:4;font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:2px 6px;transform:rotate(3deg);white-space:nowrap;max-width:65%;overflow:hidden;text-overflow:ellipsis;background:var(--mordor-ink);color:var(--mordor)}
+.oe-tag.rq{background:var(--braise-2)}.oe-tag.cf{background:var(--sang);color:var(--mordor-ink)}.oe-tag.as{background:var(--env-blue);color:#000}
+.oe-row.oe-now>.oe-tag{right:26px} /* l'œil 👁 occupe déjà le coin de la carte qu'il regarde */
 .oe-chips .rq{background:var(--braise-2)}.oe-chips .cf{background:var(--sang);color:var(--mordor-ink)}.oe-chips .as{background:var(--env-blue)}
 .oe-q{font-size:var(--fs-sec);color:var(--mordor-q);border-left:2px solid var(--sang);padding-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* toujours là : la carte regardée ne grandit pas */
 .oe-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -1282,6 +1307,9 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 .ap-sq i.run{background:var(--env-gold)}.ap-sq i.ko{background:var(--env-red)}.ap-sq i.todo{background:var(--idle-deep);opacity:.55}
 .ap-cap{font:400 9px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);overflow-wrap:anywhere}.ap-cap a{color:inherit}
 .ap-band{border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 10px;margin:20px 14px 12px 0;background:var(--sc-band);color:#fff;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;text-shadow:2px 2px 0 #000}
+/* une discussion en carte de l'appli (canard, « À lire ») : le lien vers Kronn en bouton */
+.ap-go a{display:inline-block;font:400 10px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;text-decoration:none;color:#fff!important;background:var(--sc-band);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:5px 9px}
+.ap-go a:hover,.ap-go a:focus-visible{background:var(--accent);color:var(--on-accent)!important}
 /* services : la frise des 24 h dans la carte */
 .sv-h{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px}.sv-h i{height:10px}
 #side .sv-note{margin:0 14px 4px 0}

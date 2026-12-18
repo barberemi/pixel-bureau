@@ -20,7 +20,7 @@ function setup() {
     var QC = byKey['${a}']; QC.runs = [];
     var qmk = (status, min, res) => ({wf: '${wf}', run: 'r' + min, status, _s: T - min * 60e3, _e: status === 'Success' || status === 'Failed' ? T - (min - 2) * 60e3 : null, res});
     var qgrab = () => { box = null; runBlock({}, QC); return box; };
-    var qform = b => b.kids.find(k => k.className === 'relaunch rl-form');`);
+    var qform = b => b.kids.find(k => k.className === 'relaunch rl-form rl-card');`);
   return {run, J: code => JSON.parse(run('JSON.stringify(' + code + ')'))};
 }
 
@@ -40,7 +40,7 @@ test('dernier ticket créé : le plus récent run réussi qui a un résultat, av
   assert.match(multi, /Derniers tickets créés \(2\)/);
   assert.match(multi, /browse\/DM-3"[^>]*>DM-3 ↗<\/a> Générer<\/div><div class="tk-t"><a [^>]*browse\/DM-4"[^>]*>DM-4 ↗<\/a> Supprimer/);
   run(`QC.runs = [qmk('Success', 30)]; QB = qgrab();`);
-  assert.equal(J('QB.kids[0].className'), 'relaunch rl-form', 'aucun résultat : pas de bloc');
+  assert.equal(J('QB.kids[0].className'), 'relaunch rl-form rl-card', 'aucun résultat : pas de bloc');
 });
 
 test('trois intentions en cours ou en attente de validation grisent « Lancer… » (2e étage : trois à la fois au plus)', () => {
