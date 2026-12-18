@@ -41,7 +41,7 @@ function tpHtml(){
   const hrs=[];for(let h=0;h<=24;h+=2)hrs.push(`<span class="tp-hr${h%4?' odd':''}" style="left:${h/24*100}%">${String(h).padStart(2,'0')} h</span><span class="tp-tk" style="left:${h/24*100}%"></span>`);
   const next=M.find(m=>m.t>T+60e3), b=(cls,html,attrs)=>hudBtn('tp-b '+cls,html,attrs);
   return `<div class="tp-top">`+
-      `<span class="tp-clock"><b>${hm(T)}</b>${rp?`<span class="tp-st rp">⏪ ${mode==='play'?'Replay':'Pause'}</span>`:'<span class="tp-st live">● En direct</span>'}</span>`+
+      `<span class="tp-clock"><b>${hm(T)}</b>${rp?`<span class="tp-st rp">⏪ ${mode==='play'?'Replay':'Pause'}</span>`:'<span class="tp-st live">● En direct</span>'}${hudReleve('tp-rel')}</span>`+
       b('live'+(rp?'':' on'),'<span class="dot"></span>Direct',`data-tp="live" aria-pressed="${!rp}" title="Revenir au direct"`)+
       b(mode==='play'?'on':'',mode==='play'?'❚❚ Pause':'▶ Rejouer la journée',`data-tp="play" aria-pressed="${mode==='play'}" title="${mode==='play'?'Mettre en pause':'Rejouer la journée en accéléré'}"`)+
       b('','⏮ 15\'','data-tp="back" title="Reculer de 15 min"')+b('','15\' ⏭','data-tp="fwd" title="Avancer de 15 min"')+

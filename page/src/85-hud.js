@@ -43,13 +43,18 @@ function hudRegion(id,cls,html){
   if(HUD.sig[id]!==html){HUD.sig[id]=html;el.innerHTML=html;pixHtml(el);}
   return el;
 }
+// en rejeu, aux étages qui ont des valeurs ⏱ (68-atelier.js, floorReleve) : leur heure, comme la pastille de la page classique
+function hudReleve(cls){
+  const h=mode!=='live'&&typeof floorReleve==='function'?floorReleve():'';
+  return h?`<span class="${cls}" title="Les valeurs grisées précédées de ⏱ sont celles du relevé de ${h}, pas de l'heure rejouée">⏱ = relevé de ${h}</span>`:'';
+}
 function hudTop(){
   const fv=typeof FRESH_VIEW!=='undefined'?FRESH_VIEW:null, failed=(OFFICE&&OFFICE.bureau_failed)||{}, nf=Object.keys(failed).length;
   const cls=nf?'fail':fv&&fv.late?'late':'';
   const txt=nf?plural(nf,'cron en échec','crons en échec'):fv?fv.txt:'données de démo';
   const fr=hudBtn('hb-fr '+cls,`📡 ${fv?freshRing(fv.frac,14):''}<span class="t">${esc(txt)}</span>`,'data-act="live" title="Données en direct : fraîcheur de chaque source, relancer un cron"');
   const fl=FLOOR?hudBtn('hb-fln px',esc(hudFloorName(FLOOR))+' ›','data-act="floorfiche" title="Le panneau de l\'étage"'):`<span class="hb-fln px">${esc(hudFloorName(0))}</span>`;
-  return `<span class="rec${mode==='live'?'':' rp'}" title="${mode==='live'?'En direct':'Rejeu'}"></span><b class="clk">${hm(T)}</b>`+fl+fr+
+  return `<span class="rec${mode==='live'?'':' rp'}" title="${mode==='live'?'En direct':'Rejeu'}"></span><b class="clk">${hm(T)}</b>`+hudReleve('hb-rel')+fl+fr+
     hudBtn('hb-sb','🔍 Chercher <kbd>/</kbd>','data-act="search" title="Chercher un ticket, une PR, une personne (/)"')+
     (Object.keys(UI_SKINS).length>1?hudBtn('hb-sb','🎨','data-act="skin" title="Changer de thème" aria-label="Changer de thème"'):'');
 }
@@ -334,6 +339,8 @@ function hudKey(e){
   if(document.querySelector('.bp-modal')||KM_OPEN||(typeof LOUPE!=='undefined'&&LOUPE.cur)||HYPER||EDIT)return; // fenêtre, carte Kronn, loupe : la leur d'abord
   if(TV)return; // l'écran mural : T et Échap sont à 75-tv.js
   if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('.hb-btn')){e.preventDefault();e.target.closest('.hb-btn').click();return;}
+  if((e.key==='k'||e.key==='K')&&(e.metaKey||e.ctrlKey)&&!e.altKey&&HUD.panels.recherche&&!HUD.menu){ // ⌘K comme / : la palette, pas la fenêtre classique (64-search.js)
+    e.preventDefault();e.stopImmediatePropagation();hudOpen('recherche');return;}
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(HUD.menu&&(e.key==='ArrowDown'||e.key==='ArrowUp')){
     const L=hudMenuItems().map(x=>x[0]), i=L.indexOf(HUD.menuSel);HUD.menuSel=L[(i+(e.key==='ArrowDown'?1:L.length-1))%L.length];
@@ -347,7 +354,7 @@ function hudKey(e){
     else if(HUD.fiche){if(SEL_BACK[SEL_BACK.length-1]!=null&&HUD.fiche!=='sprint'){goBack();if(sel==null)hudFiche(null);}else hudFiche(null);}
     else{HUD.menuSel='reprendre';hudMenuSet(true);}
     return;}
-  if(e.key==='/'&&HUD.panels.recherche&&!HUD.menu){e.preventDefault();e.stopImmediatePropagation();hudOpen('recherche');return;} // sinon la fenêtre ⌘K (64-search.js)
+  if(e.key==='/'&&HUD.panels.recherche&&!HUD.menu){e.preventDefault();e.stopImmediatePropagation();hudOpen('recherche');return;} // sinon la fenêtre classique (64-search.js)
   const p=HUD_KEYS[e.key.toLowerCase()];
   if(p&&!HUD.menu){e.preventDefault();e.stopImmediatePropagation();if(p==='oeil'&&!oeilOn())return;hudOpen(p);}
 }

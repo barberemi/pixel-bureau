@@ -28,9 +28,9 @@ La couleur de l'hologramme dit à quoi sert un agent, la légende sous le plan l
 | 📺 Pages | violet | Les workflows qui remplissent une page Kronn : leur intérimaire prend le nom de la page (« Core Web Vitals »), un seul par page ; un agent nommé y entre par un cron qui publie dans une page (le reviewer de PR) | En salle de réunion, devant l'écran mural, le temps de la mise à jour |
 | 🛰 Autres | ambre | Les intérimaires de passage, sans page (« Intérimaire 1 », « Intérimaire 2 »…), et un agent nommé qui tourne seul en cron, sans page ni bouton | À sa place, ou aux places libres |
 
-La famille se calcule : la fiche de paie relève qui publie dans chaque page (`pages_snapshot.py`, `feeds` des pages de l'écran et des autres pages). Ajouter une page à l'écran ne change rien à la famille de son cron ; un agent du pack peut être forcé (`agents[].family` : `jour`, `page` ou `autre`). Dans 👥 L'équipe (touche Q), « ⚙ Agents » met les agents en avant sur le plan, avec leurs noms ; la famille de chacun est sa couleur.
+La famille se calcule : la fiche de paie relève qui publie dans chaque page (`pages_snapshot.py`, `feeds` des pages de l'écran et des autres pages). Ajouter une page à l'écran ne change rien à la famille de son cron ; un agent du pack peut être forcé (`agents[].family` : `jour`, `page` ou `autre`). Dans 👥 L'équipe (touche Q), « ⚙ Agents » met les agents en avant sur le plan, avec leurs noms ; la famille de chacun est sa couleur. Une seconde rangée choisit une seule famille (🧰 Au quotidien, 📺 Pages, 🛰 Autres) : ses agents seuls dans l'Équipe et en avant sur le plan.
 
-![Les agents mis en avant depuis l'Équipe](../img/familles-agents.png)
+![La famille « Pages » mise en avant depuis l'Équipe](../img/familles-agents.png)
 
 ## Ajouter un agent
 
