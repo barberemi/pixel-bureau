@@ -102,6 +102,8 @@ def liste(src, langue, r):
     """Les alertes d'une langue depuis une source : (code, [{id, titre, lien, heure}] ou None)."""
     hote = (r["hotes"] or {}).get(langue, "")
     code, data = lire(remplir(src.get("url"), langue=langue, hote=hote), r)
+    if code == 204:  # réponse vide : plus aucune alerte (pas « pas de réponse » : la dernière liste ne doit pas rester)
+        return code, []
     if data is None:
         return code, None
     items = chemin(data, src.get("items", ""))

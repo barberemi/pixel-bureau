@@ -135,6 +135,14 @@ class KiosqueTest(unittest.TestCase):
         self.assertEqual((d["sources"]["fr"], [x["id"] for x in d["items"]]), ("cache", ["s4"]))
         self.assertEqual(self.k.releve(NOW + 7300)["items"], [])  # plus de 2 h : retirée
 
+    def test_empty_204_from_backup_clears_the_alert_instead_of_keeping_the_last_list(self):
+        self.site(**{"/alertes/fr.json": (406, None), "/alertes/en.json": (200, []),
+                     "/secours?l=fr": (200, {"items": [{"storyId": "s6", "title": "Crue", "url": "https://fr.news.test/c", "updatedAt": NOW}]})})
+        self.assertEqual([x["id"] for x in self.k.releve(NOW)["items"]], ["s6"])
+        self.site(**{"/secours?l=fr": (204, None)})  # l'alerte est retirée : le secours n'a plus rien
+        d = self.k.releve(NOW + 120)
+        self.assertEqual((d["sources"]["fr"], d["items"]), ("secours", []))
+
     def test_alert_without_time_keeps_the_time_it_was_first_seen(self):
         self.site(**{"/alertes/fr.json": (200, [{"storyId": "s5", "title": "Sans heure", "path": "/x"}]), "/alertes/en.json": (200, [])})
         self.assertEqual(self.k.releve(NOW)["items"][0]["t"], NOW)

@@ -57,6 +57,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Kiosque : une alerte retirée disparaît au relevé suivant** : une réponse vide (204) du secours, qui veut dire « plus aucune alerte », était prise pour une absence de réponse ; le cron gardait sa dernière liste et l'alerte retirée restait jusqu'à ses 2 h.
 - **Le HUD retrouve trois choses de la page classique** : ⌘K (Ctrl+K) ouvre la palette Chercher, comme / ; en rejeu à un étage, « ⏱ = relevé de 11:00 » à côté de l'heure et dans la barre du temps, plus seulement en mode TV ; dans l'Équipe, « ⚙ Agents » propose ses familles (🧰 Au quotidien, 📺 Pages, 🛰 Autres), chacune seule en avant sur le plan.
 
 - **Les scènes de la galerie vont au bout** : une publication arrivée pendant la démonstration (le cron live, chaque minute) l'arrêtait net, si bien que le Balrog (36 s) était souvent coupé ou semblait ne jamais se lancer ; les données attendent maintenant la fin de la scène.
