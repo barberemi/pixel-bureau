@@ -170,6 +170,11 @@ TEMPLATES = {
     # le kiosque : les alertes d'info (breakings) des éditions du réglage kiosque, toutes les 2 min, pour le bandeau du HUD
     # et l'écran BREAKING ; sans réglage kiosque : pas créé
     "kiosque": ("workflow", ("workflows", "kiosque"), {"releve": "workflows/kiosque.py"}),
+    # temps passé IA : le jeudi de la fin du sprint, ce que tu as fait sur l'outillage IA hors des tickets, trié dans la
+    # fenêtre de la page (temps_ia_tri), validé, posé dans le ticket de suivi du sprint ; sans réglage temps_ia ou sans Jira : pas créé
+    "temps_ia": ("workflow", ("workflows", "temps_ia"), {n: "workflows/temps_ia.py" for n in ("cible", "garde", "releve", "propose", "carte",
+                                                                                              "apercu", "fin")}),
+    "temps_ia_tri": ("workflow", ("actions", "temps_ia"), {"tri": "workflows/temps_ia.py"}),
     "ask": ("quick_prompt", ("actions", "ask"), {}),
     "sketch": ("quick_prompt", ("actions", "sketch"), {}),
 }
@@ -182,7 +187,7 @@ VIDES = {"prompt_template": "", "skill_ids": [], "sub_workflow_variables": {}}
 QP_KEYS = ("name", "icon", "prompt_template", "variables", "agent", "project_id", "skill_ids", "profile_ids", "directive_ids", "tier", "description")
 TOKEN = re.compile(r"@@([a-z_.]+|(?:script|text|skill):[\w/.]+)@@")
 TEXTS = ("tools/plan_prompt.md", "tools/mail_rules_prompt.md", "tools/rebase_prompt.md", "tools/fix_prompt.md", "tools/memoire_prompt.md",
-         "tools/rejeu_juge.md")
+         "tools/rejeu_juge.md", "tools/temps_ia_prompt.md")
 # skills du Bureau, partagés par la revue de PR et la chaîne d'implémentation : la source est skills/<fichier>.md, publiée
 # dans Kronn par publish.py et install.py (sync_skills), son id rangé dans skills.<clé> de la config ; un poste les nomme
 # « bureau:<clé> » dans REVIEW_AGENTS ou IMPL_AGENTS. Pas d'épinglage (custom-x@N) : Kronn ne désactive un workflow qu'à
@@ -457,6 +462,9 @@ def values(cfg):
         "memoire.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("memoire") or {}).get("heure") or 22),
         # failles Composer : les heures UTC de cve.heure (défaut 9, heure du bureau), même principe
         "cve.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("cve") or {}).get("heure") or 9),
+        # temps passé IA : les heures UTC de temps_ia.heure (défaut 15, heure du bureau), le jeudi ; le label du ticket de suivi
+        "temps_ia.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("temps_ia") or {}).get("heure") or 15),
+        "temps_ia.label": str((assemble.merged(cfg).get("temps_ia") or {}).get("label") or "suivi-ia"),
         # travail Jira des rôles sans tickets assignés (PO, SM, QA) : compte Jira de la première personne du rôle
         **{f"jira.role.{r}": role_ids(r, cfg) for r in ROLES},
         "jira.role_ids": ",".join(f'"{x}"' for r in ROLES for x in [role_ids(r, cfg)] if x),
@@ -647,6 +655,8 @@ def skipped(key, cfg):
         return not fastly_services(cfg)
     if key == "cve":  # aucun réglage cve (pack ou config), ou pas de Jira pour créer le ticket
         return not ((cfg.get("jira") or {}).get("config_id") and isinstance(assemble.merged(cfg).get("cve"), dict))
+    if key in ("temps_ia", "temps_ia_tri"):  # aucun réglage temps_ia (pack ou config), ou pas de Jira pour lire et poster le ticket
+        return not ((cfg.get("jira") or {}).get("config_id") and isinstance(cfg.get("temps_ia"), dict))
     if key == "kiosque":  # aucun réglage kiosque (pack ou config) avec une source ou un secours
         k = cfg.get("kiosque")
         return not (isinstance(k, dict) and any(isinstance(k.get(s), dict) and k[s].get("url") for s in ("source", "secours")))

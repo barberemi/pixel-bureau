@@ -39,7 +39,8 @@ ACTIONS = {"bureau-avatar": ("avatar", "__AVATAR_WF__"), "bureau-gate": ("gate",
            "bureau-sprintquest": ("sprintquest", "__SPRINTQUEST_WF__"),  # « Préparer la partie » de la borne des Combles
            # Palpatine rejoue un ticket livré (modèle rejeu) : depuis sa fiche (jeu et cas à saisir), ou depuis la fiche
            # d'un ticket terminé (cas = le ticket)
-           "bureau-rejeu": ("rejeu", "__REJEU_WF__"), "bureau-rejeu-ticket": ("rejeu", "__REJEU_WF__")}
+           "bureau-rejeu": ("rejeu", "__REJEU_WF__"), "bureau-rejeu-ticket": ("rejeu", "__REJEU_WF__"),
+           "bureau-tempsia": ("temps_ia", "__TEMPSIA_WF__")}  # « Enregistrer le tri » de la fenêtre Temps passé IA (modèle temps_ia_tri)
 # variables des workflows de la clé launch : rôle -> nom par défaut ; launch.<action> = id seul, ou {wf, vars: {rôle: nom
 # chez toi, ou null si ton workflow n'a pas cette variable}}
 LAUNCH_VARS = {"impl": {"ticket": "jira_ticket_key"}, "mep": {"ticket": "jira_ticket_key", "pr": "pr_number"},
@@ -438,7 +439,7 @@ def defaults(cfg):
 # modèles : rythme, GitFut, affiches du Top 3, planning des absences (sans config_id) et personnages des agents (sans
 # ids de workflows). La config peut surcharger chacun ; elle seule rattache un personnage à ses workflows (agents[].wf).
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
-            "rejeu", "traductions", "cve", "kiosque")
+            "rejeu", "traductions", "cve", "kiosque", "temps_ia")
 # crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
 CRON_MODELS = ("cve",)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
