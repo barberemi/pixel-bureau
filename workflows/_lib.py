@@ -179,6 +179,17 @@ def is_bureau(wf):
     return wf.get("id") in BUREAU_IDS
 
 
+# crons du Bureau incarnés par un personnage qui travaille au RDC (Angela, le récap Temps passé IA) : leurs runs vont dans
+# les instantanés comme ceux d'un agent (elle va au bureau du boss à sa gate) ; ils restent hors des listes d'agents
+AGENT_CRONS = ("temps_ia",)
+AGENT_CRON_IDS = {(CFG.get("workflows") or {}).get(k) for k in AGENT_CRONS} - {None, ""}
+
+
+def bureau_hidden(wf):
+    """Workflow du Bureau dont les runs ne vont pas dans les instantanés (tous, sauf les crons d'AGENT_CRONS)."""
+    return is_bureau(wf) and wf.get("id") not in AGENT_CRON_IDS
+
+
 def is_bureau_disc(d):
     """Discussions ouvertes par le Bureau : bouton « interroger » (Quick Prompt du Bureau, son nom en titre : une
     discussion ne porte pas l'id de son Quick Prompt), le canard (titre « 🦆 … », duck_start.py) et les investigations du

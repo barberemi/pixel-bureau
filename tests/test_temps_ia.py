@@ -152,6 +152,19 @@ class TempsIaTest(unittest.TestCase):
         self.assertEqual(self.call("releve", run, "2026-12-18T15:00:00+01:00")[0], 3, "sessions déjà postées : plus rien")
         self.assertEqual(json.loads(self.call("fin", "run-c9", stdin="null")[1])["statut"], "rien")
 
+    def test_angela_runs_reach_the_snapshots_other_bureau_workflows_do_not(self):
+        lib = sys.modules["_lib"]
+        self.assertEqual(lib.AGENT_CRON_IDS, {"wf-temps-ia"})
+        self.assertFalse(lib.bureau_hidden({"id": "wf-temps-ia"}), "Angela : ses runs vont au RDC")
+        other = next(v for v in (self.cfg.get("actions") or {}).values() if v)
+        self.assertTrue(lib.bureau_hidden({"id": other}))
+        self.assertFalse(lib.bureau_hidden({"id": "pas-du-bureau"}))
+        import assemble
+        self.assertIn("temps_ia", assemble.CRON_MODELS)
+        self.assertEqual(assemble.page_config(self.cfg)["tempsia_wf"], "wf-temps")
+        cast = {a["key"]: a for a in json.loads(Path(os.path.join(ROOT, "team", "agents.json")).read_text())["agents"]}
+        self.assertEqual((cast["angela"]["model"], cast["angela"]["role"], cast["angela"]["icon"]), ("temps_ia", "Temps passé IA", "⏱"))
+
     def test_table_appended_when_description_has_none_and_points_grid(self):
         l = {"date": "1/12", "workflow": "W", "action": "Création", "detail": "D", "minutes": 30, "pr": ""}
         self.assertTrue(self.t.tableau("Texte", [l]).endswith("||Date||Workflow||Action||Détail||\n| 1/12 | W | Création | D · ~30 min |"))
