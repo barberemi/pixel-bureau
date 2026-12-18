@@ -550,6 +550,10 @@ SHOTS = {
                       "top:(r.top+scrollY+(t.y-30)*k)+'px',width:(t.w+150)*k+'px',height:(t.h+90)*k+'px',pointerEvents:'none'});document.body.appendChild(d);},2000);", "#shotclip", 3),
     "todos-fenetre": (1400, 1000, AT(11) + "ACTIONS.todo=true;tdChange({op:'move',id:'t2',to:'done'});tdAdd('Appeler Jan pour la rétro','high');"
                       "DUCKS=[{id:'dd-demo-1',awaiting:true,created:new Date(DAY0+9.5*36e5).toISOString()}];setTimeout(openTodos,300);", ".td-modal"),
+    # Temps passé IA (47-tempsia.js, démo : le récap du sprint à trier) : la fenêtre, puis une fusion en cours et les points modifiés
+    "temps-ia-fenetre": (1400, 1100, AT(11) + "ACTIONS.temps_ia=true;setTimeout(tiOpen,300);", ".ti-modal"),
+    "temps-ia-fusion": (1400, 1100, AT(11) + "ACTIONS.temps_ia=true;setTimeout(()=>{tiOpen();tiState();tiMerge(TI_ED,'L4','L3');TI_ED.points=8;TI_ED.n=2;"
+                        "TI_ED.sel='L1';tiRender();},300);", ".ti-modal"),
     # console Support (#62, démo : un fil par état) : l'ordinateur du boss en alerte, survolé (zoom sur son bureau) ; la fenêtre
     "support-ecran": (1400, 1000, AT(11) + "setTimeout(()=>{const s=supportRect(),c=document.querySelector('#cv'),r=c.getBoundingClientRect(),k=r.width/c.width,"
                       "d=document.createElement('div');d.id='shotclip';Object.assign(d.style,{position:'absolute',left:(r.left+scrollX+(s.x+14-9.5*TS)*k)+'px',"
