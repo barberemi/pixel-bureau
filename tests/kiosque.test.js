@@ -96,3 +96,16 @@ test('kiosque : la démo (trois alertes fictives, sans site réel) et une ligne 
   const js = fs.readFileSync(path.join(SRC, '87-kiosque.js'), 'utf8');
   assert.match(js, /openDialog\(\{k:'kiosque',title:'BREAKING NEWS'/); // la fenêtre du gabarit, pas une à part
 });
+
+test('kiosque : le globe se dessine au centre donné (à gauche de l\'article), et les étoiles couvrent tout le ciel', () => {
+  const {J} = page([]);
+  const r = J(`(() => {
+    const img = {width: 200, height: 100, data: new Uint8ClampedArray(200 * 100 * 4)}, ctx = {putImageData() {}};
+    kqGlobe(ctx, img, 0, 0, 40, 60, 50);
+    const px = (x, y) => Array.from(img.data.slice((y * 200 + x) * 4, (y * 200 + x) * 4 + 3)).join(',');
+    const space = KQ_COL.space.join(','), star = (x0, x1) => { for (let y = 0; y < 100; y++) for (let x = x0; x < x1; x++) if (px(x, y) !== space && Math.hypot(x - 60, y - 50) > 41) return true; return false; };
+    return {centre: px(60, 50) !== space, droite: px(150, 50), gauche: star(0, 15), bord: star(185, 200)};
+  })()`);
+  assert.equal(r.centre, true, 'le globe est en (60, 50)');
+  assert.ok(r.gauche && r.bord, 'des étoiles sur les deux bords');
+});
