@@ -59,7 +59,7 @@ function famBlock(side,c){
     body=`<div><div class="famt">${b.length?'Son bouton : '+b.map(x=>'<b>'+esc(x[0])+'</b>').join(', '):'Se lance depuis sa fiche'}</div>`+
       `<div class="fams">${b.length?'sur '+[...new Set(b.map(x=>FAM_WHERE[x[1]]))].join(', '):'▶ Lancer, plus bas'}</div></div>`;
   }else if(!c.temp){
-    body=`<div><div class="famt">Tourne seul, sans bouton ni page</div><div class="fams">${esc(cronsOf(c).map(x=>cronText(x.schedule,T)).join(' ; '))}</div></div>`;
+    body=`<div><div class="famt">Tourne seul, sans bouton ni page</div><div class="fams">${esc(cronsOf(c).map(x=>cronText(x.schedule,T,cronLocal(x.wf))).join(' ; '))}</div></div>`;
   }else{
     const r=c.runs[0];
     body=`<div><div class="famt">De passage : aucun agent pour ce workflow</div><div class="fams">${r?'Lancé à '+hm(r._s):''}</div></div>`;

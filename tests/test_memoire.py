@@ -289,6 +289,10 @@ class MemoireTest(unittest.TestCase):
         d = templates.render(tpl, FIXTURE)
         self.assertEqual(d["trigger"], {"type": "Cron", "schedule": "0 20,21 * * 1-5", "timezone": "UTC"})
         self.assertEqual(assemble.local_hour_utc({"rhythm": {"timezone": "America/New_York"}}, 22), "2,3")
+        # la page ne dit que le passage de l'heure du bureau (34-cron.js, cronLocal) : son heure, par id court du workflow
+        cl = assemble.cron_local({"workflows": {"memoire": "aaaaaaaa-1", "temps_ia": "bbbbbbbb-2"}, "temps_ia": {"heure": 16}})
+        self.assertEqual(cl, {"aaaaaaaa": 22, "bbbbbbbb": 16})
+        self.assertEqual(assemble.cron_local({}), {})
         self.assertEqual(templates.render(tpl, {**FIXTURE, "memoire": {"heure": 23}})["trigger"]["schedule"], "0 21,22 * * 1-5")
         self.assertEqual(d["guards"], {"timeout_seconds": 72 * 3600}, "la gate attend le matin, et le lundi après un vendredi soir")
         self.assertEqual(d["concurrency_limit"], 1, "une gate encore ouverte : le soir suivant ne relance pas")

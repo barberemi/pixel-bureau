@@ -17,23 +17,27 @@ function cronTimes(ts){
 }
 const CRON_MEMO={};
 function cronMemo(k,f){if(!(k in CRON_MEMO)){if(Object.keys(CRON_MEMO).length>400)for(const x in CRON_MEMO)delete CRON_MEMO[x];CRON_MEMO[k]=f();}return CRON_MEMO[k];}
-function cronText(e,t){
-  return cronMemo('t'+e+parisDay(t),()=>{
+// cron à heure locale fixe (CFG.cron_local, tools/assemble.py) : programmé aux deux heures UTC de l'hiver et de l'été, son
+// script ne garde que le passage de l'heure du bureau ; lh = cette heure, et seuls ces passages comptent
+const cronLocal=wf=>{const h=((CFG&&CFG.cron_local)||{})[String(wf||'').slice(0,8)];return h==null?null:+h;};
+const cronHit=(e,m,lh)=>cronMatch(e,new Date(m))&&(lh==null||parisHM(m).h===lh);
+function cronText(e,t,lh){
+  return cronMemo('t'+e+'|'+lh+parisDay(t),()=>{
     const by={},g={};let m=parisMidnight(t);
-    for(let i=0;i<10080;i++,m+=60e3)if(cronMatch(e,new Date(m)))(by[parisHM(m).wd]=by[parisHM(m).wd]||[]).push(m);
+    for(let i=0;i<10080;i++,m+=60e3)if(cronHit(e,m,lh))(by[parisHM(m).wd]=by[parisHM(m).wd]||[]).push(m);
     for(const wd in by){const k=by[wd].map(hhm).join();(g[k]=g[k]||{wd:[],ts:by[wd]}).wd.push(wd);}
     const out=Object.values(g).map(x=>{const d=cronDays(x.wd),h=cronTimes(x.ts);return d[0]==='t'&&h[0]==='t'?h:d+' '+h;});
     return out.length?out.join(' ; ').replace(/^./,x=>x.toUpperCase()):'Cron « '+e+' » (heure UTC)';
   });
 }
-function cronStep(e,t,dir){
-  return cronMemo(dir+e+Math.floor(t/60e3),()=>{
+function cronStep(e,t,dir,lh){
+  return cronMemo(dir+e+'|'+lh+Math.floor(t/60e3),()=>{
     let m=Math.floor(t/60e3)*60e3+(dir>0?60e3:0);
-    for(let i=0;i<11520;i++,m+=dir*60e3)if(cronMatch(e,new Date(m)))return m;
+    for(let i=0;i<11520;i++,m+=dir*60e3)if(cronHit(e,m,lh))return m;
     return null;
   });
 }
-const cronNext=(e,t)=>cronStep(e,t,1), cronPrev=(e,t)=>cronStep(e,t,-1);
+const cronNext=(e,t,lh)=>cronStep(e,t,1,lh), cronPrev=(e,t,lh)=>cronStep(e,t,-1,lh);
 // « 12h », « demain 8h20 », « lundi 9h30 » ; long : « aujourd'hui à 12h », « demain à 8h20 »
 function whenTxt(at,t,long){
   const d=parisDay(at), day=d===parisDay(t)?'':d===parisDay(t+864e5)?'demain':DAY_FR[parisHM(at).wd];
@@ -41,6 +45,6 @@ function whenTxt(at,t,long){
 }
 const inTxt=n=>{const m=Math.max(1,Math.round(n/60e3));return 'dans '+(n>=1296e5?Math.round(n/864e5)+' j':m%60?hmin(m):m/60+' h');};
 const cronsOf=c=>((DATA&&DATA.crons)||[]).filter(x=>x.schedule&&(c.wf||[]).some(w=>String(x.wf).startsWith(String(w).slice(0,8))));
-const agentNext=(c,t)=>cronsOf(c).map(x=>cronNext(x.schedule,t)).filter(n=>n!=null).sort((a,b)=>a-b)[0];
+const agentNext=(c,t)=>cronsOf(c).map(x=>cronNext(x.schedule,t,cronLocal(x.wf))).filter(n=>n!=null).sort((a,b)=>a-b)[0];
 // « ⏰ demain 8h20 » d'un agent cron au repos (étiquette du plan, liste du panneau) ; rien au travail ni en mode TV
 const cronTag=c=>{const n=!TV&&!AGENT_BUSY.includes((c._st||{}).st)&&agentNext(c,T);return n?'⏰ '+whenTxt(n,T):'';};

@@ -42,7 +42,7 @@ function angelaBlock(side,c){
   const p=document.createElement('p');p.className='ag-now';
   p.innerHTML='<b>Maintenant</b> '+esc(st.angela?st.label:x&&x.statut==='poste'?'Récap posté dans '+((x.ticket||{}).key||'le ticket')+' · '+angelaPts(x)+' pts':'Attend la fin du sprint');
   box.appendChild(p);
-  const cr=((DATA&&DATA.crons)||[]).find(k=>String(k.wf).slice(0,8)===CFG.tempsia_wf), nx=cr&&cronNext(cr.schedule,T);
+  const cr=((DATA&&DATA.crons)||[]).find(k=>String(k.wf).slice(0,8)===CFG.tempsia_wf), nx=cr&&cronNext(cr.schedule,T,cronLocal(cr.wf));
   const q=document.createElement('p');q.className='ag-prog';
   q.innerHTML='<b>Son programme</b> Le jeudi à 15 h, la semaine de fin de sprint'+(nx?' <small>(prochain passage '+esc(whenTxt(nx,T,1))+' : rien si ce n\'est pas la fin du sprint)</small>':'');
   box.appendChild(q);

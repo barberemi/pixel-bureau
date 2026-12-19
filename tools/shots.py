@@ -607,9 +607,9 @@ SHOTS = {
                         "needTeleport=true;setTimeout(()=>{const o=furnAt('boss_desk'),c=document.querySelector('#cv'),r=c.getBoundingClientRect(),k=r.width/c.width,"
                         "x=21*TS+o.dx,y=9*TS+o.dy,d=document.createElement('div');d.id='shotclip';Object.assign(d.style,{position:'absolute',left:(r.left+scrollX+(x-170)*k)+'px',"
                         "top:(r.top+scrollY+(y-110)*k)+'px',width:330*k+'px',height:190*k+'px',pointerEvents:'none'});document.body.appendChild(d);},2000);", "#shotclip", 2),
-    "fiche-angela": (1400, 1200, AT(11) + "CFG.tempsia_wf='a11ce0de';ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.wf=['a11ce0de'];a.runs=[];a.role='Temps passé IA';}"
+    "fiche-angela": (1400, 1200, AT(11) + "CFG.tempsia_wf='a11ce0de';CFG.cron_local={a11ce0de:15};ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.wf=['a11ce0de'];a.runs=[];a.role='Temps passé IA';}"
                      "RELAUNCH=[...RELAUNCH,{wf:'a11ce0de-0000-0000-0000-000000000000',name:'Le Bureau · temps passé IA',bureau:'temps_ia',params:''}];"
-                     "DATA.crons=[...(DATA.crons||[]),{wf:'a11ce0de-0000',name:'Le Bureau · temps passé IA',schedule:'0 14 * * 4'}];"
+                     "DATA.crons=[...(DATA.crons||[]),{wf:'a11ce0de-0000',name:'Le Bureau · temps passé IA',schedule:'0 13,14 * * 4'}];"
                      "SCENE_DEMO={n:'Le registre',flag:'angela',angela:'angela',s:T-1000,e:T+36e5,hard:performance.now()+1e9,saved:{}};needTeleport=true;"
                      "setTimeout(()=>select('angela'),600);", "#side"),
 }

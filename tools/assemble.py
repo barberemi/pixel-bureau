@@ -185,6 +185,15 @@ def local_hour_utc(cfg, hour):
     return ",".join(str(h) for h in sorted(hs))
 
 
+LOCAL_HOUR_CRONS = (("memoire", 22), ("cve", 9), ("temps_ia", 15))  # (clé de workflows et du réglage, heure par défaut)
+
+
+def cron_local(cfg):
+    """{id court du workflow: heure du bureau} des crons à heure locale fixe installés (ceux de local_hour_utc)."""
+    wfs, m = (cfg or {}).get("workflows") or {}, merged(cfg)
+    return {str(wfs[k])[:8]: int((m.get(k) or {}).get("heure") or h) for k, h in LOCAL_HOUR_CRONS if wfs.get(k)}
+
+
 def cron_schedules(cfg=None):
     """Calendrier de chaque cron du Bureau : celui de ses modèles (workflows/templates), heures calées sur le bureau."""
     out = {}
@@ -266,6 +275,9 @@ def page_config(cfg):
         "rejeu_wf": str((cfg.get("models") or {}).get("impl_rejeu") or "")[:8],
         # le récap Temps passé IA (workflows.temps_ia) : Angela (49-angela.js) l'incarne au RDC, son registre au bureau du boss
         "tempsia_wf": str((cfg.get("workflows") or {}).get("temps_ia") or "")[:8],
+        # crons à heure locale fixe (local_hour_utc : deux heures UTC, hiver et été, le script garde la bonne) : l'heure du
+        # bureau de chacun, pour que la page ne dise que le passage qui travaille vraiment (34-cron.js, cronLocal)
+        "cron_local": cron_local(cfg),
         "combles_url": combles_url(cfg),  # l'étage secret (68-combles.js) : la borne ouvre Sprint Quest
         "noel_url": combles_noel_url(cfg),  # en décembre, le sapin des Combles ouvre Pixel Noël
     }

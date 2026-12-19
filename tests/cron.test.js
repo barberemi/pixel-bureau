@@ -27,6 +27,17 @@ test('programme en clair : heures UTC du cron dites à l\'heure de Paris, jours 
   assert.equal(txt('0 6 1 1 *'), 'Cron « 0 6 1 1 * » (heure UTC)', 'rien dans les 7 jours : le cron tel quel');
 });
 
+test('cron à heure locale fixe (deux heures UTC, hiver et été) : seul le passage de l\'heure du bureau est dit', () => {
+  const e = JSON.stringify('0 13,14 * * 4'); // temps_ia à 15 h : 14 h UTC l'hiver, 13 h UTC l'été
+  assert.equal(J(`cronText(${e}, ${JAN})`), 'Le jeudi à 14h et 15h', 'sans heure locale : les deux passages');
+  assert.equal(J(`cronText(${e}, ${JAN}, 15)`), 'Le jeudi à 15h', 'hiver');
+  assert.equal(J(`cronText(${e}, ${OCT}, 15)`), 'Le jeudi à 15h', 'été');
+  const nx = J(`cronNext(${e}, ${JAN}, 15)`);
+  assert.equal(new Date(nx).toISOString(), '2026-01-15T14:00:00.000Z', 'jeudi 15h à Paris, pas 14h');
+  assert.equal(J(`(CFG.cron_local={ab12cd34:15},cronLocal('ab12cd34-xxxx'))`), 15);
+  assert.equal(J(`cronLocal('zzzzzzzz')`), null);
+});
+
 test('prochain et précédent passage ; « demain », jour de la semaine, « dans … »', () => {
   const e = JSON.stringify('30 7,10,13,16,19 * * 1-5');
   const nx = J(`cronNext(${e}, ${OCT})`);

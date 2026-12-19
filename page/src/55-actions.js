@@ -380,7 +380,7 @@ function programmeBlock(side,c){
   const list=cronsOf(c);if(!list.length)return;
   const box=foldSection(side,'programme','⏰ Son programme',null); // replié par défaut : une section longue
   for(const x of list){
-    const nx=cronNext(x.schedule,T), pv=cronPrev(x.schedule,T), last=lastRun(c,x);
+    const lh=cronLocal(x.wf), nx=cronNext(x.schedule,T,lh), pv=cronPrev(x.schedule,T,lh), last=lastRun(c,x);
     const frac=nx&&pv?(T-pv)/(nx-pv):0;
     const host=document.createElement('div');host.className='relaunch rl-cron';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML=`<div class="rl-n">${esc(clean(x.name))}</div><div class="cronbox"><span class="ring">${freshRing(frac,28)}</span><div><b>${esc(cronText(x.schedule,T))}</b><small>`+
