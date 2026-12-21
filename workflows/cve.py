@@ -1,14 +1,16 @@
 """Les failles Composer du site, relevées chaque matin, corrigées en un ticket et une PR après ta validation (modèle cve).
 
   python3 -c <ce script> releve <run> [maintenant]   # composer audit sur la base à jour ; avis : mise à jour, carte de la gate
-  python3 -c <ce script> champs <run> <sprints> <epics> <moi>   # (après ta gate) le corps de création du ticket, en JSON
+  python3 -c <ce script> doublon <run>               # (après ta gate) une PR ouverte entre-temps couvre déjà tout : code 3
+  python3 -c <ce script> champs <run> <sprints> <epics> <moi>   # le corps de création du ticket (et du retrait de labels), en JSON
   python3 -c <ce script> pr <run> <ticket>            # branche, commit signé, push, PR assignée et étiquetée
   python3 -c <ce script> transition < transitions.json   # l'id de la transition vers En cours
   python3 -c <ce script> fin <run> <ticket>           # le compte rendu, copie de travail retirée
-  python3 -c <ce script> rien <message du relevé>     # rien à corriger (code 3 du relevé) : le run finit en succès
+  python3 -c <ce script> rien <message du relevé> <run>   # rien à faire (code 3 du relevé ou de doublon) : succès
 
-Un run = un relevé : toutes les failles vues ce matin-là dans UN ticket et UNE PR. Relancé à la main dans la journée, il
-refait tout (nouveau relevé, nouveau ticket, nouvelle PR) ; la carte signale les PR de sécurité encore ouvertes.
+Un run = un relevé : toutes les failles vues ce matin-là dans UN ticket et UNE PR. Workflow partagé (plusieurs personnes
+ont le cron) : un avis déjà cité dans le corps d'une PR ouverte du dépôt est déjà pris. Tous pris : le run s'arrête en
+succès, au relevé comme juste après ta gate (elle peut attendre des heures) ; une partie : seuls les autres sont traités.
 
 Le cron tourne aux deux heures UTC où il est cve.heure au bureau (hiver, été), du lundi au jeudi (pas le vendredi, veille de week-end) : le passage qui ne
 tombe pas à cette heure-là s'arrête (code 3), comme la mémoire du soir ; « maintenant » passe toujours. Le code 3 mène à
@@ -21,10 +23,11 @@ jamais ta copie à toi.
 
 Réglage cve (pack ou config) :
   {"repo": "owner/depot" (défaut : github.repo), "base": "main", "dossier": "application" (où sont composer.json et .lock),
-   "heure": 9, "composer": "2.11", "type": "Story", "points": 1, "labels": ["security"], "composant": "",
+   "heure": 9, "composer": "2.11", "type": "Story", "points": 1, "labels": ["CVE"], "composant": "",
+   "labels_retires": [] (labels qu'une automatisation Jira pose à la création, retirés une fois la PR ouverte),
    "epic": "Maintenance {annee}" (résumé exact de l'épic parent de l'année, cherché dans Jira ; vide : sans parent),
    "priorite": "" (vide : celle par défaut de Jira), "champs": {} (autres champs de création, tels quels),
-   "pr_labels": ["ci-test", "skip-auto-review"],
+   "pr_labels": ["ci-test", "skip-auto-review"] (le label doit exister dans le dépôt GitHub),
    "job": "Composer audit" (le nom du job CI qui bloque, cité dans le ticket et la PR),
    "parcours": "les pages principales du site" (la recette sur l'env de branche),
    "verifs": [] (commandes de la CI citées dans la validation de la PR, ex. ["make test"])}
@@ -57,7 +60,8 @@ def reglage():
     r.setdefault("composer", "2.11")
     r.setdefault("type", "Story")
     r.setdefault("points", 1)
-    r.setdefault("labels", ["security"])
+    r.setdefault("labels", ["CVE"])
+    r.setdefault("labels_retires", [])
     r.setdefault("epic", "")
     r.setdefault("pr_labels", ["ci-test", "skip-auto-review"])
     r.setdefault("job", "Composer audit")
@@ -208,24 +212,21 @@ def n_avis(e):
 def titre_ticket(e):
     c = cibles(e)
     quoi = f"Update {c[0][0]} to {c[0][2]}" if len(c) == 1 else f"Update {len(c)} packages ({', '.join(p for p, _, _ in c)})"
-    fin = (f"The advisory of {jour(e['date'])} is fixed" if n_avis(e) == 1 else f"The advisories of {jour(e['date'])} are fixed") \
-        + f" and the {reglage()['job']} job is green again"
-    s = f"[Security] {projet(e)} Composer – {quoi} – {fin}"
+    s = f"[CVE] {projet(e)} Composer – {quoi}"
     if len(s) > 250:  # 255 au plus dans Jira
-        s = f"[Security] {projet(e)} Composer – Update {len(c)} packages – {fin}"
+        s = f"[CVE] {projet(e)} Composer – Update {len(c)} packages"
     return s
 
 
 def titre_pr(e, cle):
-    pl = "advisories" if n_avis(e) > 1 else "advisory"
-    return f"fix(Deps):{cle} bump {liste_bumps(e)} for the {e['date']} security {pl}"
+    return f"fix(CVE):{cle} bump {liste_bumps(e)}"
 
 
 def branche(e, cle):
     c = cibles(e)
     if len(c) == 1:
         return f"fix/{cle}-bump-{c[0][0].split('/')[-1]}-{c[0][2]}"
-    return f"fix/{cle}-composer-security-{e['date']}"
+    return f"fix/{cle}-composer-cve-{e['date']}"
 
 
 def lignes_avis(e):
@@ -314,12 +315,38 @@ def corps_pr(e, cle):
 
 
 def prs_ouvertes(repo):
-    r = run("gh", "pr", "list", "-R", repo, "--state", "open", "--search", "security advisory in:title", "--json", "number,title,url",
-            ok=True)
+    """Les PR ouvertes du dépôt, avec leur corps (les avis qu'elles corrigent y sont cités) ; [] si gh échoue."""
+    r = run("gh", "pr", "list", "-R", repo, "--state", "open", "--limit", "300", "--json", "number,title,url,body,author", ok=True)
     try:
         return json.loads(r.stdout or "[]")
     except ValueError:
         return []
+
+
+def deja_pris(avis, prs):
+    """{paquet: [n° de PR]} des paquets dont TOUS les avis sont cités dans le corps d'une même PR ouverte, et les PR qui en
+    citent au moins un : [{number, title, url, login}]."""
+    pris, citent = {}, {}
+    for pr in prs:
+        corps = pr.get("body") or ""
+        ids = {gid(x) for xs in avis.values() for x in xs if gid(x) != "?" and gid(x) in corps}
+        if not ids:
+            continue
+        citent[pr["number"]] = {"number": pr["number"], "title": pr.get("title") or "", "url": pr.get("url") or "",
+                                "login": (pr.get("author") or {}).get("login") or ""}
+        for p, xs in avis.items():
+            if xs and all(gid(x) in ids for x in xs):
+                pris.setdefault(p, []).append(pr["number"])
+    return pris, list(citent.values())
+
+
+def qui(prs):
+    return ", ".join(f"#{x['number']}" + (f" (@{x['login']})" if x.get("login") else "") for x in prs)
+
+
+def retire_copie(src, copie, d):
+    run("git", "worktree", "remove", "--force", copie, cwd=src, ok=True)
+    shutil.rmtree(d, ignore_errors=True)
 
 
 def cmd_releve(run_id, force=False):
@@ -344,9 +371,13 @@ def cmd_releve(run_id, force=False):
         fail(2, f"Pas de composer.lock dans {r['dossier']}/ de {r['repo']} : réglage cve.dossier ?")
     avis = audit(app, r["composer"])
     if not avis:
-        run("git", "worktree", "remove", "--force", copie, cwd=src, ok=True)
-        shutil.rmtree(d, ignore_errors=True)
+        retire_copie(src, copie, d)
         fail(3, f"Aucun avis Composer sur {r['repo']} ({r['base']} à jour, {local:%d/%m %H:%M}) : rien à corriger.")
+    pris, citent = deja_pris(avis, prs_ouvertes(r["repo"]))
+    if set(pris) == set(avis):
+        retire_copie(src, copie, d)
+        fail(3, f"Déjà pris : {qui(citent)} corrige les {sum(len(x) for x in avis.values())} avis Composer de ce matin sur {r['repo']}.")
+    avis = {p: xs for p, xs in avis.items() if p not in pris}  # les paquets déjà pris restent à leur PR
     avant = lock_lu(app)
     composer(app, r["composer"], "update", *sorted(avis), "--with-dependencies", "--no-install", "--no-scripts",
              "--ignore-platform-req=ext-*")
@@ -356,7 +387,7 @@ def cmd_releve(run_id, force=False):
          "ecarts": ecarts(avant, apres), "restants": audit(app, r["composer"]),
          "hash_change": avant.get("content-hash") != apres.get("content-hash"),
          "api_change": [avant.get("plugin-api-version"), apres.get("plugin-api-version")] if avant.get("plugin-api-version") != apres.get("plugin-api-version") else [],
-         "ouvertes": prs_ouvertes(r["repo"])}
+         "ouvertes": citent, "pris": pris}
     garde(run_id, e)
     print(carte_gate(e, r))
 
@@ -374,8 +405,10 @@ def carte_gate(e, r):
         alertes.append("⚠ Le content-hash du lock change (composer.json et lock n'étaient pas d'accord).")
     if e["api_change"]:
         alertes.append(f"⚠ plugin-api-version change ({e['api_change'][0]} → {e['api_change'][1]}) : réglage cve.composer à revoir.")
+    for p, ns in sorted((e.get("pris") or {}).items()):
+        alertes.append(f"⚠ {p} : déjà corrigé par " + ", ".join(f"#{n}" for n in ns) + ", laissé de côté.")
     for x in e["ouvertes"]:
-        alertes.append(f"⚠ PR de sécurité encore ouverte : #{x['number']} {x['title']}")
+        alertes.append(f"⚠ PR ouverte qui cite déjà des avis du jour : #{x['number']} {x['title']}" + (f" (@{x['login']})" if x.get("login") else ""))
     etat = "risque" if restants or not e["ecarts"] else "regarder" if alertes or hors else "pret"
     n_av = len(av)
     pire = {0: "critical", 1: "high", 2: "medium", 3: "low"}.get(la_plus_grave(e["avis"]), "?")
@@ -443,7 +476,24 @@ def cmd_champs(run_id, sprints, epics, moi):
     f.update(r.get("champs") or {})
     e.update(sprint=(s or {}).get("name") or "", parent=parent)
     garde(run_id, e)
-    print(json.dumps({"body": {"fields": f}}, ensure_ascii=False))
+    # labels qu'une automatisation Jira pose juste après la création : retirés à l'étape etiquettes, après la PR
+    retrait = {"update": {"labels": [{"remove": x} for x in r["labels_retires"] if x not in r["labels"]]}}
+    print(json.dumps({"body": {"fields": f}, "retrait": retrait}, ensure_ascii=False))
+
+
+def cmd_doublon(run_id):
+    """Juste après ta gate : une PR ouverte entre-temps (un collègue qui a le même cron) couvre déjà tous les avis du
+    relevé ? Code 3 (vers l'étape deja), copie de travail retirée ; sinon rien ne bloque."""
+    e = lit(run_id)
+    pris, citent = deja_pris(e["avis"], prs_ouvertes(e["repo"]))
+    if set(pris) == set(e["avis"]):
+        msg = f"Déjà pris pendant la gate : {qui(citent)} corrige ces avis. Ni ticket ni PR créés."
+        run("git", "worktree", "remove", "--force", e["copie"], cwd=e["clone"], ok=True)
+        run("git", "branch", "-D", f"cve/{os.path.basename(dossier(run_id))}", cwd=e["clone"], ok=True)
+        e["deja"] = msg  # l'étape rien l'affiche à la place de la carte de la gate ; le dossier part au ménage
+        garde(run_id, e)
+        fail(3, msg)
+    print("Aucune PR ouverte ne corrige déjà ces avis" + (f" (cités en partie par {qui(citent)})." if citent else "."))
 
 
 def cmd_pr(run_id, cle):
@@ -489,14 +539,22 @@ def cmd_fin(run_id, cle):
     run("git", "branch", "-D", f"cve/{os.path.basename(dossier(run_id))}", cwd=e["clone"], ok=True)
 
 
-def cmd_rien(message):
-    print(message.strip() or "Rien à corriger ce matin.")
+def cmd_rien(message, run_id=""):
+    """Le message du relevé (code 3), ou celui de doublon quand une PR a tout pris pendant la gate."""
+    try:
+        with open(os.path.join(dossier(run_id), "etat.json"), encoding="utf-8") as f:
+            deja = json.load(f).get("deja") if run_id else ""
+    except (OSError, ValueError):
+        deja = ""
+    print(deja or message.strip() or "Rien à corriger ce matin.")
 
 
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), [a.strip() for a in argv[2:]] + ["", "", "", ""]
     if cmd == "releve":
         return cmd_releve(args[0], "maintenant" in args[1:])
+    if cmd == "doublon":
+        return cmd_doublon(args[0])
     if cmd == "champs":
         return cmd_champs(*args[:4])
     if cmd == "pr":
@@ -506,7 +564,7 @@ def main(argv):
     if cmd == "fin":
         return cmd_fin(args[0], args[1].upper())
     if cmd == "rien":
-        return cmd_rien(args[0])
+        return cmd_rien(args[0], args[1])
     fail(2, f"sous-commande inconnue : {cmd!r}")
 
 

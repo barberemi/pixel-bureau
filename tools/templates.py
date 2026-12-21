@@ -462,6 +462,8 @@ def values(cfg):
         "memoire.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("memoire") or {}).get("heure") or 22),
         # failles Composer : les heures UTC de cve.heure (défaut 9, heure du bureau), même principe
         "cve.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("cve") or {}).get("heure") or 9),
+        # labels posés par une automatisation Jira à la création, retirés après la PR (vide : étape etiquettes retirée)
+        "cve.labels_retires": ",".join((assemble.merged(cfg).get("cve") or {}).get("labels_retires") or []),
         # temps passé IA : les heures UTC de temps_ia.heure (défaut 15, heure du bureau), le jeudi ; le label du ticket de suivi
         "temps_ia.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("temps_ia") or {}).get("heure") or 15),
         "temps_ia.label": str((assemble.merged(cfg).get("temps_ia") or {}).get("label") or "suivi-ia"),

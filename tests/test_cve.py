@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import templates  # noqa: E402
 
 BASE = json.loads(Path(os.path.join(ROOT, "tests", "fixtures", "bureau.config.json")).read_text())
-REGLAGE = {"repo": "vance/frigo", "labels": ["PHP", "security"], "composant": "frigo", "epic": "Maintenance {annee}",
+REGLAGE = {"repo": "vance/frigo", "labels": ["CVE", "PHP"], "labels_retires": ["Unspecified"], "composant": "frigo", "epic": "Maintenance {annee}",
            "champs": {"customfield_300": {"value": "Tech"}}}
 
 
@@ -66,9 +66,18 @@ class CveTest(unittest.TestCase):
         self.assertEqual(st["releve"]["on_result"], [{"contains": "exit_3", "action": {"type": "Goto", "step_name": "rien"}}])
         self.assertEqual(list(st)[-2:], ["refresh", "rien"])
         self.assertEqual(st["refresh"]["on_result"], [{"contains": "OK", "action": {"type": "Stop"}}])
-        self.assertEqual(st["rien"]["exec_args"][-2:], ["rien", "{{steps.releve.data.stdout}}"])
+        self.assertEqual(st["rien"]["exec_args"][-3:], ["rien", "{{steps.releve.data.stdout}}", "{{run.id}}"])
         self.assertEqual(st["validation"]["gate_message"], "{{steps.releve.data.stdout}}")
         self.assertEqual(st["releve"]["exec_args"][-2:], ["releve", "{{run.id}}"])
+        # workflow partagé : juste après la gate, une PR ouverte entre-temps qui corrige tout mène à rien (succès)
+        self.assertEqual(list(st)[2], "doublon")
+        self.assertEqual(st["doublon"]["on_result"], [{"contains": "exit_3", "action": {"type": "Goto", "step_name": "rien"}}])
+        # Unspecified (automatisation Jira à la création) retiré après la PR, en 200 (returnIssue) ; sans réglage : pas d'étape
+        self.assertEqual(list(st)[list(st).index("pr") + 1], "etiquettes")
+        self.assertEqual((st["etiquettes"]["api_method"], st["etiquettes"]["api_query"]["returnIssue"]), ("PUT", "true"))
+        self.assertEqual(st["etiquettes"]["api_body"], "{{steps.champs.data.sources.f.retrait}}")
+        sans = templates.render(templates.load_templates()["cve"], cfg(cve={k: v for k, v in REGLAGE.items() if k != "labels_retires"}))
+        self.assertNotIn("etiquettes", [s["name"] for s in sans["steps"]])
         self.assertEqual(st["creer"]["api_endpoint_path"], "/rest/api/2/issue")
         self.assertEqual(st["sprints"]["api_endpoint_path"], "/rest/agile/1.0/board/7/sprint")
         self.assertIn("project = DM", st["epics"]["api_query"]["jql"])
@@ -95,17 +104,16 @@ class CveTest(unittest.TestCase):
 
     def test_titles_and_branch_follow_the_team_examples(self):
         cve, e = self.cve, etat()
-        self.assertEqual(cve.titre_ticket(e), "[Security] frigo Composer – Update guzzlehttp/guzzle to 7.19.1 – The advisory of 17/12/2026 "
-                                              "is fixed and the Composer audit job is green again")
-        self.assertEqual(cve.titre_pr(e, "DM-12"), "fix(Deps):DM-12 bump guzzlehttp/guzzle to 7.19.1 for the 2026-12-17 security advisory")
+        self.assertEqual(cve.titre_ticket(e), "[CVE] frigo Composer – Update guzzlehttp/guzzle to 7.19.1")
+        self.assertEqual(cve.titre_pr(e, "DM-12"), "fix(CVE):DM-12 bump guzzlehttp/guzzle to 7.19.1")
         self.assertEqual(cve.branche(e, "DM-12"), "fix/DM-12-bump-guzzle-7.19.1")
         # toutes les failles du relevé dans un seul ticket et une seule PR
         e3 = etat(avis={"a/one": [avis()], "b/two": [avis(severity="critical")], "c/three": [avis(), avis(cve="CVE-2026-1")]},
                   versions_avant={"a/one": "1.0.0", "b/two": "2.0.0", "c/three": "3.0.0"},
                   ecarts=[["a/one", "1.0.0", "1.0.1"], ["b/two", "2.0.0", "2.0.5"], ["c/three", "3.0.0", "3.1.0"]])
-        self.assertIn("Update 3 packages (a/one, b/two, c/three) – The advisories of 17/12/2026 are fixed", cve.titre_ticket(e3))
-        self.assertEqual(cve.titre_pr(e3, "DM-12"), "fix(Deps):DM-12 bump 3 packages for the 2026-12-17 security advisories")
-        self.assertEqual(cve.branche(e3, "DM-12"), "fix/DM-12-composer-security-2026-12-17")
+        self.assertEqual(cve.titre_ticket(e3), "[CVE] frigo Composer – Update 3 packages (a/one, b/two, c/three)")
+        self.assertEqual(cve.titre_pr(e3, "DM-12"), "fix(CVE):DM-12 bump 3 packages")
+        self.assertEqual(cve.branche(e3, "DM-12"), "fix/DM-12-composer-cve-2026-12-17")
         self.assertEqual(cve.lignes_avis(e3)[0][1:3], ("GHSA-aaaa-bbbb-cccc", "critical"))  # le plus grave d'abord
         self.assertIn("CVE-2026-1", [x[1] for x in cve.lignes_avis(e3)])  # le n° CVE quand il existe
         long = etat(avis={f"vendor/package-with-a-long-name-{i}": [avis()] for i in range(12)})
@@ -119,14 +127,16 @@ class CveTest(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cve.cmd_champs("r1", json.dumps(sprints), json.dumps(epics), json.dumps({"accountId": "moi-123"}))
-        f = json.loads(out.getvalue())["body"]["fields"]
+        sortie = json.loads(out.getvalue())
+        f = sortie["body"]["fields"]
+        self.assertEqual(sortie["retrait"], {"update": {"labels": [{"remove": "Unspecified"}]}})
         self.assertEqual(f["project"], {"key": "DM"})
         self.assertEqual(f["issuetype"], {"name": "Story"})
         self.assertEqual(f["parent"], {"key": "DM-2"})  # l'épic de l'année, par son résumé exact
         self.assertEqual(f["customfield_400"], 6)  # le sprint actif, en id
         self.assertEqual(f["customfield_200"], 1)  # 1 point, premier champ de points
         self.assertEqual(f["assignee"], {"accountId": "moi-123"})
-        self.assertEqual(f["labels"], ["PHP", "security"])
+        self.assertEqual(f["labels"], ["CVE", "PHP"])
         self.assertEqual(f["components"], [{"name": "frigo"}])
         self.assertEqual(f["customfield_300"], {"value": "Tech"})
         self.assertIn("h2. Critères d'acceptation", f["description"])
@@ -151,9 +161,11 @@ class CveTest(unittest.TestCase):
         self.assertTrue(risque.startswith("🔴"))
         self.assertIn("composer audit signale encore : guzzlehttp/guzzle", risque)
         autre = cve.carte_gate(etat(ecarts=[["guzzlehttp/guzzle", "7.18.0", "7.19.1"], ["symfony/polyfill", "1.0", "1.1"]],
-                                    ouvertes=[{"number": 7, "title": "fix(Deps):DM-3 bump", "url": "u"}]), r)
+                                    ouvertes=[{"number": 7, "title": "fix(CVE):DM-3 bump", "url": "u", "login": "pam"}],
+                                    pris={"symfony/http": [7]}), r)
         self.assertTrue(autre.startswith("🟠"))
-        self.assertIn("PR de sécurité encore ouverte : #7", autre)
+        self.assertIn("PR ouverte qui cite déjà des avis du jour : #7 fix(CVE):DM-3 bump (@pam)", autre)
+        self.assertIn("symfony/http : déjà corrigé par #7, laissé de côté.", autre)
         self.assertIn("1 hors famille", autre)
 
     def test_team_wording_comes_from_the_setting(self):
@@ -166,7 +178,6 @@ class CveTest(unittest.TestCase):
         with mock.patch.dict(cve.CFG, {"cve": {**REGLAGE, "job": "Prevent CVE / PHP", "parcours": "la home et un article",
                                                "verifs": ["make test", "make lint"]}}):
             body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
-            self.assertIn("and the Prevent CVE / PHP job is green again", cve.titre_ticket(e))
         self.assertIn("1. Le check « Prevent CVE / PHP » passe au vert.", body)
         self.assertIn("- [ ] `make test` · `make lint` → en CI (label `ci-test`).", body)
         self.assertIn("quand on ouvre la home et un article, alors", desc)
@@ -241,7 +252,7 @@ class CveTest(unittest.TestCase):
                 self.cve.cmd_pr("r3", "DM-12")
         self.assertIn("PR ouverte : https://github.com/vance/frigo/pull/42", out.getvalue())
         msg = git("log", "-1", "--format=%B", "origin/fix/DM-12-bump-guzzle-7.19.1", cwd=copie)
-        self.assertTrue(msg.startswith("fix(Deps):DM-12 bump guzzlehttp/guzzle to 7.19.1 for the 2026-12-17 security advisory"))
+        self.assertTrue(msg.startswith("fix(CVE):DM-12 bump guzzlehttp/guzzle to 7.19.1\n"))
         self.assertIn("Signed-off-by: t <t@t>", msg)
         self.assertNotIn("Co-Authored-By", msg)
         self.assertEqual(git("show", "--name-only", "--format=", "HEAD", cwd=copie).split(), ["application/composer.lock"])
@@ -251,6 +262,38 @@ class CveTest(unittest.TestCase):
         self.assertIn("--add-label ci-test", calls)
         self.assertIn("--add-label skip-auto-review", calls)
         self.assertEqual(self.cve.lit("r3")["pr"], "https://github.com/vance/frigo/pull/42")
+
+    def test_shared_workflow_skips_advisories_an_open_pr_already_fixes(self):
+        """Workflow partagé : un avis cité dans le corps d'une PR ouverte est pris. Tous pris : arrêt (code 3) au relevé
+        comme après la gate ; une partie : seuls les autres paquets sont traités."""
+        cve = self.cve
+        av = {"a/one": [avis(cve="CVE-2026-1")], "b/two": [avis(cve="CVE-2026-2"), avis(cve="CVE-2026-3")]}
+        prs = [{"number": 9, "title": "fix(CVE):DM-3 bump a/one", "url": "u9", "body": "[CVE-2026-1](l) [CVE-2026-2](l)",
+                "author": {"login": "pam"}},
+               {"number": 4, "title": "autre", "url": "u4", "body": "rien à voir"}]
+        pris, citent = cve.deja_pris(av, prs)
+        self.assertEqual(pris, {"a/one": [9]})  # b/two : un seul de ses deux avis cité, pas pris
+        self.assertEqual([(x["number"], x["login"]) for x in citent], [(9, "pam")])
+        self.assertEqual(cve.qui(citent), "#9 (@pam)")
+        tout = prs + [{"number": 11, "title": "t", "url": "u11", "body": "CVE-2026-2, CVE-2026-3"}]
+        self.assertEqual(set(cve.deja_pris(av, tout)[0]), {"a/one", "b/two"})
+        # après la gate : tout pris pendant l'attente -> code 3, et l'étape rien affiche pourquoi
+        tmp = tempfile.mkdtemp()
+        self.cve.garde("r4", etat(avis=av, copie=os.path.join(tmp, "copie"), clone=tmp))
+        with mock.patch.object(cve, "prs_ouvertes", return_value=tout), mock.patch.object(cve, "run"), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as fin:
+            cve.cmd_doublon("r4")
+        self.assertEqual(fin.exception.code, 3)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cve.main(["cve.py", "rien", "la carte de la gate", "r4"])
+        self.assertIn("Déjà pris pendant la gate : #9 (@pam), #11", out.getvalue())
+        # une partie seulement : la suite continue
+        self.cve.garde("r5", etat(avis=av, copie=tmp, clone=tmp))
+        out = io.StringIO()
+        with mock.patch.object(cve, "prs_ouvertes", return_value=prs), contextlib.redirect_stdout(out):
+            cve.cmd_doublon("r5")
+        self.assertIn("cités en partie par #9 (@pam)", out.getvalue())
 
 
 if __name__ == "__main__":

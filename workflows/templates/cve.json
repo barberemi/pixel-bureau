@@ -1,7 +1,7 @@
 {
  "kind": "workflow",
  "key": "cve",
- "doc": "Failles Composer du site : chaque matin du lundi au jeudi, composer audit sur la base à jour ; des avis : la mise à jour ciblée du lock, ta gate, puis un ticket Jira (toutes les failles du relevé, sprint actif, assigné à toi, En cours) et sa PR (labels de CI, assignée à toi). Aucun avis : fin à 0 token. Relancé à la main : un nouveau relevé, un nouveau ticket.",
+ "doc": "Failles Composer du site : chaque matin du lundi au jeudi, composer audit sur la base à jour ; des avis : la mise à jour ciblée du lock, ta gate, puis un ticket Jira (toutes les failles du relevé, sprint actif, assigné à toi, En cours) et sa PR (labels de CI, assignée à toi). Aucun avis, ou déjà corrigés par une PR ouverte (cron partagé) : fin à 0 token. Relancé à la main : un nouveau relevé ; un avis déjà corrigé par une PR ouverte ne refait ni ticket ni PR.",
  "definition": {
   "name": "Le Bureau · failles Composer",
   "project_id": "@@kronn.project_id@@",
@@ -32,7 +32,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Le matin (cve.heure, heure du bureau ; le cron tourne aux deux heures UTC possibles, l'autre passage s'arrête là) : composer audit sur la base à jour du dépôt (clone du Bureau, Composer dans Docker). Aucun avis : code 3, fin du run (0 token). Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
+    "description": "Le matin (cve.heure, heure du bureau ; le cron tourne aux deux heures UTC possibles, l'autre passage s'arrête là) : composer audit sur la base à jour du dépôt (clone du Bureau, Composer dans Docker). Aucun avis, ou tous déjà cités par une PR ouverte (workflow partagé) : code 3, fin du run (0 token). Une partie déjà prise : laissée à sa PR. Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -74,6 +74,38 @@
      "type": "FreeText"
     },
     "gate_message": "{{steps.releve.data.stdout}}"
+   },
+   {
+    "name": "doublon",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Juste après ta gate (elle peut attendre des heures) : une PR ouverte entre-temps, par toi ou un collègue qui a le même cron, corrige déjà tous les avis du relevé ? Code 3 : vers rien, ni ticket ni PR. 0 token.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/cve.py@@",
+     "doublon",
+     "{{run.id}}"
+    ],
+    "exec_timeout_secs": 60,
+    "on_result": [
+     {
+      "contains": "exit_3",
+      "action": {
+       "type": "Goto",
+       "step_name": "rien"
+      }
+     }
+    ]
    },
    {
     "name": "sprints",
@@ -207,7 +239,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Branche fix/<ticket>-…, commit signé du seul composer.lock, push, PR assignée à toi avec les labels de cve.pr_labels (ci-test, skip-auto-review). 0 token.",
+    "description": "Branche fix/<ticket>-…, commit signé du seul composer.lock, push, PR assignée à toi avec les labels de cve.pr_labels (ci-test, skip-auto-review par défaut). 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -225,6 +257,32 @@
      "{{steps.creer.data.key}}"
     ],
     "exec_timeout_secs": 180
+   },
+   {
+    "name": "etiquettes",
+    "step_type": {
+     "type": "ApiCall"
+    },
+    "description": "Retire les labels de cve.labels_retires, qu'une automatisation Jira pose juste après la création (le ticket a été créé avant la PR : elle est passée). returnIssue=true : sans lui Jira répond 204 sans corps (KT-689). Sans réglage : étape retirée.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "api_plugin_slug": "mcp-atlassian",
+    "api_config_id": "@@jira.config_id@@",
+    "api_endpoint_path": "/rest/api/2/issue/{{steps.creer.data.key}}",
+    "api_method": "PUT",
+    "api_query": {
+     "returnIssue": "true",
+     "fields": "labels"
+    },
+    "api_body": "{{steps.champs.data.sources.f.retrait}}",
+    "external_effect": true,
+    "_requires": "cve.labels_retires"
    },
    {
     "name": "transitions",
@@ -359,7 +417,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Rien à corriger (aucun avis, ou l'autre passage du cron) : le run finit en succès, sans gate. 0 token.",
+    "description": "Rien à faire (aucun avis, tous déjà pris par une PR ouverte, ou l'autre passage du cron) : le run finit en succès. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -373,7 +431,8 @@
      "-c",
      "@@script:workflows/cve.py@@",
      "rien",
-     "{{steps.releve.data.stdout}}"
+     "{{steps.releve.data.stdout}}",
+     "{{run.id}}"
     ],
     "exec_timeout_secs": 30
    }
