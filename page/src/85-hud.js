@@ -212,7 +212,10 @@ var HUD_LIVE=false; // var : lu par setFloor avant même que ce fichier soit jou
 function hudFloorChanged(){if(!HUD_LIVE||!hudOn())return;
   const def=HUD.panel&&HUD.panels[HUD.panel]; // un panneau propre à l'étage (floor:true, les scènes) suit l'étage affiché
   if(def&&def.floor&&def.render){const p=hudPanelEl(), b=p.querySelector('.immb-pbody');b.innerHTML='';b.scrollTop=0;def.render(b,immB);pixHtml(p);}
-  if(HUD.fiche==='floor'&&!FLOOR)hudFiche(null);else hudRender();}
+  // setFloor lâche la fiche d'un collègue ou d'un agent (sel=null, sauf le boss) : le tiroir montre alors l'étage ; sans
+  // ça, au retour au RDC, il restait ouvert sur la liste de toute l'équipe (#side sans sélection) au lieu de se fermer
+  if(HUD.fiche&&HUD.fiche!=='floor'&&HUD.fiche!=='sprint'&&sel==null)HUD.fiche='floor';
+  if(HUD.fiche==='floor'&&!FLOOR)hudFiche(null);else{hudDrawerTitle();hudRender();}}
 // le clic tombe-t-il sur une zone cliquable de l'étage (bureau, agent, table, casier…) ? Recliquer ce qui est choisi ne
 // change pas la fiche, mais ce n'est pas un clic dans le vide
 function hudFloorHit(e){

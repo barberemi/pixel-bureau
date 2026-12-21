@@ -92,6 +92,20 @@ test('la fiche en tiroir : select() ouvre le tiroir, rien à choisir le ferme ; 
   assert.equal(J('HUD.collapsed.has("map")'), false, 'la carte revient');
 });
 
+test('une fiche ouverte au RDC, un étage puis retour au RDC : le tiroir se ferme, jamais la liste de toute l\'équipe', () => {
+  const {p, J} = page();
+  p.run(`HUD_LIVE = true; const k = chars.find(c => c.person && !c.boss).key; select(k);`);
+  assert.equal(J('HUD.fiche'), J('chars.find(c => c.person && !c.boss).key'));
+  p.run('setFloor(1);');
+  assert.equal(J('sel'), null, 'à l\'étage, la fiche du collègue est lâchée');
+  assert.equal(J('HUD.fiche'), 'floor', 'le tiroir montre l\'étage');
+  p.run('setFloor(0);');
+  assert.equal(J('HUD.fiche'), null, 'au RDC, le tiroir se ferme');
+  // le boss garde sa fiche d'un étage à l'autre
+  p.run(`const b = chars.find(c => c.boss); if (b) { select(b.key); setFloor(1); setFloor(0); }`);
+  assert.equal(J('HUD.fiche'), J('(chars.find(c => c.boss) || {}).key || null'));
+});
+
 test('Échap : le menu puis le panneau puis la fiche se ferment ; sinon le menu pause s\'ouvre', () => {
   const {p, J} = page();
   p.run(`var key = k => { const e = {key: k, target: {closest: () => null}, defaultPrevented: false, preventDefault(){}, stopImmediatePropagation(){}}; hudKey(e); };
