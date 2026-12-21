@@ -260,7 +260,11 @@ function gateCard(parent,run,who){
       kronnModal(w,b,d==='discuss'?'Discuter le plan':'Décision de gate',()=>({c:who&&chars.find(x=>x.name===who),ico:d==='discuss'?'💬':'✋',name:clean(run.wf_name)+(g.gate?' · étape '+g.gate:''),
         small:d==='discuss'?'Ta question à l\'agent dans le commentaire (facultatif)':who?'Validation demandée par '+who:''}));row.appendChild(w);
     }
-    box.append(row,st);}
+    box.append(row,st);
+    if(TI&&g.run===TI.run&&g.gate==='tri'){ // Temps passé IA (47-tempsia.js) : le tri se fait dans sa fenêtre, qui approuve cette gate
+      const o=document.createElement('button');o.type='button';o.className='on ti-open';o.textContent='🗂 Ouvrir le tri';o.onclick=()=>tiOpen();
+      row.insertBefore(o,row.firstChild);
+    }}
   else{
     waitBtn(box,'Décider',"Le bouton arrive d'ici une minute : la gate arrive sur la page au prochain passage du cron live (chaque minute)."); // 51-scene.js
   }
@@ -372,10 +376,11 @@ const lastRun=(c,w)=>c.top&&c.top.filter(r=>String(r.wf).startsWith(String(w.wf)
 // agent cron : « ⏰ Son programme », un bloc par cron (programme en clair, anneau jusqu'au prochain passage, dernier run)
 // et « ↻ Passer maintenant » s'il est relançable ; ses crons ne reviennent pas dans « Relancer »
 function programmeBlock(side,c){
+  if(angelaIs(c))return; // 49-angela.js : son programme et ▶ Lancer sont dans son bloc
   const list=cronsOf(c);if(!list.length)return;
   const box=foldSection(side,'programme','⏰ Son programme',null); // replié par défaut : une section longue
   for(const x of list){
-    const nx=cronNext(x.schedule,T), pv=cronPrev(x.schedule,T), last=lastRun(c,x);
+    const lh=cronLocal(x.wf), nx=cronNext(x.schedule,T,lh), pv=cronPrev(x.schedule,T,lh), last=lastRun(c,x);
     const frac=nx&&pv?(T-pv)/(nx-pv):0;
     const host=document.createElement('div');host.className='relaunch rl-cron';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML=`<div class="rl-n">${esc(clean(x.name))}</div><div class="cronbox"><span class="ring">${freshRing(frac,28)}</span><div><b>${esc(cronText(x.schedule,T))}</b><small>`+
@@ -389,7 +394,7 @@ function relaunchBlock(side,c){
   if(!ACTIONS.relaunch)return;
   if(!c.wf||!c.wf.length)return;
   const crons=cronsOf(c).map(x=>x.wf);
-  const list=RELAUNCH.filter(w=>c.wf.includes(String(w.wf).slice(0,8))&&!crons.includes(w.wf));if(!list.length)return;
+  const list=RELAUNCH.filter(w=>c.wf.includes(String(w.wf).slice(0,8))&&!crons.includes(w.wf)&&w.bureau!=='temps_ia');if(!list.length)return; // Angela : ▶ Lancer dans son bloc (49-angela.js)
   const box=foldSection(side,'relance','Relancer',list.length,true);
   for(const w of list){
     const host=document.createElement('div');host.className='relaunch';host.setAttribute('data-kronn-action-slot-host','');

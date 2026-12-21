@@ -72,7 +72,8 @@ function drawChar(c,now){if(c.pos&&c._st&&c._st.palp&&palpDraw(c,now))return; //
   if(c.pos&&c._st&&c._st.carry&&typeof drawCarry==='function')drawCarry(c); // 69-atelier-rdc.js : le carton porté
   if(c.pos&&c._st&&c._st.cloud&&typeof drawSandman==='function')drawSandman(c,now); // 49-marchand.js : son ours et son nuage
   if(c.pos&&typeof floorAgentRobot==='function'&&floorAgentRobot(c))drawAgentRobot(c,now); // 69-metiers.js : le petit robot des agents des étages
-  if(c.pos&&c._st&&c._st.palp)palpAfter(c,now);} // 49-palpatine.js : son étincelle au repos
+  if(c.pos&&c._st&&c._st.palp)palpAfter(c,now); // 49-palpatine.js : son étincelle au repos
+  if(c.pos&&c._st&&c._st.angela)angelaAfter(c);} // 49-angela.js : son registre posé sur le bureau du boss
 // une coiffe par-dessus sa tête : la tenue de son métier, le casque de chantier, ou celle que son étage dessine juste
 // après lui (c.coiffe) ; le chapeau du thème se pose alors dessus (themeHat, appelé par la coiffe), pas dessous
 const KIT_HATS={pompier:1,presse:1,visiere:1,chirurgien:1,chantier:1};

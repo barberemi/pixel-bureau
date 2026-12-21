@@ -39,7 +39,8 @@ ACTIONS = {"bureau-avatar": ("avatar", "__AVATAR_WF__"), "bureau-gate": ("gate",
            "bureau-sprintquest": ("sprintquest", "__SPRINTQUEST_WF__"),  # « Préparer la partie » de la borne des Combles
            # Palpatine rejoue un ticket livré (modèle rejeu) : depuis sa fiche (jeu et cas à saisir), ou depuis la fiche
            # d'un ticket terminé (cas = le ticket)
-           "bureau-rejeu": ("rejeu", "__REJEU_WF__"), "bureau-rejeu-ticket": ("rejeu", "__REJEU_WF__")}
+           "bureau-rejeu": ("rejeu", "__REJEU_WF__"), "bureau-rejeu-ticket": ("rejeu", "__REJEU_WF__"),
+           "bureau-tempsia": ("temps_ia", "__TEMPSIA_WF__")}  # « Enregistrer le tri » de la fenêtre Temps passé IA (modèle temps_ia_tri)
 # variables des workflows de la clé launch : rôle -> nom par défaut ; launch.<action> = id seul, ou {wf, vars: {rôle: nom
 # chez toi, ou null si ton workflow n'a pas cette variable}}
 LAUNCH_VARS = {"impl": {"ticket": "jira_ticket_key"}, "mep": {"ticket": "jira_ticket_key", "pr": "pr_number"},
@@ -184,6 +185,15 @@ def local_hour_utc(cfg, hour):
     return ",".join(str(h) for h in sorted(hs))
 
 
+LOCAL_HOUR_CRONS = (("memoire", 22), ("cve", 9), ("temps_ia", 15))  # (clé de workflows et du réglage, heure par défaut)
+
+
+def cron_local(cfg):
+    """{id court du workflow: heure du bureau} des crons à heure locale fixe installés (ceux de local_hour_utc)."""
+    wfs, m = (cfg or {}).get("workflows") or {}, merged(cfg)
+    return {str(wfs[k])[:8]: int((m.get(k) or {}).get("heure") or h) for k, h in LOCAL_HOUR_CRONS if wfs.get(k)}
+
+
 def cron_schedules(cfg=None):
     """Calendrier de chaque cron du Bureau : celui de ses modèles (workflows/templates), heures calées sur le bureau."""
     out = {}
@@ -263,6 +273,11 @@ def page_config(cfg):
         "atelier_chain": str((cfg.get("models") or {}).get("impl_chain") or branche_atelier(cfg) or "")[:8],  # tickets sortis aujourd'hui (runs de la chaîne)
         # le rejeu (models.impl_rejeu) : ses runs restent hors du 1er et du RDC ; Palpatine les joue à la salle des serveurs
         "rejeu_wf": str((cfg.get("models") or {}).get("impl_rejeu") or "")[:8],
+        # le récap Temps passé IA (workflows.temps_ia) : Angela (49-angela.js) l'incarne au RDC, son registre au bureau du boss
+        "tempsia_wf": str((cfg.get("workflows") or {}).get("temps_ia") or "")[:8],
+        # crons à heure locale fixe (local_hour_utc : deux heures UTC, hiver et été, le script garde la bonne) : l'heure du
+        # bureau de chacun, pour que la page ne dise que le passage qui travaille vraiment (34-cron.js, cronLocal)
+        "cron_local": cron_local(cfg),
         "combles_url": combles_url(cfg),  # l'étage secret (68-combles.js) : la borne ouvre Sprint Quest
         "noel_url": combles_noel_url(cfg),  # en décembre, le sapin des Combles ouvre Pixel Noël
     }
@@ -438,9 +453,9 @@ def defaults(cfg):
 # modèles : rythme, GitFut, affiches du Top 3, planning des absences (sans config_id) et personnages des agents (sans
 # ids de workflows). La config peut surcharger chacun ; elle seule rattache un personnage à ses workflows (agents[].wf).
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
-            "rejeu", "traductions", "cve", "kiosque")
+            "rejeu", "traductions", "cve", "kiosque", "temps_ia")
 # crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
-CRON_MODELS = ("cve",)
+CRON_MODELS = ("cve", "temps_ia")  # temps_ia : Angela, le récap Temps passé IA (49-angela.js)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
 
 

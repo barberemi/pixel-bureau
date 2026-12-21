@@ -1,0 +1,87 @@
+{
+ "kind": "workflow",
+ "key": "temps_ia_tri",
+ "doc": "Le tri de la fenêtre « Temps passé IA » : le code copié par « Enregistrer le tri », vérifié contre le récap en attente, gardé, puis la gate tri approuvée ; la fenêtre suit.",
+ "definition": {
+  "name": "Le Bureau · temps IA, tri",
+  "project_id": "@@kronn.project_id@@",
+  "trigger": {
+   "type": "Manual"
+  },
+  "variables": [
+   {
+    "name": "tri_code",
+    "label": "Code du tri (déjà copié)",
+    "placeholder": "Colle ici avec ⌘V",
+    "description": "Le bouton « Enregistrer le tri » de la fenêtre Temps passé IA vient de copier ce code : colle-le (⌘V) puis clique Lancer.",
+    "required": true,
+    "source": null,
+    "allow_manual_override": false
+   }
+  ],
+  "steps": [
+   {
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "name": "tri",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Vérifie le tri (même run, tri attendu, lignes connues), le garde, puis approuve la gate tri du récap (0 token).",
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/temps_ia.py@@",
+     "tri"
+    ],
+    "exec_timeout_secs": 60,
+    "exec_stdin": "{{tri_code}}"
+   },
+   {
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "name": "publish",
+    "step_type": {
+     "type": "PublishPageData"
+    },
+    "description": "Remplace le dataset temps_ia de la page Le Bureau.",
+    "page_publish": {
+     "page_id": "@@page_id@@",
+     "writes": [
+      {
+       "dataset": "temps_ia",
+       "operation": "replace",
+       "value_from": "steps.tri.data.stdout"
+      }
+     ]
+    }
+   }
+  ],
+  "actions": [],
+  "safety": {
+   "sandbox": false,
+   "require_approval": false
+  },
+  "workspace_config": {
+   "hooks": {},
+   "require_isolation": false,
+   "main_tree_read_only": true
+  },
+  "concurrency_limit": null,
+  "exec_allowlist": [
+   "python3"
+  ]
+ }
+}

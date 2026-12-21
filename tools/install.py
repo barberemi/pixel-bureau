@@ -24,7 +24,7 @@ OFFICE = [("dwight", "Dwight"), ("jim", "Jim"), ("stanley", "Stanley"), ("phylli
           ("erin", "Erin"), ("ryan", "Ryan")]
 ROLES = {"dev": ("Développement", None), "lead": ("Tech Lead", "lead"), "qa": ("Test", "qa"), "po": ("Product owner", "po"),
          "sm": ("Facilitation", "sm")}  # libellés neutres : le rôle, pas la personne
-DATASETS = ["office", "live", "team", "gates", "payroll", "avatars", "agents", "bosspages", "pagelist", "gitfut", "layout", "actions", "duck", "absences", "mails", "mail_rules", "support", "todos", "atelier", "retours", "redaction", "statuts", "sprintquest", "oeil", "rejeu_resume", "kiosque"]
+DATASETS = ["office", "live", "team", "gates", "payroll", "avatars", "agents", "bosspages", "pagelist", "gitfut", "layout", "actions", "duck", "absences", "mails", "mail_rules", "support", "todos", "atelier", "retours", "redaction", "statuts", "sprintquest", "oeil", "rejeu_resume", "kiosque", "temps_ia"]
 CRONS = ("office", "live", "team", "payroll", "canard", "absences", "courrier", "support_poll", "chaine_bilan", "support_bilan", "redaction_bilan", "retours_bilan", "revue_bilan", "rejeu_bilan", "kiosque")
 # les lignes de la revue de PR : ajoutées une par revue (reviews, review_meta), ou mises à jour par session (review_sessions)
 DATASET_KINDS = {"reviews": "time_series", "review_meta": "time_series", "review_sessions": "collection"}
@@ -1090,7 +1090,7 @@ def upsert_all(k, cfg, tpls, enabled, dry):
         for key, tpl in tpls.items():
             kind, (sec, field), _ = templates.TEMPLATES[key]
             if (key == "ask" and not cfg.get("_ai_agent")) or templates.skipped(key, cfg):
-                if sec == "actions" and key not in ("regles", "support_skip"):
+                if sec == "actions" and key not in ("regles", "support_skip", "temps_ia_tri"):  # sans récap Temps passé IA : pas de tri
                     cfg.setdefault(sec, {})[field] = ""  # sans agent IA / sans Jira : pas de bouton
                 else:  # sans planning Microsoft 365 : pas de cron des absences ; sans courrier : pas de règles ; sans console Support : pas de 🔕
                     (cfg.get(sec) or {}).pop(field, None)

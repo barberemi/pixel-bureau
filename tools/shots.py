@@ -550,6 +550,10 @@ SHOTS = {
                       "top:(r.top+scrollY+(t.y-30)*k)+'px',width:(t.w+150)*k+'px',height:(t.h+90)*k+'px',pointerEvents:'none'});document.body.appendChild(d);},2000);", "#shotclip", 3),
     "todos-fenetre": (1400, 1000, AT(11) + "ACTIONS.todo=true;tdChange({op:'move',id:'t2',to:'done'});tdAdd('Appeler Jan pour la rétro','high');"
                       "DUCKS=[{id:'dd-demo-1',awaiting:true,created:new Date(DAY0+9.5*36e5).toISOString()}];setTimeout(openTodos,300);", ".td-modal"),
+    # Temps passé IA (47-tempsia.js, démo : le récap du sprint à trier) : la fenêtre, puis une fusion en cours et les points modifiés
+    "temps-ia-fenetre": (1400, 1100, AT(11) + "ACTIONS.temps_ia=true;setTimeout(tiOpen,300);", ".ti-modal"),
+    "temps-ia-fusion": (1400, 1100, AT(11) + "ACTIONS.temps_ia=true;setTimeout(()=>{tiOpen();tiState();tiMerge(TI_ED,'L4','L3');TI_ED.points=8;TI_ED.n=2;"
+                        "TI_ED.sel='L1';tiRender();},300);", ".ti-modal"),
     # console Support (#62, démo : un fil par état) : l'ordinateur du boss en alerte, survolé (zoom sur son bureau) ; la fenêtre
     "support-ecran": (1400, 1000, AT(11) + "setTimeout(()=>{const s=supportRect(),c=document.querySelector('#cv'),r=c.getBoundingClientRect(),k=r.width/c.width,"
                       "d=document.createElement('div');d.id='shotclip';Object.assign(d.style,{position:'absolute',left:(r.left+scrollX+(s.x+14-9.5*TS)*k)+'px',"
@@ -598,6 +602,16 @@ SHOTS = {
     "fiche-palpatine": (1400, 1200, AT(11) + "REJEU_SUM={date:new Date(DAY0+9*36e5).toISOString(),temoin:{moyenne:74,ecart:6,version:'b2c3d4e',"
                         "version_prec:'a1b2c3d',n:5},dernier:{ticket:'DM-7457',pr:457,note:82,cible:true,fini_le:new Date(DAY0+9*36e5).toISOString()},"
                         "lecons:{a_valider:2,validees:5}};select(palpChar().key);", "#side"),
+    # Angela (49-angela.js) : la scène du registre (démo de la galerie, posée à 11h) ; sa fiche, le récap installé et à sa gate
+    "angela-registre": (1400, 1000, AT(11) + "SCENE_DEMO={n:'Le registre',flag:'angela',angela:'angela',s:T-1000,e:T+36e5,hard:performance.now()+1e9,saved:{}};"
+                        "needTeleport=true;setTimeout(()=>{const o=furnAt('boss_desk'),c=document.querySelector('#cv'),r=c.getBoundingClientRect(),k=r.width/c.width,"
+                        "x=21*TS+o.dx,y=9*TS+o.dy,d=document.createElement('div');d.id='shotclip';Object.assign(d.style,{position:'absolute',left:(r.left+scrollX+(x-170)*k)+'px',"
+                        "top:(r.top+scrollY+(y-110)*k)+'px',width:330*k+'px',height:190*k+'px',pointerEvents:'none'});document.body.appendChild(d);},2000);", "#shotclip", 2),
+    "fiche-angela": (1400, 1200, AT(11) + "CFG.tempsia_wf='a11ce0de';CFG.cron_local={a11ce0de:15};ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.wf=['a11ce0de'];a.runs=[];a.role='Temps passé IA';}"
+                     "RELAUNCH=[...RELAUNCH,{wf:'a11ce0de-0000-0000-0000-000000000000',name:'Le Bureau · temps passé IA',bureau:'temps_ia',params:''}];"
+                     "DATA.crons=[...(DATA.crons||[]),{wf:'a11ce0de-0000',name:'Le Bureau · temps passé IA',schedule:'0 13,14 * * 4'}];"
+                     "SCENE_DEMO={n:'Le registre',flag:'angela',angela:'angela',s:T-1000,e:T+36e5,hard:performance.now()+1e9,saved:{}};needTeleport=true;"
+                     "setTimeout(()=>select('angela'),600);", "#side"),
 }
 # captures qui ne visent aucun personnage de la démo : valables avec n'importe quelle équipe (--team)
 TEAM_SHOTS = ["plan", "qui-fait-quoi", "fil", "recap", "kanban", "mep", "calendrier", "fiche-agent", "scene-retro",

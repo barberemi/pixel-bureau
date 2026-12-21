@@ -22,7 +22,7 @@ sur stderr (run Kronn). Un 304 (rien n'a changé) n'en est pas un.
 import json, os as _os, re, subprocess, sys, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from _lib import CFG, TZ, ACTIVE, dumps, get, is_bureau, is_bureau_disc, run_row, disc_row, read_json
+from _lib import CFG, TZ, ACTIVE, dumps, get, bureau_hidden, is_bureau_disc, run_row, disc_row, read_json
 from _lecteurs import detail, menage
 from _vars import run_vars
 
@@ -64,7 +64,7 @@ recent = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat().replac
 runs = []
 for wf in get("/workflows"):
     # un workflow désactivé garde ses runs : couper un cron n'arrête pas son passage en cours (la file de la revue, 2e)
-    if is_bureau(wf):
+    if bureau_hidden(wf):  # sauf les crons du Bureau incarnés au RDC (Angela, temps_ia)
         continue
     lr = wf.get("last_run") or {}
     if lr.get("status") not in ACTIVE and (lr.get("started_at") or "") < recent and (lr.get("finished_at") or "") < recent:

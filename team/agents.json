@@ -100,6 +100,13 @@
    "icon": "🛡️"
   },
   {
+   "key": "angela",
+   "name": "Angela",
+   "role": "Temps passé IA",
+   "model": "temps_ia",
+   "icon": "⏱"
+  },
+  {
    "key": "palpatine",
    "name": "Palpatine",
    "role": "Rejouer un ticket livré",

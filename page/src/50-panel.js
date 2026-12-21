@@ -277,6 +277,7 @@ function drawSide(side){
   if(!c.person&&!c.visitor)stepsStrip(side,c); // les étapes de son run en carrés
   famBlock(side,c); // 32-familles.js : à quoi il sert
   palpBlock(side,c); // 49-palpatine.js : le rejeu, ses notes, son bouton
+  angelaBlock(side,c); // 49-angela.js : le récap Temps passé IA, son programme, ▶ Lancer
   if(!c.visitor){
     if(localOnly(c.key)){
       const n=document.createElement('div');
