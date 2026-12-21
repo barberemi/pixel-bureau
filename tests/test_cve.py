@@ -206,7 +206,7 @@ class CveTest(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.cve.cmd_transition(json.dumps(tr))
-        self.assertEqual(out.getvalue().strip(), "31")
+        self.assertEqual(out.getvalue(), "31")  # exact : un saut de ligne casse le transitionId de Jira
         for msg, attendu in (("Aucun avis Composer : rien à corriger.\n", "Aucun avis Composer : rien à corriger."),
                              ("", "Rien à corriger ce matin.")):
             out = io.StringIO()
