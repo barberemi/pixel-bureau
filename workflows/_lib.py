@@ -184,11 +184,17 @@ def is_bureau(wf):
 # gate, il va au bureau du boss) ; ils restent hors des listes d'agents. Les mêmes que assemble.CRON_MODELS (test).
 AGENT_CRONS = ("temps_ia", "cve")
 AGENT_CRON_IDS = {(CFG.get("workflows") or {}).get(k) for k in AGENT_CRONS} - {None, ""}
+# boutons des fiches incarnés par un personnage du casting (Jim remet une PR à jour, Nate, agent des retours, corrige ses
+# commentaires) : leurs runs vont aussi dans les instantanés, sinon la page ne les voit jamais travailler (au travail,
+# t'attend, en panne)
+AGENT_ACTIONS = ("rebase", "fix_pr")
+AGENT_ACTION_IDS = {(CFG.get("actions") or {}).get(k) for k in AGENT_ACTIONS} - {None, ""}
 
 
 def bureau_hidden(wf):
-    """Workflow du Bureau dont les runs ne vont pas dans les instantanés (tous, sauf les crons d'AGENT_CRONS)."""
-    return is_bureau(wf) and wf.get("id") not in AGENT_CRON_IDS
+    """Workflow du Bureau dont les runs ne vont pas dans les instantanés (tous, sauf les crons d'AGENT_CRONS et les
+    boutons d'AGENT_ACTIONS)."""
+    return is_bureau(wf) and wf.get("id") not in AGENT_CRON_IDS | AGENT_ACTION_IDS
 
 
 def is_bureau_disc(d):

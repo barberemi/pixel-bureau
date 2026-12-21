@@ -159,6 +159,12 @@ class TempsIaTest(unittest.TestCase):
         other = next(v for v in (self.cfg.get("actions") or {}).values() if v)
         self.assertTrue(lib.bureau_hidden({"id": other}))
         self.assertFalse(lib.bureau_hidden({"id": "pas-du-bureau"}))
+        # Jim (rebase) et Nate (fix_pr) : boutons des fiches incarnés, leurs runs vont au RDC aussi
+        for k in ("rebase", "fix_pr"):
+            self.assertFalse(lib.bureau_hidden({"id": self.cfg["actions"][k]}), k)
+        cast = {a["key"]: a for a in json.loads(Path(os.path.join(ROOT, "team", "agents.json")).read_text())["agents"]}
+        self.assertEqual(cast["jim"]["model"], "rebase")  # Jim incarne le bouton
+        self.assertEqual(cast["nate"]["metier"], "retours")  # Nate, agent des retours, rattaché à fix_pr à l'installation
         import assemble
         self.assertIn("temps_ia", assemble.CRON_MODELS)
         self.assertEqual(assemble.page_config(self.cfg)["tempsia_wf"], "wf-temps")
