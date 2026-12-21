@@ -69,6 +69,8 @@ function galleryScenes(){
   {const acc=typeof mailAccounts==='function'?mailAccounts().filter(a=>a.ok):[];
     if(acc.length&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,ico:'✉',n:'Les lettres de Poudlard',d:'Les lettres s\'envolent de la boîte aux lettres',w:'Les mails utiles d\'un compte passent '+POP_CFG.lettres.mails,
       play:{len:9e3,speed:1,setup:galFx('letters',{a:acc[0],n:POP_CFG.lettres.mails,ms:9e3})}});}
+  if(KIOSQUE)add({fam:'Petits moments',ok:true,ico:'📰',n:'BREAKING NEWS',d:'Le bandeau rouge passe sous le HUD, puis l\'écran s\'ouvre : le globe tourne et zoome sur la ville',
+    w:'Une alerte info chez une des sources du kiosque',play:{len:KQ_DEMO_OPEN+20e3,speed:1,setup:s=>{KIOSQUE=kiosqueDemo();SCENE_DEMO.flag='kiosque';}}}); // 87-kiosque.js : les trois alertes fictives, puis l'écran
   const ag=chars.find(c=>!c.person&&!c.visitor&&!c.guest&&c.present);
   if(ag)add({fam:'Petits moments',ok:true,c:ag,ico:'✅',n:'Un agent rétabli',d:'Les agents au travail l\'applaudissent',w:'Un succès après une panne',play:{len:8e3,speed:1,setup:galFx('recover',{c:ag})}});
   const palp=palpChar(); // 49-palpatine.js : le rejeu d'un ticket livré, à la salle des serveurs
@@ -100,7 +102,7 @@ function demoTime(t){
 }
 function demoStart(x){
   if(SCENE_DEMO)demoEnd();
-  const saved={T,mode,SPEED,TEAM,SUPPORT:typeof SUPPORT!=='undefined'?SUPPORT:null,ATELIER,RETOURS,REDACTION}; // ATELIER : 68-atelier.js ; RETOURS : 68-retours.js ; REDACTION : 68-redaction.js
+  const saved={T,mode,SPEED,TEAM,KIOSQUE,SUPPORT:typeof SUPPORT!=='undefined'?SUPPORT:null,ATELIER,RETOURS,REDACTION}; // ATELIER : 68-atelier.js ; RETOURS : 68-retours.js ; REDACTION : 68-redaction.js
   const t0=demoTime(T); if(t0!==T){T=t0;needTeleport=true;}
   const s=T+4e3;
   SCENE_DEMO={n:x.n,s,e:s+x.play.len,hard:performance.now()+Math.max(30e3,x.play.len/x.play.speed+60e3),saved};
@@ -121,6 +123,7 @@ function demoEnd(){
   if(HYPER)hyperEnd(); // 43-pop.js : l'hyperespace en cours se referme avec la démonstration
   const v=SCENE_DEMO.saved; SCENE_DEMO=null;
   TEAM=v.TEAM; if(v.SUPPORT!==null)SUPPORT=v.SUPPORT;
+  if(KIOSQUE!==v.KIOSQUE){KIOSQUE=v.KIOSQUE;kqClose();} // 87-kiosque.js : les vraies alertes reviennent, l'écran de la démo se ferme
   if(REDACTION!==v.REDACTION){REDACTION=v.REDACTION;if(FLOOR===2)rdReset();} // le 2e revient tel quel
   if(RETOURS!==v.RETOURS){RETOURS=v.RETOURS;if(FLOOR===3)rtReset();} // 68-retours.js : le 3e revient tel quel, sans rejouer
   if(typeof csReset==='function'&&FLOOR===-1)csReset(); // 68-caserne.js : la caserne revient telle quelle, sans faire partir de camion
@@ -134,6 +137,7 @@ function demoEnd(){
 // à chaque image : la démonstration finit quand sa scène est passée et que la loupe et les petites scènes sont terminées
 function galleryFrame(now){
   if(!SCENE_DEMO)return;
+  if(SCENE_DEMO.flag==='kiosque'&&!SCENE_DEMO.kq&&!HYPER&&T>=SCENE_DEMO.s+KQ_DEMO_OPEN){SCENE_DEMO.kq=true;const M=kqItems();if(M.length)kqOpen(M[0].id);} // le bandeau d'abord, puis l'écran
   if(now>SCENE_DEMO.hard||T>=SCENE_DEMO.e&&!LOUPE.cur&&!LOUPE.queue.length&&!FX.cur.size)demoEnd();
 }
 {

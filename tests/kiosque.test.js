@@ -109,3 +109,26 @@ test('kiosque : le globe se dessine au centre donné (à gauche de l\'article), 
   assert.equal(r.centre, true, 'le globe est en (60, 50)');
   assert.ok(r.gauche && r.bord, 'des étoiles sur les deux bords');
 });
+
+test('kiosque : une scène dans la galerie du RDC, le bandeau puis l\'écran ; à la fin, les vraies alertes reviennent', () => {
+  const {p, J} = page([]);
+  const real = J('KIOSQUE');
+  assert.equal(J(`galleryScenes().filter(x => x.n === 'BREAKING NEWS').length`), 1);
+  p.run(`demoStart(galleryScenes().find(x => x.n === 'BREAKING NEWS'));`);
+  assert.equal(J('KIOSQUE.demo'), true, 'les trois alertes fictives');
+  assert.ok(J('kqItems().length') >= 1);
+  p.run('galleryFrame(performance.now());');
+  assert.equal(J('KQ.open'), null, 'le bandeau seul d\'abord');
+  p.run('HYPER = null; T = SCENE_DEMO.s + KQ_DEMO_OPEN; galleryFrame(performance.now());');
+  assert.equal(J('KQ.open'), J('kqItems()[0].id'), 'puis l\'écran, sur la plus récente');
+  p.run('galleryFrame(performance.now());');
+  assert.equal(J('SCENE_DEMO.kq'), true, 'une seule fois');
+  p.run('demoEnd();');
+  assert.deepEqual(J('KIOSQUE'), real);
+});
+
+test('kiosque : sans dataset kiosque (pas de réglage), pas de scène dans la galerie', () => {
+  const {p, J} = page([]);
+  p.run('KIOSQUE = null;');
+  assert.equal(J(`galleryScenes().some(x => x.n === 'BREAKING NEWS')`), false);
+});
