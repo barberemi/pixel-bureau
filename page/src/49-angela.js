@@ -48,8 +48,9 @@ function angelaBlock(side,c){
   box.appendChild(q);
   if(tiOpenable()){const b=document.createElement('button');b.type='button';b.className='on';b.textContent='🗂 Ouvrir le tri';b.onclick=()=>tiOpen();box.appendChild(b);}
   const w=ACTIONS.relaunch&&!TV&&RELAUNCH.find(r=>r.bureau==='temps_ia');
-  if(w){const host=document.createElement('div');host.className='relaunch';host.setAttribute('data-kronn-action-slot-host','');
+  if(w){const host=document.createElement('div');host.className='relaunch rl-card';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML='<div class="rl-n">Lancer le récap maintenant</div><div class="rl-s">Rien à remplir. Le garde-fou s\'applique : rien si le ticket de suivi du sprint manque ou si son tableau est déjà rempli.</div>';
+    rlTag(host,'Prêt','var(--env-green)'); // en carte de l'appli, comme ▶ Lancer des autres fiches (55-actions.js)
     relaunchBtn(host,w,c,'▶ Lancer','Le récap part tout de suite ; le tri t\'attendra dans « ✋ À toi ».');box.appendChild(host);}
   side.appendChild(box);
 }
