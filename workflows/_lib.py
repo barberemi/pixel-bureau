@@ -179,9 +179,10 @@ def is_bureau(wf):
     return wf.get("id") in BUREAU_IDS
 
 
-# crons du Bureau incarnés par un personnage qui travaille au RDC (Angela, le récap Temps passé IA) : leurs runs vont dans
-# les instantanés comme ceux d'un agent (elle va au bureau du boss à sa gate) ; ils restent hors des listes d'agents
-AGENT_CRONS = ("temps_ia",)
+# crons du Bureau incarnés par un personnage qui travaille au RDC (Angela, le récap Temps passé IA ; Hank, les failles
+# Composer) : leurs runs vont dans les instantanés comme ceux d'un agent (sans run du jour, il n'est pas au bureau ; à sa
+# gate, il va au bureau du boss) ; ils restent hors des listes d'agents. Les mêmes que assemble.CRON_MODELS (test).
+AGENT_CRONS = ("temps_ia", "cve")
 AGENT_CRON_IDS = {(CFG.get("workflows") or {}).get(k) for k in AGENT_CRONS} - {None, ""}
 
 

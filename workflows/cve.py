@@ -5,12 +5,14 @@
   python3 -c <ce script> pr <run> <ticket>            # branche, commit signé, push, PR assignée et étiquetée
   python3 -c <ce script> transition < transitions.json   # l'id de la transition vers En cours
   python3 -c <ce script> fin <run> <ticket>           # le compte rendu, copie de travail retirée
+  python3 -c <ce script> rien <message du relevé>     # rien à corriger (code 3 du relevé) : le run finit en succès
 
 Un run = un relevé : toutes les failles vues ce matin-là dans UN ticket et UNE PR. Relancé à la main dans la journée, il
 refait tout (nouveau relevé, nouveau ticket, nouvelle PR) ; la carte signale les PR de sécurité encore ouvertes.
 
 Le cron tourne aux deux heures UTC où il est cve.heure au bureau (hiver, été), du lundi au jeudi (pas le vendredi, veille de week-end) : le passage qui ne
-tombe pas à cette heure-là s'arrête (code 3), comme la mémoire du soir ; « maintenant » passe toujours.
+tombe pas à cette heure-là s'arrête (code 3), comme la mémoire du soir ; « maintenant » passe toujours. Le code 3 mène à
+l'étape rien (exit 0) : un matin sans faille finit en succès, pas en échec.
 
 Composer tourne dans Docker (image composer:<cve.composer>, la version qui a écrit le lock, plugin-api-version) : ni PHP
 ni Composer sur le poste. Sans plugins ni scripts, extensions PHP ignorées (config.platform du dépôt fait foi), aucun
@@ -486,6 +488,10 @@ def cmd_fin(run_id, cle):
     run("git", "branch", "-D", f"cve/{os.path.basename(dossier(run_id))}", cwd=e["clone"], ok=True)
 
 
+def cmd_rien(message):
+    print(message.strip() or "Rien à corriger ce matin.")
+
+
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), [a.strip() for a in argv[2:]] + ["", "", "", ""]
     if cmd == "releve":
@@ -498,6 +504,8 @@ def main(argv):
         return cmd_transition(sys.stdin.read())
     if cmd == "fin":
         return cmd_fin(args[0], args[1].upper())
+    if cmd == "rien":
+        return cmd_rien(args[0])
     fail(2, f"sous-commande inconnue : {cmd!r}")
 
 

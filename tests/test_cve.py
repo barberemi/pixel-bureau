@@ -62,7 +62,11 @@ class CveTest(unittest.TestCase):
         self.assertEqual(list(st)[:2], ["releve", "validation"])  # rien n'est créé avant ta gate
         self.assertEqual([n for n, s in st.items() if s["step_type"]["type"] == "Gate"], ["validation"])
         self.assertFalse([n for n, s in st.items() if s["step_type"]["type"] == "Agent"])  # 0 token
-        self.assertEqual(st["releve"]["on_result"], [{"contains": "exit_3", "action": {"type": "Stop"}}])
+        # rien à corriger : vers l'étape rien (exit 0), le run finit en succès ; le vrai chemin s'arrête après refresh
+        self.assertEqual(st["releve"]["on_result"], [{"contains": "exit_3", "action": {"type": "Goto", "step_name": "rien"}}])
+        self.assertEqual(list(st)[-2:], ["refresh", "rien"])
+        self.assertEqual(st["refresh"]["on_result"], [{"contains": "OK", "action": {"type": "Stop"}}])
+        self.assertEqual(st["rien"]["exec_args"][-2:], ["rien", "{{steps.releve.data.stdout}}"])
         self.assertEqual(st["validation"]["gate_message"], "{{steps.releve.data.stdout}}")
         self.assertEqual(st["releve"]["exec_args"][-2:], ["releve", "{{run.id}}"])
         self.assertEqual(st["creer"]["api_endpoint_path"], "/rest/api/2/issue")
@@ -174,6 +178,12 @@ class CveTest(unittest.TestCase):
         hank = [a for a in templates.assemble.merged(c)["agents"] if a.get("key") == "hank"]
         self.assertEqual([(a["name"], a["wf"]) for a in hank], [("Hank", ["abcd1234"])])
         self.assertFalse([a for a in templates.assemble.merged(cfg(agents=[]))["agents"] if a.get("key") == "hank"])  # sans le cron
+        # ses runs vont dans les instantanés (sinon jamais de run du jour : absent du RDC) ; tout cron incarné y est
+        import ast
+        src = ast.parse(Path(os.path.join(ROOT, "workflows", "_lib.py")).read_text())
+        crons = next(ast.literal_eval(n.value) for n in src.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "AGENT_CRONS")
+        self.assertIn("cve", crons)
+        self.assertEqual(set(crons), set(templates.assemble.CRON_MODELS))
 
     def test_pr_body_points_to_the_ticket_and_the_advisories(self):
         body = self.cve.corps_pr(etat(), "DM-12")
@@ -197,6 +207,12 @@ class CveTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.cve.cmd_transition(json.dumps(tr))
         self.assertEqual(out.getvalue().strip(), "31")
+        for msg, attendu in (("Aucun avis Composer : rien à corriger.\n", "Aucun avis Composer : rien à corriger."),
+                             ("", "Rien à corriger ce matin.")):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.cve.main(["cve.py", "rien", msg])  # exit 0 : un matin sans faille finit en succès
+            self.assertEqual(out.getvalue().strip(), attendu)
 
     def test_pr_commits_only_the_lock_signed_pushes_and_labels(self):
         tmp = tempfile.mkdtemp()

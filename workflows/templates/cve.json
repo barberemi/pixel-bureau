@@ -53,7 +53,8 @@
      {
       "contains": "exit_3",
       "action": {
-       "type": "Stop"
+       "type": "Goto",
+       "step_name": "rien"
       }
      }
     ]
@@ -343,7 +344,38 @@
      "@@script:workflows/refresh.py@@",
      "team"
     ],
-    "exec_timeout_secs": 40
+    "exec_timeout_secs": 40,
+    "on_result": [
+     {
+      "contains": "OK",
+      "action": {
+       "type": "Stop"
+      }
+     }
+    ]
+   },
+   {
+    "name": "rien",
+    "step_type": {
+     "type": "Exec"
+    },
+    "description": "Rien à corriger (aucun avis, ou l'autre passage du cron) : le run finit en succès, sans gate. 0 token.",
+    "agent": "ClaudeCode",
+    "prompt_template": "",
+    "mode": {
+     "type": "Normal"
+    },
+    "output_format": {
+     "type": "FreeText"
+    },
+    "exec_command": "python3",
+    "exec_args": [
+     "-c",
+     "@@script:workflows/cve.py@@",
+     "rien",
+     "{{steps.releve.data.stdout}}"
+    ],
+    "exec_timeout_secs": 30
    }
   ]
  }
