@@ -226,7 +226,7 @@ def branche(e, cle):
     c = cibles(e)
     if len(c) == 1:
         return f"fix/{cle}-bump-{c[0][0].split('/')[-1]}-{c[0][2]}"
-    return f"fix/{cle}-composer-security-{e['date']}"
+    return f"fix/{cle}-composer-cve-{e['date']}"
 
 
 def lignes_avis(e):

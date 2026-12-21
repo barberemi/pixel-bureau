@@ -113,7 +113,7 @@ class CveTest(unittest.TestCase):
                   ecarts=[["a/one", "1.0.0", "1.0.1"], ["b/two", "2.0.0", "2.0.5"], ["c/three", "3.0.0", "3.1.0"]])
         self.assertEqual(cve.titre_ticket(e3), "[CVE] frigo Composer – Update 3 packages (a/one, b/two, c/three)")
         self.assertEqual(cve.titre_pr(e3, "DM-12"), "fix(CVE):DM-12 bump 3 packages")
-        self.assertEqual(cve.branche(e3, "DM-12"), "fix/DM-12-composer-security-2026-12-17")
+        self.assertEqual(cve.branche(e3, "DM-12"), "fix/DM-12-composer-cve-2026-12-17")
         self.assertEqual(cve.lignes_avis(e3)[0][1:3], ("GHSA-aaaa-bbbb-cccc", "critical"))  # le plus grave d'abord
         self.assertIn("CVE-2026-1", [x[1] for x in cve.lignes_avis(e3)])  # le n° CVE quand il existe
         long = etat(avis={f"vendor/package-with-a-long-name-{i}": [avis()] for i in range(12)})
