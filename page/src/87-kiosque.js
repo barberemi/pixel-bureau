@@ -16,6 +16,7 @@ function readKiosque(src){
     return d&&Array.isArray(d.items)?d:null;
   }catch(e){return null;}
 }
+const KQ_DEMO_OPEN=4e3; // scène de la galerie (46-gallery.js) : le bandeau seul pendant 4 s, puis l'écran
 const KQ_DUREE=2*36e5, KQ_TL={slam:1300,spin:2600,land:4600,zoom:6800,art:7000};
 const KQ={i:0,sig:'',open:null,ed:null,t0:0,raf:0,img:null};
 // alertes vivantes à l'instant affiché : moins de 2 h, la plus récente d'abord

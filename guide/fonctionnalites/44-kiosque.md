@@ -22,6 +22,8 @@ Les alertes d'info de tes éditions (les « breakings ») dans le Bureau : un ba
 
 Échap ou × ferme l'écran. Sans lieu connu, le globe continue de tourner et l'article s'affiche quand même. Avec « réduire les animations » dans ton système, l'écran s'ouvre directement sur la ville.
 
+Pour voir l'écran sans attendre une vraie alerte : la galerie des scènes du RDC (« Comment lire le plan ») a une ligne « 📰 BREAKING NEWS » tant que le kiosque est réglé. « ▶ voir » montre trois alertes fictives : le bandeau d'abord, puis l'écran 4 secondes plus tard. À la fin de la scène (ou « ✕ Revenir »), l'écran se ferme et les vraies alertes reviennent.
+
 La carte vient de Natural Earth (domaine public), en pixels : fine sur l'Europe (8 pixels par degré), plus grossière ailleurs (1,5° par pixel).
 
 ## Le réglage
