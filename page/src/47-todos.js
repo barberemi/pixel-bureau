@@ -85,7 +85,6 @@ function openTodos(){
 function tdRefresh(){const box=document.querySelector('.td-modal');if(box&&!(TD_SENT&&box.querySelector('[data-kronn-action-slot]')))tdRender(box);}
 function tdCard(t){
   const p=TD_PRI[t.priority]||TD_PRI.normal, d=tdDuck(t), m=[], ro=!ACTIONS.todo;
-  if(t.col==='todo')m.push(`<span>${p[0]}</span>`);
   if(t.col==='duck'){
     m.push(t.pend?'<span>🦆 le canard s\'y met à l\'enregistrement</span>':d&&d.awaiting?'<span class="td-wait">🦆 t\'attend · réponds-lui</span>':'<span>🦆 y réfléchit'+(d&&d.created?' depuis '+esc(bpAge(Math.max(0,T-ms(d.created)))):'')+'</span>');
     if(t.disc)m.push(discLink(t.disc,'Ouvrir la discussion ↗'));
@@ -94,9 +93,13 @@ function tdCard(t){
   if(t.pend)m.push(`<span class="td-chip">à enregistrer${TD_STORE?'':' · perdu au rechargement'}</span>`);
   const acts=ro?'':t.col==='todo'?'<button type="button" data-do="done">✓ Fait</button><button type="button" data-do="duck" title="Le canard ouvre une discussion Kronn sur cette todo">🦆 Au canard</button>':
     t.col==='duck'?'<button type="button" data-do="done">✓ Fait</button>':'<button type="button" data-do="todo">↩ À faire</button>';
-  return `<div class="td-card${t.pend?' pend':''}" data-id="${esc(t.id)}" draggable="${ro?'false':'true'}" style="--c:${t.col==='done'?'var(--ok)':t.col==='duck'?'#f5c518':p[1]}">`+
-    (ro?'':`<button type="button" class="td-del" data-do="delete" aria-label="Supprimer « ${esc(t.title)} »">×</button>`)+
-    `<div class="td-t">${esc(t.title)}</div><div class="td-m">${m.join('')}</div>${acts?`<div class="td-act">${acts}</div>`:''}</div>`;
+  // carte de l'appli (ap-card) : la priorité, le canard ou « Faite » en étiquette de coin ; supprimer rejoint les actions
+  const tag=t.col==='done'?['Faite','var(--env-green)']:t.col==='duck'?[d&&d.awaiting?'🦆 t\'attend':'🦆 réfléchit','var(--env-gold)']:
+    [p[0],t.priority==='high'?'var(--env-red)':t.priority==='low'?'var(--sc-idle)':'var(--env-blue)'];
+  const del=ro?'':`<button type="button" class="td-del" data-do="delete" aria-label="Supprimer « ${esc(t.title)} »" title="Supprimer">🗑</button>`;
+  return `<div class="ap-card td-card${t.pend?' pend':''}" data-id="${esc(t.id)}" draggable="${ro?'false':'true'}">`+
+    `<span class="sctag" style="background:${tag[1]}${t.col==='todo'&&t.priority==='high'?';color:#fff':''}">${esc(tag[0])}</span>`+
+    `<div class="td-t">${esc(t.title)}</div>${m.length?`<div class="td-m">${m.join('')}</div>`:''}${acts||del?`<div class="td-act">${acts}${del}</div>`:''}</div>`;
 }
 function tdRender(box){
   const body=box.querySelector('.td-body'), ro=!ACTIONS.todo;

@@ -318,15 +318,13 @@ function drawSide(side){
     const imp=chars.filter(x=>x.visitor&&x.disc&&x.disc.imp>0);
     if(imp.length){
       const box=foldSection(side,'alire','❗ À lire',imp.length,true);
-      const ul=document.createElement('ul');
-      ul.className='steps';
-      ul.style.marginLeft='0';
-      for(const v of imp){
-        const li=document.createElement('li');
-        li.innerHTML=`<span class="dot" style="background:var(--err)"></span><span>${esc(clean(v.disc.title).replace(/\s+/g,' ').slice(0,70))}</span><span class="k">${v.disc.imp} important${v.disc.imp>1?'s':''} · ${discLink(v.disc.id,'ouvrir')}</span>`;
-        ul.appendChild(li);
-      }
-      box.appendChild(ul);}}
+      for(const v of imp){ // une carte de l'appli par discussion, le nombre d'importants en étiquette de coin
+        const card=document.createElement('div');card.className='ap-card dk-card';
+        card.innerHTML=`<span class="sctag" style="background:var(--env-red);color:#fff">${v.disc.imp} important${v.disc.imp>1?'s':''}</span>`+
+          `<div class="tk-ht">${esc(clean(v.disc.title).replace(/\s+/g,' ').slice(0,70))}</div>${v.name?`<div class="ap-l"><span class="ap-c">${esc(clean(v.name))}</span></div>`:''}`+
+          `<div class="ap-l ap-go">${discLink(v.disc.id,'Ouvrir ↗')}</div>`;
+        box.appendChild(card);
+      }}}
   if(st.st==='gate'&&st.run){for(const r of gateRunsOf(c))if(r)gateCard(side,r,null);} // toutes ses validations (deux MEP en même temps)
   else if(st.st==='gate'&&c.guest)handCards(side,carriedFor(c,T)); // porteur : les mails qu'il remet
   if(c.visitor&&c.disc)for(const q of discQuestions(c.disc.id,T))questionCard(side,q,null);

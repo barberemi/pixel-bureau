@@ -38,7 +38,7 @@ Toutes tes PR ouvertes comptent, de tous les dépôts que ton `gh` sait lire, pa
 Par sections : ✋ À décider, 🛠 À corriger, 👀 À relire, 📬 Ailleurs (services, courrier), ⏸ Pas prêtes, puis 📝 Brouillons et PR qui dorment (repliés). Une carte par cible : la PR, depuis quand, son titre, des pastilles (changements demandés, nombre de fils, conflit, CI rouge, qui demande la relecture) et ses boutons.
 
 - En tête, la scène des fiches : la tour et son œil sur la lave, « 5 choses t'attendent · vu à 11:00 » dans la bulle, l'étiquette « 5 pour toi ».
-- Les cartes sont des parchemins de Mordor, de la famille des enveloppes du facteur : parchemin sombre, bande de braises en haut, encre claire, états en étiquettes (changements demandés, conflit, CI rouge, relecture demandée). Les sections sont des bandeaux pleins.
+- Les cartes sont des parchemins de Mordor, de la famille des enveloppes du facteur : parchemin sombre, bande de braises en haut, encre claire. L'état principal est en étiquette penchée dans le coin (changements demandés, relecture demandée, conflit), le reste en étiquettes dans la carte (son auteur, les fils, CI rouge). Les sections sont des bandeaux pleins.
 - La carte que l'œil regarde porte un sceau rouge 👁 en coin et rougeoie ; le sceau suit la ronde sans changer la hauteur de la carte : la liste ne bouge pas. Le dernier mot du relecteur est toujours affiché, sur une ligne.
 - **Souris sur une carte** : l'œil s'y pose et la ronde s'arrête tant que la souris y reste ; elle reprend dès que tu sors de la liste.
 - **Clic sur une carte** : l'œil s'y pose 10 secondes sur le plan, puis reprend sa ronde.

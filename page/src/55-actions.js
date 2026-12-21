@@ -355,6 +355,7 @@ function askBlock(side,c){
     b.textContent='💬 Demander';
     b.setAttribute('data-kronn-action','bureau-ask');
     b.setAttribute('data-kronn-bindings',JSON.stringify({wf_id:w.wf}));
+    host.className+=' rl-card';rlTag(host,'Lecture seule','var(--sc-idle)');
     host.appendChild(b);kronnModal(host,b,'Poser une question à '+c.name,{c});box.appendChild(host);
   }
 }
@@ -373,6 +374,15 @@ function relaunchBtn(host,w,c,label,note){
   host.append(b,n);kronnModal(host,b,'Relancer un workflow',{c,tag:'↻ Relancer'});
 }
 const lastRun=(c,w)=>c.top&&c.top.filter(r=>String(r.wf).startsWith(String(w.wf).slice(0,8))&&r._s<=T).slice(-1)[0];
+// les blocs d'une fiche en cartes de l'appli (ap-card) : l'étiquette de coin dit ce qui compte avant de cliquer ; cachée
+// quand le bloc devient la carte Kronn (kmodal)
+function rlTag(host,t,bg){
+  let s=host._rlTag;
+  if(!s){s=host._rlTag=document.createElement('span');s.className='sctag';if(host.prepend)host.prepend(s);else host.appendChild(s);}
+  s.textContent=t;s.style.background=bg;s.style.color=bg==='var(--env-red)'?'#fff':'#000';return s;
+}
+const lastTag=r=>!r?['Pas encore lancé','var(--sc-idle)']:r.status==='Success'?['✓ '+hm(r._s),'var(--env-green)']:r.status==='Failed'?['✗ '+hm(r._s),'var(--env-red)']:
+  RUN_ACTIVE.includes(r.status)?[STATUS_TXT[r.status]||r.status,'var(--env-gold)']:[(STATUS_TXT[r.status]||r.status)+' '+hm(r._s),'var(--sc-idle)'];
 // agent cron : « ⏰ Son programme », un bloc par cron (programme en clair, anneau jusqu'au prochain passage, dernier run)
 // et « ↻ Passer maintenant » s'il est relançable ; ses crons ne reviennent pas dans « Relancer »
 function programmeBlock(side,c){
@@ -382,9 +392,10 @@ function programmeBlock(side,c){
   for(const x of list){
     const lh=cronLocal(x.wf), nx=cronNext(x.schedule,T,lh), pv=cronPrev(x.schedule,T,lh), last=lastRun(c,x);
     const frac=nx&&pv?(T-pv)/(nx-pv):0;
-    const host=document.createElement('div');host.className='relaunch rl-cron';host.setAttribute('data-kronn-action-slot-host','');
+    const host=document.createElement('div');host.className='relaunch rl-cron rl-card';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML=`<div class="rl-n">${esc(clean(x.name))}</div><div class="cronbox"><span class="ring">${freshRing(frac,28)}</span><div><b>${esc(cronText(x.schedule,T))}</b><small>`+
       (nx!=null?'Prochain passage '+whenTxt(nx,T,1)+' ('+inTxt(nx-T)+')':'Pas de passage cette semaine')+(last?' · dernier à '+hhm(last._s)+' : '+esc((STATUS_TXT[last.status]||last.status).toLowerCase()):'')+'</small></div></div>';
+    rlTag(host,nx!=null?inTxt(nx-T).replace(/^d/,'D'):'Pas cette semaine','var(--env-blue)');
     const w=ACTIONS.relaunch&&!TV&&RELAUNCH.find(r=>r.wf===x.wf&&!r.bureau);
     if(w)relaunchBtn(host,w,c,'↻ Passer maintenant','Rien à remplir : un passage en plus, tout de suite. Son programme ne change pas.');
     box.appendChild(host);
@@ -397,9 +408,10 @@ function relaunchBlock(side,c){
   const list=RELAUNCH.filter(w=>c.wf.includes(String(w.wf).slice(0,8))&&!crons.includes(w.wf)&&w.bureau!=='temps_ia');if(!list.length)return; // Angela : ▶ Lancer dans son bloc (49-angela.js)
   const box=foldSection(side,'relance','Relancer',list.length,true);
   for(const w of list){
-    const host=document.createElement('div');host.className='relaunch';host.setAttribute('data-kronn-action-slot-host','');
+    const host=document.createElement('div');host.className='relaunch rl-card';host.setAttribute('data-kronn-action-slot-host','');
     const last=lastRun(c,w);
     host.innerHTML=`<div class="rl-n">${esc(clean(w.name))}</div><div class="rl-s">${w.trigger==='cron'?'Cron':'Manuel'}${last?' · dernier run '+hm(last._s)+' : '+esc(STATUS_TXT[last.status]||last.status):' · pas encore lancé aujourd’hui'}</div>`;
+    rlTag(host,...lastTag(last));
     relaunchBtn(host,w,c,'↻ Relancer','Lance tout de suite un nouveau run de ce workflow, en plus de ses passages prévus.');
     box.appendChild(host);
   }
@@ -445,15 +457,18 @@ function runBlock(side,c){
   for(const w of list){
     const vars=(w.vars||[]).filter(v=>v&&v.name),vals={},tips={},fields={},tk=isTicketWf(w.wf),busy=tk&&ticketBusy(c);
     if(tk)ticketLast(box,c);
-    const host=document.createElement('div');host.className='relaunch rl-form';host.setAttribute('data-kronn-action-slot-host','');
+    const host=document.createElement('div');host.className='relaunch rl-form rl-card';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML=`<div class="rl-n">${esc(clean(w.name))}</div><div class="rl-s">${esc(c.name)} se met au travail dès que le run démarre</div>`;
+    const running=c.runs.some(r=>String(r.wf).startsWith(String(w.wf).slice(0,8))&&RUN_ACTIVE.includes(r.status)&&r._s<=T);
     const form=document.createElement('div');form.className='na-form rl-f';
     const b=document.createElement('button');b.textContent='▶ Lancer…';
     const why=document.createElement('div');why.className='note rl-why';
     const sync=()=>{const r=launchLine(vars,vals);
       for(const v of vars){tips[v.name].textContent=r.errs[v.name]||'';}
       b.disabled=!!(busy||r.missing.length||Object.keys(r.errs).length); // ticket : trois intentions à la fois au plus
-      why.textContent=busy?c.name+' rédige déjà '+TICKET_MAX+' intentions (la plus ancienne depuis '+hm(busy._s)+').':r.missing.length?'À remplir : '+r.missing.join(', '):'';return r;};
+      why.textContent=busy?c.name+' rédige déjà '+TICKET_MAX+' intentions (la plus ancienne depuis '+hm(busy._s)+').':r.missing.length?'À remplir : '+r.missing.join(', '):'';
+      const n=r.missing.length;
+      rlTag(host,...(busy||running?['En cours','var(--env-gold)']:n?[n+(n>1?' champs':' champ')+' à remplir','var(--env-gold)']:['Prêt','var(--env-green)']));return r;};
     for(const v of vars){
       const l=document.createElement('label');l.innerHTML=esc(v.label||v.name)+(v.required?' <b class="req">*</b>':'');
       let f;

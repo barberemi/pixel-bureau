@@ -68,3 +68,18 @@ test('sans Angela installée, la scène joue le personnage de casting « angela 
   run("CFG.tempsia_wf='';");
   assert.equal(J("angelaScene()&&angelaScene().key"), 'angela');
 });
+
+test('sa fiche : ▶ Lancer en carte de l\'appli, l\'étiquette « Prêt » en coin', () => {
+  install();
+  run(`var ANG_EL = [];
+    var mkEl = t => { const e = {tag: t, style: {}, className: '', kids: [], attrs: {}, innerHTML: '', textContent: '',
+      appendChild(x) { this.kids.push(x); return x; }, prepend(x) { this.kids.unshift(x); }, append(...xs) { this.kids.push(...xs); },
+      setAttribute(k, v) { this.attrs[k] = v; }, querySelector() { return null; }}; ANG_EL.push(e); return e; };
+    document.createElement = mkEl;
+    ACTIONS.relaunch = true; RELAUNCH = [{wf: 'a11ce0de-0000', name: 'Le Bureau · temps passé IA', bureau: 'temps_ia', params: ''}];
+    relaunchBtn = () => {};
+    angelaBlock(mkEl('div'), chars.find(c => c.key === 'angela'));`);
+  const host = J("(ANG_EL.find(e => /relaunch/.test(e.className)) || {}).className");
+  assert.equal(host, 'relaunch rl-card');
+  assert.deepEqual(J("(() => { const h = ANG_EL.find(e => /relaunch/.test(e.className)); const s = h.kids[0]; return [s.className, s.textContent]; })()"), ['sctag', 'Prêt']);
+});

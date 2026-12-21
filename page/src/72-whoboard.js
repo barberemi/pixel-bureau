@@ -75,6 +75,10 @@ function whoCards(t,teamOnly){
   });
 }
 let WHO_SIG='';
+// les cartes de « Qui fait quoi » en cartes de l'appli : l'état court (« au bureau », « baie 1 », « bureau 2 ») passe en
+// étiquette de coin (.wtag), l'heure ou la durée reste à sa place
+const whoTags=h=>h.replace(/<span class="ws">([^<]*?)<\/span>/g,(m,s)=>{const i=s.indexOf(' · ');
+  return i<0?`<span class="ws"><span class="wtag">${s}</span></span>`:`<span class="ws"><span class="wtag">${s.slice(0,i)}</span>${s.slice(i+3)}</span>`;});
 function renderWho(){
   const box=document.getElementById('who'); if(!box||!DATA)return;
   const cards=whoCards(T), up=[...csWhoRows(T),...atWhoRows(T),...rdWhoRows(T),...rtWhoRows(T)]; // 69-atelier-rdc.js, 69-retours-rdc.js : les postes du 1er et du 3e
@@ -90,7 +94,7 @@ function renderWho(){
       `<span class="wt"><span class="wn">${esc(agentTag(x.c)+x.c.name)}<span class="ws">${esc(shortSt(x.st))}${x.since?' · '+esc(x.since):''}</span></span>`+
       `<span class="ww${x.tone?'':' nt'}">${esc(x.what)}</span>${sub?`<span class="wsub">${esc(sub)}</span>`:''}${nTk>1?`<span class="wmore">Ses ${nTk} tickets ›</span>`:''}</span></button>`;
   }).join('')+'</div>'+csWhoHtml(T)+atWhoHtml(T)+rdWhoHtml(T)+rtWhoHtml(T); // les étages dans l'ordre de l'ascenseur (audit UX 4.1)
-  const html=head+body;
+  const html=whoTags(head+body);
   if(html===WHO_SIG)return;
   WHO_SIG=html;box.innerHTML=html;
 }

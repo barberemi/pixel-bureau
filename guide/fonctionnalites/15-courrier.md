@@ -24,7 +24,7 @@ Sa tenue : chemise bleu ciel, gilet bleu marine, cravate jaune, sacoche en cuir 
 
 ![La fiche Courrier](../img/fiche-courrier.png)
 
-- Une section par compte : ses mails utiles, du plus récent au plus ancien, avec « à toi » ou « en copie », 🚩 s'il est suivi, et « Ouvrir ↗ » (dans l'appli Mail, ou dans Gmail).
+- Une section par compte : ses mails utiles, du plus récent au plus ancien, avec « à toi » ou « en copie » en étiquette penchée dans le coin, 🚩 s'il est suivi, et « Ouvrir ↗ » (dans l'appli Mail, ou dans Gmail).
 - En bas de chaque compte, les ignorés regroupés par expéditeur (Jira 9, GitHub 6…).
 - Un compte réglé en « nombre seul » (`show: "count"`) ne montre que son nombre : ni expéditeur ni objet n'arrivent jusqu'à la page.
 

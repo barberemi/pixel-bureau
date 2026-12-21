@@ -48,8 +48,8 @@
 :root[data-skin] body:not(.tv) .heq-who .whoboard,.heq-who .whoboard{margin:0;padding:0;border:0;background:none;box-shadow:none}
 .heq-who .whoboard>h2.grp{display:none}
 .heq-who .who-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-:root[data-skin] body:not(.tv) .heq-who .wc,.heq-who .wc{border:2px solid #000;border-left:6px solid var(--st);box-shadow:2px 2px 0 #000;background:var(--hud-2);color:var(--ink);padding:8px 9px;margin:0;width:100%;min-width:0}
-:root[data-skin] body:not(.tv) .heq-who .wc.attn,.heq-who .wc.attn{background:color-mix(in srgb,var(--warn) 14%,var(--hud-2));box-shadow:2px 2px 0 #000,inset 0 0 0 2px var(--warn)}
+:root[data-skin] body:not(.tv) .heq-who .wc,.heq-who .wc{border:3px solid #000;border-left:6px solid var(--st);box-shadow:3px 3px 0 #000;background:var(--hud-2);color:var(--ink);padding:8px 9px;margin:0;width:100%;min-width:0}
+:root[data-skin] body:not(.tv) .heq-who .wc.attn,.heq-who .wc.attn{background:color-mix(in srgb,var(--warn) 14%,var(--hud-2));box-shadow:3px 3px 0 #000,inset 0 0 0 2px var(--warn)}
 .heq-who .wp img{border:2px solid #000}
 .heq-who h2,.heq-who h3{font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--warn);margin:16px 0 8px}
 @media (max-width:600px){
