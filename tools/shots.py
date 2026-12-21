@@ -177,6 +177,8 @@ SHOTS = {
     "rejouer": (1440, 900, AT(9.7) + HUD0 + "setMode('play');immB.open('temps');", None),
     # galerie des scènes (46-gallery.js), dans « Comment lire le plan » ouvert : ce que le bureau de démo sait jouer
     "galerie": (1440, 1000, AT(11) + HUD0 + "immB.open('scenes');", "#immb-panel"),
+    # la même, onglet « Petits moments » : BREAKING NEWS (kiosque) et les autres petites scènes
+    "galerie-moments": (1440, 1000, AT(11) + HUD0 + "SC_TAB='Petits moments';immB.open('scenes');", "#immb-panel"),
     "legende-etage": (1440, 1100, AT(11) + "setFloor(2);LEG_TAB='postes';renderLegend();immB.help();", ".hb-aide"),
     "tv": (1600, 900, AT(11) + "setTv(true);", None),
     # le HUD (85-hud.js) : la page en plein écran ; repli par défaut (carte et « À toi »), puis la mise en scène
