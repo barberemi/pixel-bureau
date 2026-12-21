@@ -475,7 +475,8 @@ def cmd_transition(texte, voulus=("En cours",)):
     ts.sort(key=lambda t: (t.get("to") or {}).get("name") not in voulus)
     if not ts:
         fail(5, "Aucune transition vers un statut « en cours » : le ticket reste à son statut de création.")
-    print(ts[0]["id"])
+    # Sans saut de ligne : la sortie va telle quelle dans transitionId, et Jira refuse « 17\n » (HTTP 400).
+    print(ts[0]["id"], end="")
 
 
 def cmd_fin(run_id, cle):
