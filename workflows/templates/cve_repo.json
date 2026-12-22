@@ -148,7 +148,7 @@
     "step_type": {
      "type": "ApiCall"
     },
-    "description": "Les épics ouverts du projet : le parent est celui dont le résumé est exactement cve.epic pour l'année (« Maintenance 2027 »), jamais un id en dur.",
+    "description": "Les épics ouverts du projet : le parent est celui dont le résumé est exactement le réglage cve.epic, année remplacée, jamais un id en dur.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -269,7 +269,8 @@
      "{{run.id}}",
      "{{steps.creer.data.key}}"
     ],
-    "exec_timeout_secs": 180
+    "exec_timeout_secs": 180,
+    "external_effect": true
    },
    {
     "name": "etiquettes",

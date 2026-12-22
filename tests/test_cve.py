@@ -70,6 +70,8 @@ class CveTest(unittest.TestCase):
         self.assertEqual(list(st)[:2], ["releve", "validation"])  # rien n'est créé avant ta gate
         self.assertEqual([n for n, s in st.items() if s["step_type"]["type"] == "Gate"], ["validation"])
         self.assertFalse([n for n, s in st.items() if s["step_type"]["type"] == "Agent"])  # 0 token
+        # ce qui écrit hors de Kronn est déclaré : un shadow ne pousse pas de PR
+        self.assertEqual([n for n, s in st.items() if s.get("external_effect")], ["creer", "pr", "etiquettes", "transition"])
         # rien à corriger : vers l'étape rien (exit 0), le run finit en succès ; le vrai chemin s'arrête après refresh
         self.assertEqual(st["releve"]["on_result"], [{"contains": "exit_3", "action": {"type": "Goto", "step_name": "rien"}}])
         self.assertEqual(list(st)[-2:], ["refresh", "rien"])
@@ -244,13 +246,13 @@ class CveTest(unittest.TestCase):
             git("add", "-A", cwd=copie)
             git("commit", "-qm", "init", cwd=copie)
             git("push", "-q", "origin", "HEAD:main", cwd=copie)
-            Path(copie, "application", "composer.lock").write_text('{"a": 1}\n')
-            Path(copie, "autre.txt").write_text("changé\n")  # jamais commité : seul le lock part
             bin_ = os.path.join(tmp, "bin")
             os.makedirs(bin_)
             Path(bin_, "gh").write_text(f'#!/bin/sh\necho "gh $*" >> {log}\ncase "$*" in "pr create"*) echo "https://github.com/vance/frigo/pull/42" ;; esac\nexit 0\n')
             os.chmod(os.path.join(bin_, "gh"), 0o755)
-            self.cve.garde("r3", etat(copie=copie, clone=copie))
+            # la copie du relevé n'existe plus après la gate : refaite ici depuis le commit audité et le lock gardé
+            self.cve.garde("r3", etat(copie=os.path.join(tmp, "travail"), clone=copie, sha=git("rev-parse", "HEAD", cwd=copie).strip()))
+            Path(self.cve.dossier("r3"), "lock").write_text('{"a": 1}\n')
             out = io.StringIO()
             with mock.patch.dict(os.environ, {"PATH": bin_ + ":" + os.environ["PATH"]}), contextlib.redirect_stdout(out):
                 self.cve.cmd_pr("r3", "DM-12")
@@ -259,13 +261,68 @@ class CveTest(unittest.TestCase):
         self.assertTrue(msg.startswith("fix(CVE):DM-12 bump guzzlehttp/guzzle to 7.19.1\n"))
         self.assertIn("Signed-off-by: t <t@t>", msg)
         self.assertNotIn("Co-Authored-By", msg)
-        self.assertEqual(git("show", "--name-only", "--format=", "HEAD", cwd=copie).split(), ["application/composer.lock"])
+        self.assertEqual(git("show", "--name-only", "--format=", "origin/fix/DM-12-bump-guzzle-7.19.1", cwd=copie).split(), ["application/composer.lock"])
         calls = Path(log).read_text()
         self.assertIn("--assignee @me", calls)
         self.assertIn("--head fix/DM-12-bump-guzzle-7.19.1", calls)
-        self.assertIn("--add-label ci-test", calls)
-        self.assertIn("--add-label skip-auto-review", calls)
+        # par l'API REST, ci-test en dernier (un label posé après lui relancerait une CI vide)
+        poses = [x.split("labels[]=")[1] for x in calls.splitlines() if x.startswith("gh api -X POST repos/vance/frigo/issues/42/labels ")]
+        self.assertEqual(poses, ["skip-auto-review", "ci-test"])
         self.assertEqual(self.cve.lit("r3")["pr"], "https://github.com/vance/frigo/pull/42")
+
+    def test_missing_labels_are_reported_until_the_end(self):
+        cve = self.cve
+        cve.garde("r6", etat(pr="u", cle="DM-1", copie="/x", clone=self.tmp, labels_manquants=["ci-test"]))
+        with mock.patch.object(cve, "run"), contextlib.redirect_stdout(io.StringIO()) as out:
+            cve.cmd_fin("r6", "DM-1")
+        self.assertIn("Labels non posés, à mettre à la main : ci-test. Sans eux, la CI ne démarre pas.", out.getvalue())
+
+    def test_lost_audit_or_unreadable_prs_fail_after_the_gate(self):
+        """Jamais le code 3, qui finit en succès : tu as approuvé et rien n'est créé, ça doit se voir."""
+        cve = self.cve
+        for prepare in (lambda: None, lambda: cve.garde("perdu", etat())):
+            prepare()
+            with mock.patch.object(cve, "run", return_value=mock.Mock(returncode=1, stdout="", stderr="gh")), \
+                    contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as fin:
+                cve.cmd_doublon("perdu")
+            self.assertEqual(fin.exception.code, 5, out.getvalue())
+        carte = cve.carte_gate(etat(prs_lues=False), cve.reglage("vance/frigo"))
+        self.assertTrue(carte.startswith("🟠"))
+        self.assertIn("n'ont pas pu être lues", carte)
+
+    def test_partial_fix_never_claims_what_stays(self):
+        """Un avis sans correctif reste cité, mais pas compté comme pris ; un paquet laissé à une autre PR est annoncé."""
+        cve = self.cve
+        seul = lambda n: [avis(cve=f"CVE-2026-{n}", advisoryId=f"PKSA-{n}", link="", sources=[])]
+        av = {"a/one": seul(1), "b/two": seul(2)}
+        e = etat(avis=av, versions_avant={"a/one": "1.0", "b/two": "2.0"}, ecarts=[["a/one", "1.0", "1.1"]], restants={"b/two": av["b/two"]})
+        body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
+        self.assertIn("b/two (CVE-2026-2)", body)
+        self.assertEqual(cve.deja_pris(av, [{"number": 3, "body": body}])[0], {"a/one": [3]})
+        self.assertEqual(cve.titre_ticket(e), "[CVE] frigo Composer – Update a/one to 1.1")  # pas « b/two to 2.0 »
+        self.assertNotIn("ne signale plus aucun avis", desc)
+        e = etat(pris={"c/three": [5]})
+        body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
+        for t in (body, desc):
+            self.assertIn("#5 (c/three)", t)
+        self.assertNotIn("ne signale plus aucun avis", desc)
+        carte = cve.carte_gate(e, cve.reglage("vance/frigo"))
+        self.assertTrue(carte.startswith("🟠"))
+        self.assertNotIn("audit vert après", carte)
+
+    def test_pr_body_says_what_the_audit_saw(self):
+        cve = self.cve
+        self.assertIn("`plugin-api-version` intacts", cve.corps_pr(etat(), "DM-1"))
+        body = cve.corps_pr(etat(hash_change=True, api_change=["2.10.0", "2.11.0"]), "DM-1")
+        self.assertNotIn("intacts", body)
+        self.assertIn("content-hash du lock change", body)
+        self.assertIn("2.10.0 → 2.11.0", body)
+        self.assertIn("- [ ] Diff du lock à relire", body)
+        self.assertIn("bloque toutes les PR", body)
+        with mock.patch.dict(cve.CFG, {"cve": {**REGLAGE, "bloquant": False}}):
+            for t in (cve.corps_pr(etat(), "DM-1"), cve.description(etat())):
+                self.assertNotIn("bloque toutes les PR", t)
+                self.assertIn("sans empêcher le merge", t)
 
     def test_shared_workflow_skips_advisories_an_open_pr_already_fixes(self):
         """Workflow partagé : un avis cité dans le corps d'une PR ouverte est pris. Tous pris : arrêt (code 3) au relevé
