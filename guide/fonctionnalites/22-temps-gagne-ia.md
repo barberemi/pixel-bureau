@@ -16,7 +16,7 @@ Elle arrive d'office à la publication quand le modèle est installé. Si un de 
 
 ## Le lancer
 
-- **Depuis la fiche de Phyllis** : **⏱ Estimer** sur un ticket de la liste, ou **▶ Lancer…** plus bas pour un autre ticket (sa clé à écrire).
+- **Depuis la fiche de Phyllis** : **⏱ Estimer** sur un ticket de la liste, ou **▶ Lancer…**, juste au-dessus, pour le ticket de ton choix : tu écris sa clé (`ABC-123`), le tien ou celui d'un collègue, d'un ancien sprint aussi.
 - **Depuis la fiche d'un ticket terminé** (volet du Kanban) : « ⏱ Temps gagné IA », dans « Sur le ticket ». Le bouton est grisé quand le label de suivi est déjà sur le ticket (relu par le cron équipe).
 - **En fin de mise en prod** : quand tu réponds « le ticket est terminé » à la dernière validation de la [mise en prod d'une PR](16-mise-en-prod.md), elle lance le modèle sans sa validation (la tienne en tient lieu), attend sa fin (10 min au plus), puis passe le ticket au statut de fin : commentaire, label et points sont déjà dans Jira. Un calcul en échec ou trop long n'empêche pas le statut de fin. En simulation, rien n'est lancé.
 
