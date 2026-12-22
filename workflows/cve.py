@@ -1,6 +1,8 @@
-"""Les failles Composer du site, relevées chaque matin, corrigées en un ticket et une PR après ta validation (modèle cve).
+"""Les failles de sécurité des dépendances, relevées chaque matin dépôt par dépôt, corrigées en un ticket et une PR après ta
+validation (modèles cve, le cron, et cve_repo, un run par dépôt).
 
-  python3 -c <ce script> releve <run>              # composer audit sur la base à jour ; avis : mise à jour, carte de la gate
+  python3 -c <ce script> lances                      # (cron) le compte rendu : quels dépôts ont eu leur run
+  python3 -c <ce script> releve <run> <dépôt>        # l'audit sur la base à jour ; avis : mise à jour, carte de la gate
   python3 -c <ce script> doublon <run>               # (après ta gate) une PR ouverte entre-temps couvre déjà tout : code 3
   python3 -c <ce script> champs <run> <sprints> <epics> <moi>   # le corps de création du ticket (et du retrait de labels), en JSON
   python3 -c <ce script> pr <run> <ticket>            # branche, commit signé, push, PR assignée et étiquetée
@@ -8,30 +10,36 @@
   python3 -c <ce script> fin <run> <ticket>           # le compte rendu, copie de travail retirée
   python3 -c <ce script> rien <message du relevé> <run>   # rien à faire (code 3 du relevé ou de doublon) : succès
 
-Un run = un relevé : toutes les failles vues ce matin-là dans UN ticket et UNE PR. Workflow partagé (plusieurs personnes
-ont le cron) : un avis déjà cité dans le corps d'une PR ouverte du dépôt est déjà pris. Tous pris : le run s'arrête en
-succès, au relevé comme juste après ta gate (elle peut attendre des heures) ; une partie : seuls les autres sont traités.
+Un run de cve_repo = un relevé d'un dépôt : toutes ses failles du matin dans UN ticket et UNE PR, à SA gate ; un dépôt qui
+attend ta validation ne bloque pas les autres. Workflow partagé (plusieurs personnes ont le cron) : un avis déjà cité dans
+le corps d'une PR ouverte du dépôt est déjà pris. Tous pris : le run s'arrête en succès, au relevé comme juste après ta gate
+(elle peut attendre des heures) ; une partie : seuls les autres sont traités.
 
 Le cron tourne à cve.heure, heure du bureau (fuseau posé sur le déclencheur), du lundi au jeudi (pas le vendredi, veille de
 week-end). Le code 3 mène à l'étape rien (exit 0) : un matin sans faille finit en succès, pas en échec.
 
-Composer tourne dans Docker (image composer:<cve.composer>, la version qui a écrit le lock, plugin-api-version) : ni PHP
-ni Composer sur le poste. Sans plugins ni scripts, extensions PHP ignorées (config.platform du dépôt fait foi), aucun
-vendor installé : seul composer.lock change. Copie de travail : un clone du Bureau (~/.cache/pixel-bureau/cve/repos),
-jamais ta copie à toi.
+L'outil de chaque dépôt (cve.repos[].outil) :
+- composer : dans Docker (image composer:<composer>, la version qui a écrit le lock, plugin-api-version), ni PHP ni Composer
+  sur le poste ; sans plugins ni scripts, extensions PHP ignorées (config.platform du dépôt fait foi), aucun vendor installé ;
+- cargo : cargo et cargo-audit du poste (~/.cargo/bin), toolchain du dépôt (rust-toolchain.toml). Seules les vulnérabilités
+  comptent, comme en CI ; pas les avertissements (paquet non maintenu, version retirée).
+Seul le lock change. Copie de travail : un clone du Bureau (~/.cache/pixel-bureau/cve/repos), jamais ta copie à toi.
 
-Réglage cve (pack ou config) :
-  {"repo": "owner/depot" (défaut : github.repo), "base": "main", "dossier": "application" (où sont composer.json et .lock),
-   "heure": 9, "composer": "2.11", "type": "Story", "points": 1, "labels": ["CVE"], "composant": "",
+Réglage cve (pack ou config) : repos, un objet par dépôt ; toute clé d'un dépôt peut aussi s'écrire à la racine de cve, elle
+vaut alors pour tous. Sans repos : un seul dépôt, décrit à la racine.
+  {"heure": 9, "repos": [{"repo": "owner/depot" (sans repos, défaut : github.repo), "outil": "composer" ou "cargo",
+   "base": "main", "dossier": "application" (où est le lock ; cargo : la racine), "composer": "2.11",
+   "type": "Story", "points": 1, "labels": ["CVE"], "composant": "",
    "labels_retires": [] (labels qu'une automatisation Jira pose à la création, retirés une fois la PR ouverte),
    "epic": "Maintenance {annee}" (résumé exact de l'épic parent de l'année, cherché dans Jira ; vide : sans parent),
    "priorite": "" (vide : celle par défaut de Jira), "champs": {} (autres champs de création, tels quels),
-   "pr_labels": ["ci-test", "skip-auto-review"] (le label doit exister dans le dépôt GitHub),
-   "job": "Composer audit" (le nom du job CI qui bloque, cité dans le ticket et la PR),
-   "parcours": "les pages principales du site" (la recette sur l'env de branche),
-   "verifs": [] (commandes de la CI citées dans la validation de la PR, ex. ["make test"])}
+   "titre_pr": "fix(CVE):{cle} bump {paquets}", "pr_labels": ["ci-test", "skip-auto-review"] (labels du dépôt GitHub),
+   "job": "Composer audit" (le nom du job CI qui bloque, cité dans le ticket et la PR ; cargo : « Cargo audit »),
+   "env": "l'env de branche" (où se fait la recette), "parcours": "les pages principales du site" (ce qu'on y vérifie),
+   "appareils": "un navigateur desktop",
+   "verifs": [] (commandes de la CI citées dans la validation de la PR, ex. ["make test"])}]}
 Codes de sortie (signaux exit_N de Kronn) : 2 réglage absent, 3 rien à faire (aucun avis, ou tous déjà pris),
-4 Docker ou Composer en échec, 5 git ou gh en échec.
+4 outil d'audit en échec (Docker, Composer, cargo), 5 git ou gh en échec.
 """
 import datetime, json, os, re, shutil, subprocess, sys, time
 from zoneinfo import ZoneInfo
@@ -50,22 +58,50 @@ def fail(code, msg):
     sys.exit(code)
 
 
-def reglage():
-    r = dict(CFG.get("cve") or {})
-    r.setdefault("repo", (CFG.get("github") or {}).get("repo") or "")
+# ce qui change d'un outil à l'autre ; dossier et job : défauts du réglage
+OUTILS = {"composer": {"nom": "Composer", "lock": "composer.lock", "audit": "composer audit", "dossier": "application", "job": "Composer audit"},
+          "cargo": {"nom": "Cargo", "lock": "Cargo.lock", "audit": "cargo audit", "dossier": ".", "job": "Cargo audit"}}
+
+
+def depots():
+    """Le réglage de chaque dépôt, les clés communes de cve dessous ; sans cve.repos : le seul dépôt décrit à la racine."""
+    c = dict(CFG.get("cve") or {})
+    liste = c.pop("repos", None) or [{"repo": c.get("repo") or (CFG.get("github") or {}).get("repo") or ""}]
+    return [{**c, **d} for d in liste if d.get("repo")]
+
+
+def reglage(repo):
+    r = next((d for d in depots() if d["repo"] == repo), None)
+    if r is None:
+        fail(2, f"Dépôt « {repo} » absent du réglage cve : rien n'est relevé.")
+    r.setdefault("outil", "composer")
+    if r["outil"] not in OUTILS:
+        fail(2, f"Outil « {r['outil']} » inconnu pour {repo} (réglage cve) : {', '.join(OUTILS)}.")
     r.setdefault("base", "main")
-    r.setdefault("dossier", "application")
+    r.setdefault("dossier", OUTILS[r["outil"]]["dossier"])
     r.setdefault("composer", "2.11")
     r.setdefault("type", "Story")
     r.setdefault("points", 1)
     r.setdefault("labels", ["CVE"])
     r.setdefault("labels_retires", [])
     r.setdefault("epic", "")
+    r.setdefault("titre_pr", "fix(CVE):{cle} bump {paquets}")
     r.setdefault("pr_labels", ["ci-test", "skip-auto-review"])
-    r.setdefault("job", "Composer audit")
+    r.setdefault("job", OUTILS[r["outil"]]["job"])
+    r.setdefault("env", "l'env de branche")
     r.setdefault("parcours", "les pages principales du site")
+    r.setdefault("appareils", "un navigateur desktop")
     r.setdefault("verifs", [])
     return r
+
+
+def outil(e):
+    return OUTILS[e.get("outil") or "composer"]
+
+
+def lock_de(e):
+    """Le chemin du lock dans le dépôt."""
+    return os.path.normpath(os.path.join(e["dossier"], outil(e)["lock"]))
 
 
 def tz():
@@ -76,8 +112,8 @@ def maintenant():
     return datetime.datetime.now(tz())
 
 
-def run(*args, cwd=None, ok=False, code=5, entree=None):
-    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, input=entree)
+def run(*args, cwd=None, ok=False, code=5, entree=None, env=None):
+    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, input=entree, env=env)
     if r.returncode and not ok:
         fail(code, f"`{' '.join(args[:4])}…` en échec : {(r.stderr or r.stdout).strip()[-600:]}")
     return r
@@ -115,7 +151,10 @@ def menage(src, garde_run):
     limite = time.time() - GARDE_JOURS * 86400
     for nom in os.listdir(HOME) if os.path.isdir(HOME) else []:
         p = os.path.join(HOME, nom)
-        if nom == "repos" or p == dossier(garde_run) or not os.path.isdir(p) or os.path.getmtime(p) > limite:
+        try:
+            if nom == "repos" or p == dossier(garde_run) or not os.path.isdir(p) or os.path.getmtime(p) > limite:
+                continue
+        except OSError:  # retiré entre-temps par le run d'un autre dépôt, lancé au même moment
             continue
         run("git", "worktree", "remove", "--force", os.path.join(p, "copie"), cwd=src, ok=True)
         shutil.rmtree(p, ignore_errors=True)
@@ -136,7 +175,7 @@ def composer(app, version, *args, ok=False):
                ok=ok, code=4)
 
 
-def audit(app, version):
+def audit_composer(app, version):
     """{paquet: [avis]} de composer audit sur le lock ; code 1 = des avis, pas une panne."""
     r = composer(app, version, "audit", "--locked", "--format=json", ok=True)
     try:
@@ -147,23 +186,100 @@ def audit(app, version):
     return {p: list(v.values()) if isinstance(v, dict) else list(v) for p, v in (a.items() if isinstance(a, dict) else [])}
 
 
-def versions(lock):
+def cargo(app, *args, ok=False):
+    """cargo du poste, dans le dossier du dépôt (sa toolchain) ; ~/.cargo/bin en tête du PATH, parfois vide sous Kronn."""
+    path = os.pathsep.join([os.path.expanduser("~/.cargo/bin"), os.environ.get("PATH") or "/usr/bin:/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+    exe = shutil.which("cargo", path=path)
+    if not exe:
+        fail(4, "cargo introuvable (~/.cargo/bin) : installe Rust (rustup), puis `cargo install cargo-audit --locked`.")
+    return run(exe, *args, cwd=app, ok=ok, code=4, env={**os.environ, "PATH": path})
+
+
+def severite(cvss):
+    """La sévérité d'un vecteur CVSS 3 (RustSec ne donne que lui) ; "" sans vecteur ou dans une autre version."""
+    v = dict(x.split(":", 1) for x in str(cvss or "").split("/") if ":" in x)
+    if not str(v.get("CVSS")).startswith("3"):
+        return ""
+    try:
+        large = v["S"] == "C"
+        cia = {"H": .56, "L": .22, "N": 0}
+        iss = 1 - (1 - cia[v["C"]]) * (1 - cia[v["I"]]) * (1 - cia[v["A"]])
+        impact = 7.52 * (iss - .029) - 3.25 * (iss - .02) ** 15 if large else 6.42 * iss
+        pr = {"N": .85, "L": .68 if large else .62, "H": .5 if large else .27}[v["PR"]]
+        expl = 8.22 * {"N": .85, "A": .62, "L": .55, "P": .2}[v["AV"]] * {"L": .77, "H": .44}[v["AC"]] * pr * {"N": .85, "R": .62}[v["UI"]]
+    except KeyError:
+        return ""
+    note = 0 if impact <= 0 else min((1.08 if large else 1) * (impact + expl), 10)
+    note = -(-round(note * 100000) // 10000) / 10  # arrondi au dixième supérieur, comme la norme
+    return "critical" if note >= 9 else "high" if note >= 7 else "medium" if note >= 4 else "low" if note > 0 else ""
+
+
+def audit_cargo(app):
+    """{paquet: [avis]} de cargo audit, à la forme de Composer ; les vulnérabilités seulement, pas les avertissements."""
+    r = cargo(app, "audit", "--json", ok=True)
+    try:
+        liste = json.loads(r.stdout[r.stdout.find("{"):])["vulnerabilities"]["list"]
+    except (ValueError, KeyError, TypeError):
+        fail(4, f"cargo audit illisible (code {r.returncode}) : {(r.stderr or r.stdout).strip()[-600:]}")
+    out = {}
+    for x in liste:
+        a, v = x["advisory"], x.get("versions") or {}
+        sures = ", ".join(list(v.get("patched") or []) + list(v.get("unaffected") or []))
+        out.setdefault(x["package"]["name"], []).append({
+            "advisoryId": a["id"], "aliases": list(a.get("aliases") or []), "title": a.get("title") or "", "severity": severite(a.get("cvss")),
+            "link": f"https://rustsec.org/advisories/{a['id']}.html", "affectedVersions": f"toutes sauf {sures}" if sures else "toutes",
+            "reportedAt": a.get("date") or "", "version": x["package"].get("version") or ""})
+    return out
+
+
+def audit(app, r):
+    return audit_cargo(app) if r["outil"] == "cargo" else audit_composer(app, r["composer"])
+
+
+def paquets_maj(e):
+    """Les paquets visés, comme la commande de mise à jour les attend : cargo veut la version (un lock peut en avoir deux)."""
+    if e.get("outil") == "cargo":
+        return sorted({f"{p}@{x['version']}" for p, xs in e["avis"].items() for x in xs})
+    return sorted(e["avis"])
+
+
+def commande(e):
+    if e.get("outil") == "cargo":
+        return "cargo update " + " ".join(f"-p {p}" for p in paquets_maj(e))
+    return f"composer update {' '.join(paquets_maj(e))} --with-dependencies --no-install"
+
+
+def met_a_jour(app, e):
+    if e["outil"] == "cargo":
+        cargo(app, "update", *[a for p in paquets_maj(e) for a in ("-p", p)])
+    else:
+        composer(app, e["composer"], "update", *paquets_maj(e), "--with-dependencies", "--no-install", "--no-scripts",
+                 "--ignore-platform-req=ext-*")
+
+
+def versions(texte, nom):
+    """{paquet: version} d'un lock ; plusieurs versions du même paquet (cargo) : « 1.0.0, 2.1.0 »."""
+    if nom == "cargo":
+        out = {}
+        for p, v in re.findall(r'\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"', texte):
+            out.setdefault(p, []).append(v)
+        return {p: ", ".join(vs) for p, vs in out.items()}
+    lock = json.loads(texte)
     return {p["name"]: p.get("version", "") for k in ("packages", "packages-dev") for p in lock.get(k) or []}
 
 
-def lock_lu(app):
-    with open(os.path.join(app, "composer.lock"), encoding="utf-8") as f:
-        return json.load(f)
+def lock_lu(app, nom):
+    with open(os.path.join(app, OUTILS[nom]["lock"]), encoding="utf-8") as f:
+        return f.read()
 
 
-def ecarts(avant, apres):
+def ecarts(a, b):
     """[(paquet, avant, après)] des paquets du lock qui changent, ajoutés (avant vide) ou retirés (après vide)."""
-    a, b = versions(avant), versions(apres)
     return sorted((n, a.get(n, ""), b.get(n, "")) for n in set(a) | set(b) if a.get(n) != b.get(n))
 
 
 def gid(avis):
-    """L'identifiant lisible d'un avis : CVE, sinon GHSA, sinon celui de Packagist."""
+    """L'identifiant lisible d'un avis : CVE, sinon GHSA, sinon celui de sa base (Packagist, RustSec)."""
     srcs = [s.get("remoteId") for s in avis.get("sources") or [] if str(s.get("remoteId") or "").startswith("GHSA-")]
     return avis.get("cve") or (srcs[0] if srcs else "") or avis.get("advisoryId") or "?"
 
@@ -182,8 +298,13 @@ def projet(e):
 
 def cibles(e):
     """Les paquets visés par un avis, leur version après : [(paquet, avant, après)]."""
-    bouge = {n: (a, b) for n, a, b in e["ecarts"]}
-    return [(p, versions_avant(e).get(p, ""), bouge.get(p, (None, versions_avant(e).get(p, "")))[1]) for p in sorted(e["avis"])]
+    bouge, out = {n: b for n, _, b in e["ecarts"]}, []
+    for p in sorted(e["avis"]):
+        a = versions_avant(e).get(p, "")
+        b = bouge.get(p, a)
+        neuves = [v for v in b.split(", ") if v not in a.split(", ")]  # cargo : un lock peut garder une autre version saine
+        out.append((p, a, ", ".join(neuves) or b))
+    return out
 
 
 def versions_avant(e):
@@ -204,28 +325,28 @@ def n_avis(e):
 def titre_ticket(e):
     c = cibles(e)
     quoi = f"Update {c[0][0]} to {c[0][2]}" if len(c) == 1 else f"Update {len(c)} packages ({', '.join(p for p, _, _ in c)})"
-    s = f"[CVE] {projet(e)} Composer – {quoi}"
+    s = f"[CVE] {projet(e)} {outil(e)['nom']} – {quoi}"
     if len(s) > 250:  # 255 au plus dans Jira
-        s = f"[CVE] {projet(e)} Composer – Update {len(c)} packages"
+        s = f"[CVE] {projet(e)} {outil(e)['nom']} – Update {len(c)} packages"
     return s
 
 
 def titre_pr(e, cle):
-    return f"fix(CVE):{cle} bump {liste_bumps(e)}"
+    return reglage(e["repo"])["titre_pr"].format(cle=cle, paquets=liste_bumps(e))
 
 
 def branche(e, cle):
     c = cibles(e)
     if len(c) == 1:
-        return f"fix/{cle}-bump-{c[0][0].split('/')[-1]}-{c[0][2]}"
-    return f"fix/{cle}-composer-cve-{e['date']}"
+        return f"fix/{cle}-bump-" + re.sub(r"[^\w.-]+", "-", f"{c[0][0].split('/')[-1]}-{c[0][2]}")
+    return f"fix/{cle}-{outil(e)['nom'].lower()}-cve-{e['date']}"
 
 
 def lignes_avis(e):
     out = []
     for p, xs in sorted(e["avis"].items()):
         for x in xs:
-            out.append((p, gid(x), str(x.get("severity") or "?"), x.get("title") or "", x.get("link") or "", x.get("affectedVersions") or "",
+            out.append((p, gid(x), str(x.get("severity") or "non notée"), x.get("title") or "", x.get("link") or "", x.get("affectedVersions") or "",
                         str(x.get("reportedAt") or "")[:16].replace("T", " ")))
     return sorted(out, key=lambda t: (GRAVE.get(t[2].lower(), 4), t[0]))
 
@@ -234,39 +355,44 @@ def tire_par(e, n):
     return "" if n in e["avis"] else " (dépendance)"
 
 
+def avec(e):
+    """La version de l'outil qui a fait la mise à jour, quand elle compte (Composer écrit la sienne dans le lock)."""
+    return "" if e.get("outil") == "cargo" else f" (Composer {e['composer']})"
+
+
 def description(e):
     """Le corps du ticket, au modèle de l'équipe, en wiki markup (l'API REST v2 de Jira)."""
-    av, r = lignes_avis(e), reglage()
-    job = r["job"]
+    av, r, o = lignes_avis(e), reglage(e["repo"]), outil(e)
+    job, lock = r["job"], lock_de(e)
     paquets = ", ".join(p for p, _, _ in cibles(e))
     out = ["h2. Besoin", "",
-           f"Corriger les failles de sécurité Composer de {projet(e)} relevées le {jour(e['date'])} ({paquets}) et remettre au vert le job CI « {job} ».",
+           f"Corriger les failles de sécurité {o['nom']} de {projet(e)} relevées le {jour(e['date'])} ({paquets}) et remettre au vert le job CI « {job} ».",
            "",
-           f"*Pourquoi :* composer audit signale {len(av)} avis sur {e['base']} : le job « {job} » bloque toutes les PR.",
+           f"*Pourquoi :* {o['audit']} signale {len(av)} avis sur {e['base']} : le job « {job} » bloque toutes les PR.",
            "", "||Paquet||Avis||Sévérité||Versions touchées||Publié (UTC)||"]
     out += [f"|{p}|[{i}|{lien}]|{s}|{v.replace('|', ' ou ')}|{d}|" if lien else f"|{p}|{i}|{s}|{v.replace('|', ' ou ')}|{d}|" for p, i, s, _, lien, v, d in av]
-    out += ["", "*Pour qui :* les visiteurs du site (correctif de sécurité en production) et l'équipe de développement (CI de nouveau lisible).",
-            "", f"*Périmètre :* inclus la mise à jour des paquets ci-dessous dans {e['dossier']}/composer.lock / hors périmètre toute autre dépendance.",
+    out += ["", "*Pour qui :* les utilisateurs en production (correctif de sécurité en production) et l'équipe de développement (CI de nouveau lisible).",
+            "", f"*Périmètre :* inclus la mise à jour des paquets ci-dessous dans {lock} / hors périmètre toute autre dépendance.",
             "", "*Questions ouvertes :* aucune.", "",
             "h2. Critères d'acceptation", "",
-            f"* Étant donné la PR du ticket, quand la CI tourne, alors le job « {job} » est vert : composer audit ne signale plus aucun avis.",
-            f"* Les paquets du tableau « Comment faire » sont aux versions indiquées dans {e['dossier']}/composer.lock ; aucun autre paquet du lock ne change.",
-            f"* Étant donné l'environnement de branche, quand on ouvre {r['parcours']}, alors ils s'affichent normalement.",
+            f"* Étant donné la PR du ticket, quand la CI tourne, alors le job « {job} » est vert : {o['audit']} ne signale plus aucun avis.",
+            f"* Les paquets du tableau « Comment faire » sont aux versions indiquées dans {lock} ; aucun autre paquet du lock ne change.",
+            f"* Étant donné {r['env']}, quand on vérifie {r['parcours']}, alors tout répond comme avant.",
             "", "h2. Mises à jour Squash", "",
             "h2. Exigences", "", "* À créer : aucune. Le ticket ne change aucun comportement fonctionnel attendu.", "",
-            "h2. Tests", "", "* À ajouter : aucun. Les tests de non-régression existants et composer audit font foi.", "",
+            "h2. Tests", "", "* À ajouter : aucun. Les tests de non-régression existants et " + o["audit"] + " font foi.", "",
             "h2. Comment faire", "",
-            f"* Approche retenue : composer update {' '.join(sorted(e['avis']))} --with-dependencies --no-install (Composer {e['composer']}). "
-            f"Simulé le {jour(e['date'])} : {len(e['ecarts'])} paquet(s) change(nt), composer audit --locked "
+            f"* Approche retenue : {commande(e)}{avec(e)}. "
+            f"Simulé le {jour(e['date'])} : {len(e['ecarts'])} paquet(s) change(nt), {o['audit']} "
             + ("sans avis." if not e["restants"] else f"signale encore {sum(len(x) for x in e['restants'].values())} avis."),
             "", "||Paquet||Avant||Après||"]
     out += [f"|{n}{tire_par(e, n)}|{a or '-'}|{b or '-'}|" for n, a, b in e["ecarts"]]
     out += ["", "h2. Comment tester", "",
-            "* Environnement de recette : env de branche du ticket.",
+            f"* Environnement de recette : {r['env']}.",
             "* Comptes et données de test : aucun.",
-            "* Navigateurs / appareils : un navigateur desktop.",
+            f"* Navigateurs / appareils : {r['appareils']}.",
             "* Tests automatisés ajoutés : aucun. La CI existante couvre le ticket.",
-            f"* Parcours : {r['parcours']} ; ils s'affichent sans erreur.",
+            f"* Parcours : {r['parcours']} ; tout répond comme avant, sans erreur.",
             "", "----", "", "h2. Edit:", "",
             "Une ligne par modification du descriptif, la plus récente en haut. Pas de titre, statut, sprint, labels ni liens : "
             "ils sont dans les champs Jira. Laisser la table vide à la création.", "",
@@ -277,27 +403,27 @@ def description(e):
 def corps_pr(e, cle):
     site = ((CFG.get("jira") or {}).get("site") or "").rstrip("/")
     t = f"[{cle}]({site}/browse/{cle})" if site else cle
-    av, r = lignes_avis(e), reglage()
+    av, r, o = lignes_avis(e), reglage(e["repo"]), outil(e)
     liens = ", ".join(f"[{i}]({lien})" if lien else i for _, i, _, _, lien, _, _ in av)
     pire = av[0][2] if av else "?"
     out = ["## De quoi on parle ?",
-           f"Du ticket {t}, qui concerne la porte CI « {r['job']} » : `composer audit` échoue sur {e['base']} "
+           f"Du ticket {t}, qui concerne la porte CI « {r['job']} » : `{o['audit']}` échoue sur {e['base']} "
            f"({len(av)} avis, le plus grave {pire} : {liens}) et bloque toutes les PR.", "",
-           f"- Mise à jour ciblée du `composer.lock` : {len(e['ecarts'])} paquet(s), rien d'autre."]
+           f"- Mise à jour ciblée du `{o['lock']}` : {len(e['ecarts'])} paquet(s), rien d'autre."]
     out += [f"- `{n}` {a or '∅'} → {b or '∅'}{' (tiré par la mise à jour)' if n not in e['avis'] else ''}" for n, a, b in e["ecarts"]]
-    out += ["- Point à vérifier : aucune autre entrée du lock ne bouge (`content-hash` et `plugin-api-version` intacts).", "",
+    out += ["- Point à vérifier : aucune autre entrée du lock ne bouge" + (" (`content-hash` et `plugin-api-version` intacts)." if o["nom"] == "Composer" else "."), "",
             "## Comment j'ai réglé le problème ?",
-            f"- [x] `composer update {' '.join(sorted(e['avis']))} --with-dependencies --no-install` avec Composer {e['composer']}.",
-            "- [x] Aucun test ajouté : pas de code applicatif touché ; les suites existantes et `composer audit` font foi.", "",
+            f"- [x] `{commande(e)}`{avec(e)}.",
+            f"- [x] Aucun test ajouté : pas de code applicatif touché ; les suites existantes et `{o['audit']}` font foi.", "",
             "## Ce que le ticket demandait, et où ça atterrit",
             f"| Exigence ({cle}) | Statut |", "| --- | --- |",
-            f"| ac-1 : job « {r['job']} » vert, `composer audit` sans avis | "
-            + ("✅ `composer audit --locked` local ; CI à confirmer |" if not e["restants"] else "⚠️ des avis restent, voir plus bas |"),
-            f"| ac-2 : versions cibles, aucun autre paquet ne change | ✅ `{e['dossier']}/composer.lock` |",
-            f"| ac-3 : {r['parcours']} normaux sur l'env de branche | 🔁 recette à faire |", "",
+            f"| ac-1 : job « {r['job']} » vert, `{o['audit']}` sans avis | "
+            + (f"✅ `{o['audit']}` local ; CI à confirmer |" if not e["restants"] else "⚠️ des avis restent, voir plus bas |"),
+            f"| ac-2 : versions cibles, aucun autre paquet ne change | ✅ `{lock_de(e)}` |",
+            f"| ac-3 : {r['parcours']}, comme avant sur {r['env']} | 🔁 recette à faire |", "",
             "## Comment on teste ?", f"1. Le check « {r['job']} » passe au vert.", "2. Les autres jobs de la CI restent verts.", "",
             "## Validation",
-            "- [x] `composer audit --locked` : " + ("« No security vulnerability advisories found. »" if not e["restants"]
+            f"- [x] `{o['audit']}` : " + ("aucun avis" if not e["restants"]
                                                   else "des avis restent : " + ", ".join(sorted(e["restants"]))),
             "- [x] Diff du lock relu : seuls les paquets listés changent."]
     if r["verifs"]:
@@ -315,19 +441,31 @@ def prs_ouvertes(repo):
         return []
 
 
+def ids(avis):
+    """Tous les identifiants d'un avis : une PR peut citer l'un ou l'autre."""
+    srcs = [s.get("remoteId") for s in avis.get("sources") or []]
+    return {i for i in [gid(avis), avis.get("advisoryId"), *srcs, *(avis.get("aliases") or [])] if i and i != "?"}
+
+
+def deplie(corps):
+    """Le corps d'une PR, ses listes abrégées en plus en entier : « RUSTSEC-2026-0650, -0649 » cite aussi RUSTSEC-2026-0649."""
+    plus = [m[1] + x for m in re.finditer(r"\b((?:RUSTSEC|CVE)-\d{4})-\d+((?:(?:[\s,]|et|and)+-\d+)+)", corps) for x in re.findall(r"-\d+", m[2])]
+    return " ".join([corps, *plus])
+
+
 def deja_pris(avis, prs):
     """{paquet: [n° de PR]} des paquets dont TOUS les avis sont cités dans le corps d'une même PR ouverte, et les PR qui en
     citent au moins un : [{number, title, url, login}]."""
     pris, citent = {}, {}
     for pr in prs:
-        corps = pr.get("body") or ""
-        ids = {gid(x) for xs in avis.values() for x in xs if gid(x) != "?" and gid(x) in corps}
-        if not ids:
+        corps = deplie(pr.get("body") or "")
+        cites = {gid(x) for xs in avis.values() for x in xs if any(re.search(re.escape(i) + r"(?!\w)", corps) for i in ids(x))}
+        if not cites:
             continue
         citent[pr["number"]] = {"number": pr["number"], "title": pr.get("title") or "", "url": pr.get("url") or "",
                                 "login": (pr.get("author") or {}).get("login") or ""}
         for p, xs in avis.items():
-            if xs and all(gid(x) in ids for x in xs):
+            if xs and all(gid(x) in cites for x in xs):
                 pris.setdefault(p, []).append(pr["number"])
     return pris, list(citent.values())
 
@@ -341,10 +479,9 @@ def retire_copie(src, copie, d):
     shutil.rmtree(d, ignore_errors=True)
 
 
-def cmd_releve(run_id):
-    r, local = reglage(), maintenant()
-    if not r["repo"]:
-        fail(2, "Réglage cve absent (dépôt) : rien n'est relevé.")
+def cmd_releve(run_id, repo):
+    r, local = reglage(repo), maintenant()
+    o = OUTILS[r["outil"]]
     src = clone(r["repo"])
     os.makedirs(HOME, exist_ok=True)
     menage(src, run_id)
@@ -356,40 +493,42 @@ def cmd_releve(run_id):
     run("git", "worktree", "prune", cwd=src)
     run("git", "worktree", "add", "-f", "-B", temp, copie, f"origin/{r['base']}", cwd=src)
     app = os.path.join(copie, r["dossier"])
-    if not os.path.exists(os.path.join(app, "composer.lock")):
-        fail(2, f"Pas de composer.lock dans {r['dossier']}/ de {r['repo']} : réglage cve.dossier ?")
-    avis = audit(app, r["composer"])
+    if not os.path.exists(os.path.join(app, o["lock"])):
+        fail(2, f"Pas de {o['lock']} dans {r['dossier']}/ de {r['repo']} : réglage dossier du dépôt ?")
+    avis = audit(app, r)
     if not avis:
         retire_copie(src, copie, d)
-        fail(3, f"Aucun avis Composer sur {r['repo']} ({r['base']} à jour, {local:%d/%m %H:%M}) : rien à corriger.")
+        fail(3, f"Aucun avis {o['nom']} sur {r['repo']} ({r['base']} à jour, {local:%d/%m %H:%M}) : rien à corriger.")
     pris, citent = deja_pris(avis, prs_ouvertes(r["repo"]))
     if set(pris) == set(avis):
         retire_copie(src, copie, d)
-        fail(3, f"Déjà pris : {qui(citent)} corrige les {sum(len(x) for x in avis.values())} avis Composer de ce matin sur {r['repo']}.")
+        fail(3, f"Déjà pris : {qui(citent)} corrige les {sum(len(x) for x in avis.values())} avis {o['nom']} de ce matin sur {r['repo']}.")
     avis = {p: xs for p, xs in avis.items() if p not in pris}  # les paquets déjà pris restent à leur PR
-    avant = lock_lu(app)
-    composer(app, r["composer"], "update", *sorted(avis), "--with-dependencies", "--no-install", "--no-scripts",
-             "--ignore-platform-req=ext-*")
-    apres = lock_lu(app)
-    e = {"run": run_id, "repo": r["repo"], "base": r["base"], "dossier": r["dossier"], "composer": r["composer"],
-         "clone": src, "copie": copie, "date": local.strftime("%Y-%m-%d"), "avis": avis, "versions_avant": versions(avant),
-         "ecarts": ecarts(avant, apres), "restants": audit(app, r["composer"]),
-         "hash_change": avant.get("content-hash") != apres.get("content-hash"),
-         "api_change": [avant.get("plugin-api-version"), apres.get("plugin-api-version")] if avant.get("plugin-api-version") != apres.get("plugin-api-version") else [],
+    e = {"run": run_id, "repo": r["repo"], "outil": r["outil"], "base": r["base"], "dossier": r["dossier"], "composer": r["composer"],
+         "clone": src, "copie": copie, "date": local.strftime("%Y-%m-%d"), "avis": avis, "hash_change": False, "api_change": [],
          "ouvertes": citent, "pris": pris}
+    avant = lock_lu(app, r["outil"])
+    met_a_jour(app, e)
+    apres = lock_lu(app, r["outil"])
+    va = versions(avant, r["outil"])
+    e.update(versions_avant=va, ecarts=ecarts(va, versions(apres, r["outil"])), restants=audit(app, r))
+    if r["outil"] == "composer":  # le lock de Composer porte l'empreinte de composer.json et la version de l'outil
+        a, b = json.loads(avant), json.loads(apres)
+        api = [a.get("plugin-api-version"), b.get("plugin-api-version")]
+        e.update(hash_change=a.get("content-hash") != b.get("content-hash"), api_change=api if api[0] != api[1] else [])
     garde(run_id, e)
     print(carte_gate(e, r))
 
 
 def carte_gate(e, r):
-    av, restants = lignes_avis(e), e["restants"]
+    av, restants, o = lignes_avis(e), e["restants"], outil(e)
     hors = [n for n, _, _ in e["ecarts"] if n not in e["avis"] and not any(n.split("/")[0] == p.split("/")[0] for p in e["avis"])]
     figes = [p for p, a, b in cibles(e) if a == b]
     alertes = []
     if restants:
-        alertes.append(f"⚠ Après la mise à jour, composer audit signale encore : {', '.join(sorted(restants))} (pas de version corrigée compatible ?).")
+        alertes.append(f"⚠ Après la mise à jour, {o['audit']} signale encore : {', '.join(sorted(restants))} (pas de version corrigée compatible ?).")
     if figes:
-        alertes.append(f"⚠ Version inchangée pour {', '.join(figes)} : une contrainte de composer.json la bloque.")
+        alertes.append(f"⚠ Version inchangée pour {', '.join(figes)} : une contrainte de {'composer.json' if o['nom'] == 'Composer' else 'Cargo.toml'} la bloque.")
     if e["hash_change"]:
         alertes.append("⚠ Le content-hash du lock change (composer.json et lock n'étaient pas d'accord).")
     if e["api_change"]:
@@ -400,7 +539,7 @@ def carte_gate(e, r):
         alertes.append(f"⚠ PR ouverte qui cite déjà des avis du jour : #{x['number']} {x['title']}" + (f" (@{x['login']})" if x.get("login") else ""))
     etat = "risque" if restants or not e["ecarts"] else "regarder" if alertes or hors else "pret"
     n_av = len(av)
-    pire = {0: "critical", 1: "high", 2: "medium", 3: "low"}.get(la_plus_grave(e["avis"]), "?")
+    pire = {0: "critical", 1: "high", 2: "medium", 3: "low"}.get(la_plus_grave(e["avis"]), "non noté")
     essentiel = [f"⚠ {p} · {i} · {s} · {t}" for p, i, s, t, _, _, _ in av]
     sections = [("Paquets du lock", "\n".join(f"{n}  {a or '∅'} → {b or '∅'}{tire_par(e, n)}" for n, a, b in e["ecarts"]) or "aucun ne change"),
                 ("Le ticket", f"{titre_ticket(e)}\n{r['type']} · {r['points']:g} pt · labels {', '.join(r['labels'])}"
@@ -410,8 +549,8 @@ def carte_gate(e, r):
                 ("La PR", f"{titre_pr(e, 'CLE')}\nBranche {branche(e, 'CLE')} → {e['base']} ({e['repo']})\n"
                  f"Labels {', '.join(r['pr_labels'])}, assignée à toi, commit signé."),
                 ("Avis", "\n".join(f"{p} · {i} · {s} · versions {v} · publié {d}\n  {lien}" for p, i, s, _, lien, v, d in av))]
-    return carte(etat, f"{projet(e)} · {n_av} AVIS COMPOSER",
-                 f"composer audit signale {n_av} avis sur {e['base']} (le plus grave : {pire}) ; la mise à jour ciblée change "
+    return carte(etat, f"{projet(e)} · {n_av} AVIS {o['nom'].upper()}",
+                 f"{o['audit']} signale {n_av} avis sur {e['base']} (le plus grave : {pire}) ; la mise à jour ciblée change "
                  f"{len(e['ecarts'])} paquet(s) du lock" + (" et l'audit repasse au vert." if not restants else ", mais des avis restent."),
                  "Créer le ticket et la PR ?",
                  [("✅", "Approuver", "un ticket Jira (sprint actif, assigné à toi) puis la PR (labels, assignée à toi), ticket passé En cours"),
@@ -443,7 +582,8 @@ def epic_de(issues, motif, annee):
 
 
 def cmd_champs(run_id, sprints, epics, moi):
-    e, r, j = lit(run_id), reglage(), CFG.get("jira") or {}
+    e, j = lit(run_id), CFG.get("jira") or {}
+    r = reglage(e["repo"])
     s = sprint_actif(un(sprints, {}))
     parent = epic_de(un(epics, {}), r.get("epic"), e["date"][:4])
     me = (un(moi, {}) or {}).get("accountId")
@@ -486,12 +626,13 @@ def cmd_doublon(run_id):
 
 
 def cmd_pr(run_id, cle):
-    e, r = lit(run_id), reglage()
+    e = lit(run_id)
+    r = reglage(e["repo"])
     if not re.fullmatch(r"[A-Z][A-Z0-9]+-\d+", cle or ""):
         fail(5, f"Ticket non créé (« {cle} ») : pas de PR.")
     copie, br = e["copie"], branche(e, cle)
     run("git", "checkout", "-B", br, cwd=copie)
-    run("git", "add", "--", os.path.join(e["dossier"], "composer.lock"), cwd=copie)
+    run("git", "add", "--", lock_de(e), cwd=copie)
     run("git", "commit", "--no-verify", "-s", "-m", titre_pr(e, cle), cwd=copie)
     run("git", "push", "-u", "origin", f"HEAD:{br}", cwd=copie)
     corps = os.path.join(dossier(run_id), "pr_body.md")
@@ -538,10 +679,17 @@ def cmd_rien(message, run_id=""):
     print(deja or message.strip() or "Rien à corriger ce matin.")
 
 
+def cmd_lances():
+    print("Failles de sécurité, un run par dépôt : " + ", ".join(d["repo"].split("/")[-1] for d in depots())
+          + ".\nUn dépôt dont le run d'avant attend encore ta validation n'est pas relancé.")
+
+
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), [a.strip() for a in argv[2:]] + ["", "", "", ""]
     if cmd == "releve":
-        return cmd_releve(args[0])
+        return cmd_releve(args[0], args[1])
+    if cmd == "lances":
+        return cmd_lances()
     if cmd == "doublon":
         return cmd_doublon(args[0])
     if cmd == "champs":

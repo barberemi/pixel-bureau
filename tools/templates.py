@@ -164,9 +164,11 @@ TEMPLATES = {
     # gate, lues par les postes de la rédaction, de la chaîne, de la revue et de « corriger » (workflows/_memoire.py) ;
     # sans aucun de ces workflows installés, ou memoire.actif à false : pas créé
     "memoire": ("workflow", ("workflows", "memoire"), {n: "workflows/memoire.py" for n in ("releve", "propose", "applique", "fin")}),
-    # failles Composer du site : chaque matin du lundi au jeudi, composer audit ; des avis : ta gate, puis un ticket et sa PR pour
-    # toutes (réglage cve) ; sans réglage cve ou sans Jira : pas créé
-    "cve": ("workflow", ("workflows", "cve"), {n: "workflows/cve.py" for n in ("releve", "pr", "choix", "fin", "rien")}),
+    # failles de sécurité des dépendances, par Hank : cve_repo relève un dépôt (composer audit, cargo audit) ; des avis : ta
+    # gate, puis un ticket et sa PR pour toutes. cve est le cron du lundi au jeudi : il lance un run de cve_repo par dépôt du
+    # réglage cve (enfant d'abord) ; sans réglage cve ou sans Jira : pas créés
+    "cve_repo": ("workflow", ("actions", "cve_repo"), {n: "workflows/cve.py" for n in ("releve", "doublon", "champs", "pr", "choix", "fin", "rien")}),
+    "cve": ("workflow", ("workflows", "cve"), {"fin": "workflows/cve.py"}),
     # le kiosque : les alertes d'info (breakings) des éditions du réglage kiosque, toutes les 2 min, pour le bandeau du HUD
     # et l'écran BREAKING ; sans réglage kiosque : pas créé
     "kiosque": ("workflow", ("workflows", "kiosque"), {"releve": "workflows/kiosque.py"}),
@@ -457,12 +459,13 @@ def values(cfg):
         "root": ROOT,
         "cron_hours": assemble.cron_hours(cfg),  # heures UTC des crons, d'après le fuseau et les heures de bureau
         "cron_veille": assemble.cron_hours(cfg, True),  # les crons de ce qui tourne (runs, étages, équipe), jusqu'à rhythm.veille
-        # crons à heure locale fixe (mémoire du soir, failles Composer, temps passé IA) : leur heure au bureau, lue par Kronn
+        # crons à heure locale fixe (mémoire du soir, failles de sécurité, temps passé IA) : leur heure au bureau, lue par Kronn
         # dans le fuseau du bureau (timezone du modèle), un seul passage été comme hiver
         **{f"{k}.heure": assemble.heure_locale(cfg, k) for k in assemble.LOCAL_HOUR_CRONS},
         "rhythm.timezone": ((assemble.merged(cfg).get("rhythm") or {}).get("timezone")) or "Europe/Paris",
         # labels posés par une automatisation Jira à la création, retirés après la PR (vide : étape etiquettes retirée)
-        "cve.labels_retires": ",".join((assemble.merged(cfg).get("cve") or {}).get("labels_retires") or []),
+        "cve.labels_retires": ",".join(dict.fromkeys(x for d in cve_depots(cfg) for x in d.get("labels_retires") or [])),
+        "actions.cve_repo": (cfg.get("actions") or {}).get("cve_repo") or "",  # le relevé d'un dépôt, lancé par le cron cve
         # temps passé IA : le label du ticket de suivi
         "temps_ia.label": str((assemble.merged(cfg).get("temps_ia") or {}).get("label") or "suivi-ia"),
         # travail Jira des rôles sans tickets assignés (PO, SM, QA) : compte Jira de la première personne du rôle
@@ -597,6 +600,32 @@ def mep_projects(cfg):
     return assemble.mep_projects(cfg)
 
 
+def cve_depots(cfg):
+    """Les dépôts du réglage cve, clés communes dessous ; sans cve.repos : le seul, décrit à la racine (comme cve.py)."""
+    cfg = assemble.merged(cfg)
+    c = dict(cfg.get("cve") or {})
+    liste = c.pop("repos", None) or [{"repo": c.get("repo") or (cfg.get("github") or {}).get("repo") or ""}]
+    return [{**c, **d} for d in liste if isinstance(d, dict) and d.get("repo")]
+
+
+def foreach_steps(steps, cfg):
+    """Une étape « _foreach » du modèle, une fois par dépôt du réglage : @@item@@ (owner/depot) et @@next@@ (l'étape d'après,
+    pour un renvoi on_result) remplis, le nom de l'étape suivi de celui du dépôt."""
+    out, noms = [], {"cve.repos": [d["repo"] for d in cve_depots(cfg)]}
+    for i, s in enumerate(steps):
+        if "_foreach" not in s:
+            out.append(s)
+            continue
+        items = noms[s["_foreach"]]
+        nom = [f"{s['name']}_{re.sub(r'[^0-9A-Za-z]+', '_', x.split('/')[-1])}" for x in items]
+        nom = [n if nom.count(n) == 1 else f"{n}_{k + 1}" for k, n in enumerate(nom)]  # même nom chez deux propriétaires
+        for item, n, apres in zip(items, nom, nom[1:] + [steps[i + 1]["name"]]):
+            x = json.loads(json.dumps({k: v for k, v in s.items() if k != "_foreach"}, ensure_ascii=False)
+                           .replace("@@item@@", item).replace("@@next@@", apres))
+            out.append({**x, "name": n})
+    return out
+
+
 def traductions_envs(cfg):
     """Envs de Tools proposés au lancement (réglage traductions.envs, dev, stg et prd par défaut)."""
     t = cfg.get("traductions") or {}
@@ -653,8 +682,8 @@ def skipped(key, cfg):
         return not assemble.deploy_envs({**cfg, "models": {**(cfg.get("models") or {}), "deploy": "?"}})
     if key == "fastly_purge":  # aucun service Fastly réglé (fastly.services)
         return not fastly_services(cfg)
-    if key == "cve":  # aucun réglage cve (pack ou config), ou pas de Jira pour créer le ticket
-        return not ((cfg.get("jira") or {}).get("config_id") and isinstance(assemble.merged(cfg).get("cve"), dict))
+    if key in ("cve", "cve_repo"):  # aucun réglage cve (pack ou config), ou pas de Jira pour créer le ticket
+        return not ((cfg.get("jira") or {}).get("config_id") and isinstance(cfg.get("cve"), dict) and cve_depots(cfg))
     if key in ("temps_ia", "temps_ia_tri"):  # aucun réglage temps_ia (pack ou config), ou pas de Jira pour lire et poster le ticket
         return not ((cfg.get("jira") or {}).get("config_id") and isinstance(cfg.get("temps_ia"), dict))
     if key == "kiosque":  # aucun réglage kiosque (pack ou config) avec une source ou un secours
@@ -705,6 +734,7 @@ def render(tpl, cfg):
             if req == "jira" or req.startswith("jira."):
                 return has_jira and (req == "jira" or bool(vals.get(req)))
             return bool(vals.get("github.config_id" if req == "github" else req))
+        d["steps"] = foreach_steps(d["steps"], cfg)
         names = [s["name"] for s in d["steps"]]
         dropped = {s["name"] for s in d["steps"] if not ok(s.get("_requires"))}
         # un renvoi (on_result Goto) vers une étape retirée va à la première étape gardée après elle (#78 : sans page de
@@ -725,6 +755,10 @@ def render(tpl, cfg):
                 if opts:
                     v["placeholder"] = opts[0]
                 v["control"] = {"type": "select", "options": [{"value": x, "label": x, "enabled": True} for x in opts],
+                                **({"default_value": opts[0]} if opts else {})}
+            if opt == "cve.repos":  # failles de sécurité : un dépôt du réglage
+                opts = [x["repo"] for x in cve_depots(cfg)]
+                v["control"] = {"type": "select", "options": [{"value": x, "label": x.split("/")[-1], "enabled": True} for x in opts],
                                 **({"default_value": opts[0]} if opts else {})}
             if opt == "traductions.envs":  # traductions : un env de Tools du réglage, stg par défaut s'il y est
                 opts = traductions_envs(cfg)
@@ -970,6 +1004,13 @@ def templatize(key, kind, d, cfg):
         slot = next((k for k in (*(f"{x}.heure" for x in assemble.LOCAL_HOUR_CRONS), "cron_veille") if f"@@{k}@@" in own), "cron_hours")
         if f[1] == vals[slot]:
             d["trigger"]["schedule"] = " ".join(f[:1] + ["@@" + slot + "@@"] + f[2:])
+    own_steps = ((load_templates().get(key) or {}).get("definition") or {}).get("steps") or []
+    boucle = next((x for x in own_steps if "_foreach" in x), None)
+    if kind == "workflow" and boucle:  # une étape par dépôt (foreach_steps) : l'étape du modèle à leur place
+        faites = {x["name"] for x in foreach_steps(own_steps, cfg)} - {x["name"] for x in own_steps}
+        i = next((i for i, x in enumerate(d["steps"]) if x["name"] in faites), 0)
+        reste = [x for x in d["steps"] if x["name"] not in faites]
+        d["steps"] = reste[:i] + [copy.deepcopy(boucle)] + reste[i:]
     if kind == "workflow":
         for s in d["steps"]:
             if s.get("api_plugin_slug") == "mcp-atlassian" or s["name"] in WORK_REQUIRES:

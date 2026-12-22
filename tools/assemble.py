@@ -516,7 +516,7 @@ def merged(cfg):
         out["fastly"] = {**(s["fastly"] or {}), **(cfg.get("fastly") or {})}
     if "traductions" in s:  # traductions depuis Tools : adresse, envs et dépôt de l'équipe ; la config peut les surcharger
         out["traductions"] = {**(s["traductions"] or {}), **(cfg.get("traductions") or {})}
-    if "cve" in s:  # failles Composer du site : dépôt et champs du ticket de l'équipe ; la config peut les surcharger
+    if "cve" in s:  # failles de sécurité des dépendances : dépôts et champs du ticket de l'équipe ; la config peut les surcharger
         out["cve"] = {**(s["cve"] or {}), **(cfg.get("cve") or {})}
     if "kiosque" in s:  # le kiosque : sources des alertes d'info de l'équipe ; la config peut les surcharger
         out["kiosque"] = {**(s["kiosque"] or {}), **(cfg.get("kiosque") or {})}

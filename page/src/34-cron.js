@@ -18,7 +18,7 @@ function cronTimes(ts){
 const CRON_MEMO={};
 function cronMemo(k,f){if(!(k in CRON_MEMO)){if(Object.keys(CRON_MEMO).length>400)for(const x in CRON_MEMO)delete CRON_MEMO[x];CRON_MEMO[k]=f();}return CRON_MEMO[k];}
 // loc : un cron dont le fuseau est celui du bureau (DATA.crons[].loc, office_snapshot.py) ; ses champs se lisent à cette
-// heure-là, été comme hiver (failles Composer, temps passé IA), les autres en UTC
+// heure-là, été comme hiver (failles de sécurité, temps passé IA), les autres en UTC
 let CRON_OFF={k:null,v:0}; // décalage du bureau, relu tous les quarts d'heure (des milliers de minutes par programme)
 function cronOff(m){const k=Math.floor(m/9e5);if(CRON_OFF.k!==k)CRON_OFF={k,v:tzWall(k*9e5)-k*9e5};return CRON_OFF.v;}
 const cronHit=(e,m,loc)=>cronMatch(e,new Date(loc?m+cronOff(m):m));

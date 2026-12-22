@@ -33,7 +33,7 @@ pixel-bureau/
 │   ├── _lib.py, _plan.py      # socle commun et règles des plans, recopiés dans chaque script au rendu
 │   ├── _cfg.py                # la config seule, pour un script qui ne lit que ses réglages et se relit en entier (deploy.py, fastly_purge.py, traductions.py, cve.py, kiosque.py)
 │   ├── *_snapshot.py          # producteurs des datasets (office, live, gates, payroll, duck, absences, pages, github, gitfut, actions, statuts, oeil)
-│   ├── cve.py                 # failles Composer du site : composer audit (Docker) chaque matin, ta gate, un ticket Jira et sa PR pour toutes
+│   ├── cve.py                 # failles de sécurité des dépendances, dépôt par dépôt (composer audit dans Docker, cargo audit) : ta gate, un ticket Jira et sa PR ; le cron cve lance un run de cve_repo par dépôt (cve.repos)
 │   ├── kiosque.py             # le kiosque : alertes d'info des sources du réglage kiosque (secours, pause sur refus), regroupées par alerte, dataset kiosque
 │   ├── memoire.py, rejeu.py, rejeu_bilan.py # mémoire du soir (gates boss et boss_rejeu, écrit <rejeu.dossier>/lecons.json), rejeu de Palpatine, bilan du rejeu (datasets rejeu_bilan et rejeu_resume)
 │   ├── *.py                   # autres étapes (team_shape, duck_start, todos, gate_decide et _discussion (💬 discuter la gate du plan), question_answer, relaunch, layout_save, agent_save…)
