@@ -196,6 +196,13 @@ SHOTS = {
     "hud-fil": (1440, 900, AT(11) + HUD0 + "immB.open('fil');", None),
     "hud-recap": (1440, 900, AT(11) + HUD0 + "immB.open('recap');", None),
     "hud-etages": (1440, 900, AT(11) + HUD0 + "immB.open('etages');", None),
+    # la rue d'en face (88-parallaxe.js) : au 1er, de jour et le soir ; une rame de MEP figée au passage ; l'ascenseur figé à
+    # mi-chemin du RDC au 2e ; les Combles dans les étoiles (trajet sauté)
+    "rue-en-face": (1440, 900, AT(11) + HUD0 + "setFloor(1);", None),
+    "rue-en-face-soir": (1440, 900, AT(21.5) + HUD0 + "setFloor(1);", None),
+    "rue-metro-mep": (1440, 1100, AT(11) + HUD0 + "setFloor(1);setTimeout(()=>{PX._.METRO.cur={kind:'mep',t0:performance.now()-.1e9,dur:1e9,hold:false,go:()=>0};},1500);", None),
+    "rue-ascenseur": (1440, 900, AT(11) + HUD0 + "setTimeout(()=>{setFloor(2);PX.trans.dur=1e9;PX.trans.t0=performance.now()-.42e9;},1200);", None),
+    "rue-combles": (1440, 900, AT(23) + HUD0 + "setPref('px-etoiles-vu','1');CB_OPEN=true;setFloor(4);if(PX.trans)PX.trans.t0-=1e6;", None),
     "hud-scenes": (1440, 900, AT(11) + HUD0 + "immB.open('scenes');", None),
     "hud-temps": (1440, 900, AT(11) + HUD0 + "immB.open('temps');", None),
     "hud-kanban": (1440, 900, AT(11) + HUD0 + "immB.open('kanban');", None),

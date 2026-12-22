@@ -28,6 +28,8 @@ body.immb:not(.tv) .stage>*:not(.cv-wrap){display:none!important}
 body.immb:not(.tv) .stage{border:0!important;box-shadow:none!important;background:none!important;padding:0!important}
 body.immb:not(.tv) .cv-wrap{position:fixed!important;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;background:var(--hud-void);margin:0!important;border:0!important}
 body.immb:not(.tv) .cv-wrap>#cv{width:min(100vw,calc(100vh * var(--plan-ratio,2)))!important;height:auto!important;max-height:100vh;image-rendering:pixelated;border:0!important;margin:0}
+/* 88-parallaxe.js : le plan devant la rue d'en face (les bandes autour, #px-bands, sont dessous) */
+body.immb:not(.tv) .cv-wrap>#cv.px-on{position:relative;box-shadow:0 0 0 3px var(--hud-bg),0 14px 40px var(--hud-void)}
 body.immb.tv .hb,body.immb.tv .hb-col,body.immb.tv .hb-pause,body.immb.tv #immb-panel,body.immb.tv #immb-drawer{display:none!important}
 body:not(.immb) .hb,body:not(.immb) .hb-col,body:not(.immb) .hb-pause{display:none!important}
 

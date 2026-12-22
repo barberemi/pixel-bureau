@@ -275,3 +275,4 @@ if(TV){document.body.classList.add('tv');NAMES_BEFORE_TV=NAMES;NAMES='all';}
 applyViewParams(window.KronnPageData); // /standalone/pages/<id>?tv=1 : l'écran mural démarre en mode TV
 requestAnimationFrame(loop);
 hudInit(); // 85-hud.js : la page en HUD (?hud=0 : la page classique)
+PX.init(); // 88-parallaxe.js : la rue d'en face, le métro, l'ascenseur

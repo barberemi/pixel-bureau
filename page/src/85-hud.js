@@ -282,6 +282,8 @@ function hudMenu(){
       (Object.keys(UI_SKINS).length>1?`<div class="hb-opt"><span>🎨 Thème</span>${sw('oskin',Object.entries(UI_SKINS).map(([k,n])=>[k,n,k===UI_SKIN]))}</div>`:'')+
       `<div class="hb-opt"><span>🔎 Loupe sur les moments forts</span>${sw('oloupe',[['1','Oui',LOUPE_ON],['0','Non',!LOUPE_ON]])}</div>`+
       `<div class="hb-opt"><span>🏷 Noms sur le plan</span>${sw('onames',[['all','Tous',NAMES==='all'],['hover','Au survol',NAMES!=='all']])}</div>`+
+      `<div class="hb-opt"><span>🏙 La rue d'en face</span>${sw('opx',[['1','Oui',PX.on],['0','Non',!PX.on]])}</div>`+
+      (PX.on?`<div class="hb-opt"><span>🚇 Le métro</span>${sw('ometro',[['normal','Normal',PX.metro==='normal'],['events','Événements',PX.metro==='events'],['off','Aucun',PX.metro==='off']])}</div>`:'')+
       `<div class="hb-opt"><span>📺 Mode TV (écran mural)</span>${sw('otv',[['1','Passer',false]])}</div>`+
       `<div class="hb-help"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> valider · <kbd>Échap</kbd> reprendre</div></div>`;
   }
@@ -323,6 +325,8 @@ function hudClick(e){
   else if(a==='oskin'){applySkin(t.dataset.v,true);hudRender();}
   else if(a==='oloupe'){setLoupe(t.dataset.v==='1');hudRender();}
   else if(a==='onames'){NAMES=t.dataset.v;hudRender();}
+  else if(a==='opx'){PX.setOn(t.dataset.v==='1');hudRender();} // 88-parallaxe.js
+  else if(a==='ometro'){PX.setMetro(t.dataset.v);hudRender();}
   else if(a==='otv'){hudMenuSet(false);setTv(true);}
   else return;
   e.preventDefault();e.stopPropagation();
