@@ -384,19 +384,19 @@ function rlTag(host,t,bg){
 const lastTag=r=>!r?['Pas encore lancé','var(--sc-idle)']:r.status==='Success'?['✓ '+hm(r._s),'var(--env-green)']:r.status==='Failed'?['✗ '+hm(r._s),'var(--env-red)']:
   RUN_ACTIVE.includes(r.status)?[STATUS_TXT[r.status]||r.status,'var(--env-gold)']:[(STATUS_TXT[r.status]||r.status)+' '+hm(r._s),'var(--sc-idle)'];
 // agent cron : « ⏰ Son programme », un bloc par cron (programme en clair, anneau jusqu'au prochain passage, dernier run)
-// et « ↻ Passer maintenant » s'il est relançable ; ses crons ne reviennent pas dans « Relancer »
+// et « ↻ Passer maintenant » s'il est relançable, cron du Bureau incarné par un agent compris (Hank) ; ses crons ne reviennent pas dans « Relancer »
 function programmeBlock(side,c){
   if(angelaIs(c))return; // 49-angela.js : son programme et ▶ Lancer sont dans son bloc
   const list=cronsOf(c);if(!list.length)return;
   const box=foldSection(side,'programme','⏰ Son programme',null); // replié par défaut : une section longue
   for(const x of list){
-    const lh=cronLocal(x.wf), nx=cronNext(x.schedule,T,lh), pv=cronPrev(x.schedule,T,lh), last=lastRun(c,x);
+    const nx=cronNext(x.schedule,T,x.loc), pv=cronPrev(x.schedule,T,x.loc), last=lastRun(c,x);
     const frac=nx&&pv?(T-pv)/(nx-pv):0;
     const host=document.createElement('div');host.className='relaunch rl-cron rl-card';host.setAttribute('data-kronn-action-slot-host','');
-    host.innerHTML=`<div class="rl-n">${esc(clean(x.name))}</div><div class="cronbox"><span class="ring">${freshRing(frac,28)}</span><div><b>${esc(cronText(x.schedule,T))}</b><small>`+
+    host.innerHTML=`<div class="rl-n">${esc(clean(x.name))}</div><div class="cronbox"><span class="ring">${freshRing(frac,28)}</span><div><b>${esc(cronText(x.schedule,T,x.loc))}</b><small>`+
       (nx!=null?'Prochain passage '+whenTxt(nx,T,1)+' ('+inTxt(nx-T)+')':'Pas de passage cette semaine')+(last?' · dernier à '+hhm(last._s)+' : '+esc((STATUS_TXT[last.status]||last.status).toLowerCase()):'')+'</small></div></div>';
     rlTag(host,nx!=null?inTxt(nx-T).replace(/^d/,'D'):'Pas cette semaine','var(--env-blue)');
-    const w=ACTIONS.relaunch&&!TV&&RELAUNCH.find(r=>r.wf===x.wf&&!r.bureau);
+    const w=ACTIONS.relaunch&&!TV&&RELAUNCH.find(r=>r.wf===x.wf);
     if(w)relaunchBtn(host,w,c,'↻ Passer maintenant','Rien à remplir : un passage en plus, tout de suite. Son programme ne change pas.');
     box.appendChild(host);
   }

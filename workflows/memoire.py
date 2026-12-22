@@ -1,6 +1,6 @@
 """Mémoire du soir (amélioration continue) : les retours du jour deviennent des leçons courtes, que le boss valide.
 
-  python3 -c <ce script> releve <run> [maintenant]  # 1. les retours humains au journal, le dossier de l'agent (stdout) ;
+  python3 -c <ce script> releve <run>               # 1. les retours humains au journal, le dossier de l'agent (stdout) ;
                                                    #    le passage du cron qui ne tombe pas à memoire.heure s'arrête (code 3)
   python3 -c <ce script> propose <run>         # 3. la proposition de l'agent (stdin) vérifiée et mise en diff pour la gate
                                                #    boss (stdout) ; rien pour elle mais des leçons du rejeu : code 4
@@ -282,12 +282,6 @@ def bloc(faits, maxi):
     return "\n".join(lignes) or "(aucun)"
 
 
-def passage_cron(local, h):
-    """Le passage du cron qui ne tombe pas à memoire.heure : il tourne aux deux heures UTC possibles (été, hiver), à la
-    minute 0. Un lancement à la main (une autre minute) passe toujours."""
-    return local.hour != h and local.minute < 15
-
-
 def reportees(run):
     """Les leçons du rejeu d'un run fini avant leur gate (la gate boss rejetée : Kronn arrête le run ; ou coupé, annulé) :
     elles reviennent ce soir. Celles dont la gate s'est ouverte (passage.json) et qui n'ont pas été validées sont jetées :
@@ -303,11 +297,7 @@ def reportees(run):
 
 
 def releve(*args):
-    run = next((a for a in args if a != "maintenant"), "")
-    h = int((CFG.get("memoire") or {}).get("heure") or 22) % 24
-    if "maintenant" not in args and passage_cron(now().astimezone(TZ), h):
-        print(f"Pas {h} h au bureau (heure d'été ou d'hiver) : la mémoire du soir passe à l'autre passage du cron.")
-        sys.exit(3)
+    run = args[0] if args else ""
     actifs = memoire_actifs()
     if not actifs:
         print("Mémoire éteinte (memoire.actif ou memoire.workflows) : rien à relever.")

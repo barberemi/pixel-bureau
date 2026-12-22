@@ -7,7 +7,8 @@
   "project_id": "@@kronn.project_id@@",
   "trigger": {
    "type": "Cron",
-   "schedule": "0 @@temps_ia.heures@@ * * 4"
+   "schedule": "0 @@temps_ia.heure@@ * * 4",
+   "timezone": "@@rhythm.timezone@@"
   },
   "actions": [],
   "safety": {

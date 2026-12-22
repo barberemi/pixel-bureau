@@ -131,7 +131,10 @@ for w in WFS:
     if w.get("enabled") and w.get("trigger_type") == "cron" and not bureau_hidden(w):
         tr = definition(w["id"]).get("trigger") or {}  # cache disque 10 min partagé avec gates_snapshot (#17)
         if tr.get("schedule"):
-            crons.append({"wf": w["id"], "name": w["name"], "schedule": tr["schedule"]})
+            c = {"wf": w["id"], "name": w["name"], "schedule": tr["schedule"]}
+            if tr.get("timezone") == ((CFG.get("rhythm") or {}).get("timezone") or "Europe/Paris"):
+                c["loc"] = True  # heures écrites à l'heure du bureau, pas en UTC (34-cron.js)
+            crons.append(c)
 save_definitions()
 
 # crons du Bureau dont le dernier passage a échoué (Jira refusé, script en erreur…) : la page le dit dans le panneau

@@ -2,12 +2,12 @@
 // Au quotidien : les agents nommés (config, pack), un bouton chacun ou lancés depuis leur fiche. Pages : un workflow qui
 // publie dans une page Kronn (pour un agent nommé, seulement par un cron : un agent à la demande peut aussi publier dans
 // une page sans en être) ; son intérimaire prend le nom de la page, un seul par page. Autres : les intérimaires de passage, sans
-// page, et l'agent nommé qui tourne seul en cron, sans page ni bouton. Le lien
+// page. Un agent nommé qui tourne en cron (Hank) est au quotidien : on le relance depuis sa fiche. Le lien
 // workflow -> page vient de bosspages (pages[].feeds pour l'écran mural, choices[].feeds pour les autres pages) ;
 // agents[].family du pack le force (jour, page, autre).
 const AFAM={jour:{t:'Au quotidien',ico:'🧰',c:HOLO_C,sub:'Les boutons des fiches'},
   page:{t:'Pages',ico:'📺',c:'#b58cff',sub:'Remplissent tes pages Kronn'},
-  autre:{t:'Autres',ico:'🛰',c:'#ffb547',sub:'De passage, ou seuls en cron'}};
+  autre:{t:'Autres',ico:'🛰',c:'#ffb547',sub:'De passage'}};
 const AFAM_ORDER=['jour','page','autre'];
 // la page où publie ce workflow (préfixe), {id, title, wall, img, cron} ; l'écran mural d'abord
 function pageFeed(w){
@@ -29,7 +29,7 @@ function agentPage(c){
 function famKind(c){
   if(!c||c.person||c.visitor||c.guest||c.boss)return null;
   if(AFAM[c.family])return c.family;
-  return agentPage(c)?'page':c.temp||!agentButtons(c).length&&cronsOf(c).length?'autre':'jour';
+  return agentPage(c)?'page':c.temp?'autre':'jour';
 }
 // boutons des fiches (CFG.action_wf, #86) et modèles incarnés : ce que l'agent fait, et où l'on clique
 const FAM_BTN={impl:['🤖 Implémenter','t'],mep:['🚀 Mettre en prod','t'],estimate:['📏 Réestimer','t'],ai_time:['⏱ Temps gagné IA','t'],mep_pr:['🚀 Mise en prod','p'],
@@ -55,11 +55,11 @@ function famBlock(side,c){
       `<div class="fams">${p.wall?"Sur l'écran mural de la salle de réunion":"Pas sur l'écran mural"+(ACTIONS.pages?' · <a href="#" data-fam-wall>+ l\'y ajouter</a>':'')}</div></div>`
       :'<div><div class="famt">Rangé dans les pages</div></div>';
   }else if(k==='jour'){
-    const b=agentButtons(c);
-    body=`<div><div class="famt">${b.length?'Son bouton : '+b.map(x=>'<b>'+esc(x[0])+'</b>').join(', '):'Se lance depuis sa fiche'}</div>`+
-      `<div class="fams">${b.length?'sur '+[...new Set(b.map(x=>FAM_WHERE[x[1]]))].join(', '):'▶ Lancer, plus bas'}</div></div>`;
-  }else if(!c.temp){
-    body=`<div><div class="famt">Tourne seul, sans bouton ni page</div><div class="fams">${esc(cronsOf(c).map(x=>cronText(x.schedule,T,cronLocal(x.wf))).join(' ; '))}</div></div>`;
+    const b=agentButtons(c), cr=b.length?[]:cronsOf(c);
+    body=`<div><div class="famt">${b.length?'Son bouton : '+b.map(x=>'<b>'+esc(x[0])+'</b>').join(', '):cr.length?'Tourne seul':'Se lance depuis sa fiche'}</div>`+
+      `<div class="fams">${b.length?'sur '+[...new Set(b.map(x=>FAM_WHERE[x[1]]))].join(', '):cr.length?esc(cr.map(x=>cronText(x.schedule,T,x.loc)).join(' ; ')):'▶ Lancer, plus bas'}</div></div>`;
+  }else if(!c.temp){ // rangé là par agents[].family
+    body=`<div><div class="famt">Rangé dans les autres</div></div>`;
   }else{
     const r=c.runs[0];
     body=`<div><div class="famt">De passage : aucun agent pour ce workflow</div><div class="fams">${r?'Lancé à '+hm(r._s):''}</div></div>`;

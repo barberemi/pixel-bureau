@@ -42,7 +42,7 @@ test("agent nommé : au quotidien ; dans les pages seulement par un cron qui y p
   assert.equal(J(`famKind(byKey['${a}'])`), 'autre');
   run(`delete byKey['${a}'].family; BOSS_PAGES[0].feeds.pop()`);
   const solo = J("(c=>c&&c.key)(chars.find(c=>!c.person&&!c.visitor&&!c.temp&&!agentButtons(c).length&&cronsOf(c).length&&!agentPage(c)))");
-  if (solo) assert.equal(J(`famKind(byKey['${solo}'])`), 'autre'); // seul en cron, sans page ni bouton
+  if (solo) assert.equal(J(`famKind(byKey['${solo}'])`), 'jour'); // seul en cron : au quotidien aussi, relancé depuis sa fiche
   assert.equal(J("famKind(chars.find(c=>c.person))"), null);
 });
 

@@ -176,22 +176,13 @@ def cron_hours(cfg, veille=False):
     return span(a, b) if a <= b else f"{span(a, 23)},{span(0, b)}"
 
 
-def local_hour_utc(cfg, hour):
-    """Les heures UTC où il est `hour` heures au bureau (rhythm.timezone), hiver puis été : « 21,20 » à Paris pour 22 h,
-    triées. Un cron quotidien à heure locale fixe tourne aux deux et son script garde le bon passage (mémoire du soir)."""
-    tz = ZoneInfo(((cfg or {}).get("rhythm") or {}).get("timezone") or "Europe/Paris")
-    year = datetime.now().year
-    hs = {int((int(hour) - tz.utcoffset(datetime(year, m, 1)).total_seconds() / 3600) % 24) for m in (1, 7)}
-    return ",".join(str(h) for h in sorted(hs))
+def heure_locale(cfg, key):
+    """L'heure du bureau d'un cron à heure locale fixe (LOCAL_HOUR_CRONS : réglage <key>.heure, sinon son défaut), en
+    texte. Son modèle a le fuseau du bureau (`timezone`, lu par Kronn, heure d'été comprise) : un seul passage."""
+    return str(int((merged(cfg).get(key) or {}).get("heure") or LOCAL_HOUR_CRONS[key]) % 24)
 
 
-LOCAL_HOUR_CRONS = (("memoire", 22), ("cve", 9), ("temps_ia", 15))  # (clé de workflows et du réglage, heure par défaut)
-
-
-def cron_local(cfg):
-    """{id court du workflow: heure du bureau} des crons à heure locale fixe installés (ceux de local_hour_utc)."""
-    wfs, m = (cfg or {}).get("workflows") or {}, merged(cfg)
-    return {str(wfs[k])[:8]: int((m.get(k) or {}).get("heure") or h) for k, h in LOCAL_HOUR_CRONS if wfs.get(k)}
+LOCAL_HOUR_CRONS = {"memoire": 22, "cve": 9, "temps_ia": 15}  # clé du modèle et du réglage : heure par défaut
 
 
 def cron_schedules(cfg=None):
@@ -275,9 +266,6 @@ def page_config(cfg):
         "rejeu_wf": str((cfg.get("models") or {}).get("impl_rejeu") or "")[:8],
         # le récap Temps passé IA (workflows.temps_ia) : Angela (49-angela.js) l'incarne au RDC, son registre au bureau du boss
         "tempsia_wf": str((cfg.get("workflows") or {}).get("temps_ia") or "")[:8],
-        # crons à heure locale fixe (local_hour_utc : deux heures UTC, hiver et été, le script garde la bonne) : l'heure du
-        # bureau de chacun, pour que la page ne dise que le passage qui travaille vraiment (34-cron.js, cronLocal)
-        "cron_local": cron_local(cfg),
         "combles_url": combles_url(cfg),  # l'étage secret (68-combles.js) : la borne ouvre Sprint Quest
         "noel_url": combles_noel_url(cfg),  # en décembre, le sapin des Combles ouvre Pixel Noël
     }

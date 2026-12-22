@@ -175,8 +175,9 @@ class TemplatesTest(unittest.TestCase):
         crons = [k for k, t in TPL.items() if (t["definition"].get("trigger") or {}).get("type") == "Cron"]
         self.assertGreaterEqual(len(crons), 9)
         for key in crons:
-            self.assertNotIn("timezone", TPL[key]["definition"]["trigger"], f"{key} : modèle sans fuseau")
-            self.assertEqual(templates.render(TPL[key], colleague())["trigger"]["timezone"], "UTC", key)
+            local = key in templates.assemble.LOCAL_HOUR_CRONS  # à l'heure du bureau : son modèle porte le fuseau
+            self.assertEqual(TPL[key]["definition"]["trigger"].get("timezone"), "@@rhythm.timezone@@" if local else None, key)
+            self.assertEqual(templates.render(TPL[key], colleague())["trigger"]["timezone"], "Europe/Paris" if local else "UTC", key)
         self.assertNotIn("timezone", templates.render(TPL["relaunch"], colleague())["trigger"], "manuel : pas de fuseau")
         live = {"name": "x", "steps": [], "trigger": {"type": "Cron", "schedule": "0 7 * * *"}}
         self.assertEqual(templates.clean("workflow", live, legacy=True)["trigger"]["timezone"], "UTC")

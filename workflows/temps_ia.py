@@ -17,7 +17,7 @@ Le ticket de suivi est créé chaque sprint par une automatisation Jira (label t
 ne crée jamais de ticket. Son tableau a les colonnes Date | Workflow | Action | Détail ; une ligne vide l'attend. S'il a
 déjà une ligne remplie, le run s'arrête dès le départ (garde), sans agent.
 
-Le cron tourne le jeudi aux deux heures UTC où il est temps_ia.heure au bureau (défaut 15) ; il ne travaille que la
+Le cron tourne le jeudi à temps_ia.heure, heure du bureau (défaut 15) ; il ne travaille que la
 semaine où le sprint finit (fin dans temps_ia.avant_fin jours au plus, défaut 2). Un lancement à la main (▶ Lancer,
 ↻ Relancer) passe toujours, à toute heure.
 
@@ -120,11 +120,6 @@ def date_iso(v):
         return None
 
 
-def autre_passage(local, h):
-    """Le passage du cron qui ne tombe pas à temps_ia.heure (il tourne aux deux heures UTC possibles, à la minute 0)."""
-    return local.minute < 15 and local.hour != h and abs(local.hour - h) == 1
-
-
 def lance_par_cron(run_id):
     """Le type de déclenchement du run (trigger_context de Kronn) ; illisible : traité comme un lancement à la main."""
     for wid in [(CFG.get("workflows") or {}).get("temps_ia")]:
@@ -157,9 +152,6 @@ def cible(run_id, entree, now):
     it = issues[0]
     sp = sprint_de(it.get("fields"))
     if lance_par_cron(run_id):
-        h = int(reglage().get("heure") or 15)
-        if autre_passage(now, h):
-            fail(3, "Autre passage du cron (heure d'été ou d'hiver) : rien à faire.")
         fin = date_iso(sp["end"]) if sp else None
         jours = float(reglage().get("avant_fin") or 2)
         if not fin or (fin - now).total_seconds() > jours * 86400:

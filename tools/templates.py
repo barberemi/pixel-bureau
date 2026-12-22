@@ -457,15 +457,13 @@ def values(cfg):
         "root": ROOT,
         "cron_hours": assemble.cron_hours(cfg),  # heures UTC des crons, d'après le fuseau et les heures de bureau
         "cron_veille": assemble.cron_hours(cfg, True),  # les crons de ce qui tourne (runs, étages, équipe), jusqu'à rhythm.veille
-        # mémoire du soir : les heures UTC de memoire.heure (défaut 22, heure du bureau) en hiver et en été ; le script ne
-        # travaille qu'au passage qui tombe à cette heure-là
-        "memoire.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("memoire") or {}).get("heure") or 22),
-        # failles Composer : les heures UTC de cve.heure (défaut 9, heure du bureau), même principe
-        "cve.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("cve") or {}).get("heure") or 9),
+        # crons à heure locale fixe (mémoire du soir, failles Composer, temps passé IA) : leur heure au bureau, lue par Kronn
+        # dans le fuseau du bureau (timezone du modèle), un seul passage été comme hiver
+        **{f"{k}.heure": assemble.heure_locale(cfg, k) for k in assemble.LOCAL_HOUR_CRONS},
+        "rhythm.timezone": ((assemble.merged(cfg).get("rhythm") or {}).get("timezone")) or "Europe/Paris",
         # labels posés par une automatisation Jira à la création, retirés après la PR (vide : étape etiquettes retirée)
         "cve.labels_retires": ",".join((assemble.merged(cfg).get("cve") or {}).get("labels_retires") or []),
-        # temps passé IA : les heures UTC de temps_ia.heure (défaut 15, heure du bureau), le jeudi ; le label du ticket de suivi
-        "temps_ia.heures": assemble.local_hour_utc(cfg, (assemble.merged(cfg).get("temps_ia") or {}).get("heure") or 15),
+        # temps passé IA : le label du ticket de suivi
         "temps_ia.label": str((assemble.merged(cfg).get("temps_ia") or {}).get("label") or "suivi-ia"),
         # travail Jira des rôles sans tickets assignés (PO, SM, QA) : compte Jira de la première personne du rôle
         **{f"jira.role.{r}": role_ids(r, cfg) for r in ROLES},
@@ -853,7 +851,8 @@ def poste_agent(step, role, cfg):
 
 
 # fuseau des crons : leurs heures sont calculées en UTC (assemble.cron_hours) ; depuis Kronn 0.15.1, un cron sans fuseau
-# suit celui de Kronn (souvent Europe/Paris) et partirait 1 ou 2 h plus tôt. 0.14 ignore ce champ.
+# suit celui de Kronn (souvent Europe/Paris) et partirait 1 ou 2 h plus tôt. 0.14 ignore ce champ. Un modèle à heure
+# locale fixe (assemble.LOCAL_HOUR_CRONS) porte, lui, le fuseau du bureau (@@rhythm.timezone@@).
 CRON_TZ = "UTC"
 
 
@@ -962,11 +961,13 @@ def templatize(key, kind, d, cfg):
     own_tr = ((load_templates().get(key) or {}).get("definition") or {}).get("trigger") or {}
     if (d.get("trigger") or {}).get("timezone") == CRON_TZ:  # posé au rendu (pin_tz) : le modèle reste sans fuseau
         d["trigger"].pop("timezone")
+    elif own_tr.get("timezone") and (d.get("trigger") or {}).get("timezone") == vals["rhythm.timezone"]:
+        d["trigger"]["timezone"] = own_tr["timezone"]
     sch = (d.get("trigger") or {}).get("schedule")
     if isinstance(sch, str) and len(sch.split()) == 5:
         f, own = sch.split(), own_tr.get("schedule") or ""
         # le modèle dit lequel (cron_hours et cron_veille peuvent être égaux)
-        slot = next((k for k in ("memoire.heures", "cve.heures", "cron_veille") if f"@@{k}@@" in own), "cron_hours")
+        slot = next((k for k in (*(f"{x}.heure" for x in assemble.LOCAL_HOUR_CRONS), "cron_veille") if f"@@{k}@@" in own), "cron_hours")
         if f[1] == vals[slot]:
             d["trigger"]["schedule"] = " ".join(f[:1] + ["@@" + slot + "@@"] + f[2:])
     if kind == "workflow":
