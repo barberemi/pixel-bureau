@@ -346,6 +346,16 @@ class AiTimeTemplateTest(unittest.TestCase):
         self.assertFalse(templates.skipped("ai_time", cfg()))
         import install
         self.assertIn("ai_time", [k for k, _, _ in install.MODELS])
+
+    def test_phyllis_embodies_the_model(self):
+        """Phyllis (casting par défaut) est rattachée au modèle installé ; un agent qui l'a déjà le garde."""
+        c = cfg(models={"ai_time": "abababab-0000-4000-8000-000000000003"}, agents=[])
+        agents = lambda conf: [(a["key"], a["wf"]) for a in templates.assemble.merged(conf)["agents"] if "abababab" in a["wf"]]  # noqa: E731
+        self.assertEqual(agents(c), [("phyllis", ["abababab"])])
+        self.assertEqual(agents({**c, "agents": [{"key": "a_moi", "name": "À moi", "wf": ["abababab"]}]}), [("a_moi", ["abababab"])])
+        self.assertNotIn("phyllis", [a["key"] for a in templates.assemble.merged(cfg(models={}, agents=[]))["agents"]])
+
+    def test_model_key(self):
         self.assertEqual(templates.TEMPLATES["ai_time"][1], ("models", "ai_time"))
 
     def test_team_template_comes_from_the_pack_and_the_config_overrides_it(self):

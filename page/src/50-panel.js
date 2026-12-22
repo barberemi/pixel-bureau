@@ -278,6 +278,7 @@ function drawSide(side){
   famBlock(side,c); // 32-familles.js : à quoi il sert
   palpBlock(side,c); // 49-palpatine.js : le rejeu, ses notes, son bouton
   angelaBlock(side,c); // 49-angela.js : le récap Temps passé IA, son programme, ▶ Lancer
+  aitBlock(side,c); // 49-phyllis.js : tes tickets terminés dont le temps gagné par l'IA reste à estimer
   if(!c.visitor){
     if(localOnly(c.key)){
       const n=document.createElement('div');

@@ -621,6 +621,11 @@ SHOTS = {
                      "DATA.crons=[...(DATA.crons||[]),{wf:'a11ce0de-0000',name:'Le Bureau · temps passé IA',schedule:'0 13,14 * * 4'}];"
                      "SCENE_DEMO={n:'Le registre',flag:'angela',angela:'angela',s:T-1000,e:T+36e5,hard:performance.now()+1e9,saved:{}};needTeleport=true;"
                      "setTimeout(()=>select('angela'),600);", "#side"),
+    # Phyllis (49-phyllis.js) : sa fiche, le modèle ai_time installé, trois tickets terminés à estimer et un déjà fait
+    "fiche-phyllis": (1400, 1200, AT(11) + "ACTIONS.ai_time=true;ACTION_BINDS['bureau-aitime']={ticket:'key'};CFG.action_wf={...CFG.action_wf,ai_time:'a17e0001'};"
+                      "Object.assign(byKey.phyllis,{wf:['a17e0001'],runs:[],role:'Temps gagné IA',icon:'⏳'});"
+                      "{const b=chars.find(c=>c.boss),d=b.team.tickets.filter(t=>t.cat==='done').slice(0,4);d[3]={...d[3],ai_fb:true};b.team={...b.team,tickets:d};"
+                      "ACTS={tickets:d.map(t=>({key:t.key})),prs:[]};}needTeleport=true;setTimeout(()=>select('phyllis'),600);", "#side"),
 }
 # captures qui ne visent aucun personnage de la démo : valables avec n'importe quelle équipe (--team)
 TEAM_SHOTS = ["plan", "qui-fait-quoi", "fil", "recap", "kanban", "mep", "calendrier", "fiche-agent", "scene-retro",
