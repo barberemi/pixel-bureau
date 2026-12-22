@@ -68,6 +68,8 @@ for wf in get("/workflows"):
                       "message": msg[:4000], "since": s.get("started_at") or r.get("started_at")})
 
 children = {s.get("sub_workflow_id") for _, full in defs.values() if full for s in full.get("steps", []) if s.get("sub_workflow_id")}
+# le temps gagné par l'IA : la mise en prod le lance à sa fin, mais il se lance aussi seul, sur un ticket (fiche de Phyllis)
+children -= {(CFG.get("models") or {}).get("ai_time")}
 relaunch = []
 for wid, (wf, full) in defs.items():
     if is_bureau(wf) or wid in children or not full:

@@ -337,6 +337,7 @@ function drawSide(side){
   runsLine(side,c); // 51-scene.js : stats en une ligne, ses 30 derniers runs en carrés
   programmeBlock(side,c);
   runBlock(side,c);
+  aitBlock(side,c); // 49-phyllis.js : sous « ▶ Lancer », tes tickets terminés dont le temps gagné par l'IA reste à estimer
   askBlock(side,c);
   relaunchBlock(side,c);
   addedAgentBlock(side,c); // 66-newagent.js : agent ajouté depuis une baie

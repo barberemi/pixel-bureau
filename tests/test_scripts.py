@@ -1585,6 +1585,20 @@ print(json.dumps(val))
         self.assertEqual(repo["default"], "dunder-mifflin/site-web")
         self.assertEqual(pr["pattern"], "\\d+")
 
+    def test_gates_ai_time_is_launchable_though_the_release_launches_it(self):
+        """Temps gagné par l'IA (models.ai_time) : la mise en prod le lance à sa fin, et il se lance aussi seul, une clé de
+        ticket à saisir (fiche de Phyllis) ; tout autre workflow lancé par un autre reste hors liste."""
+        fake = FakeKronn()
+        now, mep = iso(2), "c" * 8 + "-1111-2222-3333-444444444444"
+        ai, child = "a17e0001-1111-2222-3333-444444444444", "d" * 8 + "-1111-2222-3333-444444444444"
+        for wid, name in ((mep, "Mise en prod"), (ai, "Temps gagné"), (child, "Un poste")):
+            fake.workflows.append({"id": wid, "name": name, "enabled": True, "trigger_type": "manual", "last_run": {"started_at": now, "finished_at": now, "status": "Success"}})
+        for wid in (ai, child):
+            fake.variables[wid] = [{"name": "ticket", "label": "Clé du ticket", "required": True, "source": "user_input"}]
+        fake.defs = {mep: [{"name": n, "step_type": {"type": "TriggerWorkflow"}, "sub_workflow_id": w} for n, w in (("ai_time", ai), ("poste", child))]}
+        gates = self.run_script("gates_snapshot.py", api=self.kronn(fake), models={**FIXTURE["models"], "ai_time": ai})
+        self.assertEqual([(w["wf"], [v["name"] for v in w["vars"]]) for w in gates["launchable"]], [(ai, ["ticket"])])
+
     def relaunch(self, fake, *args):
         cfg_path = os.path.join(self.tmp, "bureau.config.json")
         with open(cfg_path, "w") as fh:

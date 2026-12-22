@@ -107,6 +107,13 @@
    "icon": "⏱"
   },
   {
+   "key": "phyllis",
+   "name": "Phyllis",
+   "role": "Temps gagné IA",
+   "model": "ai_time",
+   "icon": "⏳"
+  },
+  {
    "key": "palpatine",
    "name": "Palpatine",
    "role": "Rejouer un ticket livré",

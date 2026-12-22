@@ -4,8 +4,19 @@ Sur un ticket terminé, un commentaire qui dit combien de temps l'IA a fait gagn
 
 ![Fiche d'un ticket terminé : « ⏱ Temps gagné IA »](../img/temps-gagne-ia.png)
 
+## Phyllis, au RDC
+
+Le modèle est incarné par **Phyllis** (⏳ Temps gagné IA) : elle se met au travail à chaque estimation, que tu la lances ou que la mise en prod le fasse. Sa fiche liste **⏱ À estimer** : tes tickets terminés du sprint qui n'ont pas encore leur label de suivi, six au plus, chacun avec son bouton **⏱ Estimer**. Un ticket estimé quitte la liste au passage suivant du cron équipe.
+
+![La fiche de Phyllis : les tickets à estimer](../img/fiche-phyllis.png)
+
+À ne pas confondre avec Angela et son [temps passé IA](45-temps-ia.md) : elle fait le récap du sprint, Phyllis un ticket à la fois.
+
+Elle arrive d'office à la publication quand le modèle est installé. Si un de tes agents porte déjà ce workflow (`agents[].wf` de la config), il le garde, et c'est sa fiche qui a la liste.
+
 ## Le lancer
 
+- **Depuis la fiche de Phyllis** : **⏱ Estimer** sur un ticket de la liste, ou **▶ Lancer…**, juste au-dessus, pour le ticket de ton choix : tu écris sa clé (`ABC-123`), le tien ou celui d'un collègue, d'un ancien sprint aussi.
 - **Depuis la fiche d'un ticket terminé** (volet du Kanban) : « ⏱ Temps gagné IA », dans « Sur le ticket ». Le bouton est grisé quand le label de suivi est déjà sur le ticket (relu par le cron équipe).
 - **En fin de mise en prod** : quand tu réponds « le ticket est terminé » à la dernière validation de la [mise en prod d'une PR](16-mise-en-prod.md), elle lance le modèle sans sa validation (la tienne en tient lieu), attend sa fin (10 min au plus), puis passe le ticket au statut de fin : commentaire, label et points sont déjà dans Jira. Un calcul en échec ou trop long n'empêche pas le statut de fin. En simulation, rien n'est lancé.
 
