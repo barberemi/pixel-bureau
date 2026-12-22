@@ -115,6 +115,19 @@ class UpgradeTest(unittest.TestCase):
         self.assertEqual(self.creations(), [])
         self.assertIn("ask (aucun agent IA connu", self.out)
 
+    def test_ask_repo_takes_the_agent_of_the_existing_ask(self):
+        """Sans _answers : le second « interroger un agent » reprend l'agent du premier, dans le projet du dépôt."""
+        cfg = self.cfg()
+        cfg.pop("_answers")
+        cfg["actions"].pop("ask_repo", None)
+        cfg["review"] = {**(cfg.get("review") or {}), "project_id": "p-depot"}
+        self.k.qps[cfg["actions"]["ask"]]["agent"] = "Codex"
+        self.save(cfg)
+        self.run_upgrade("--no-publish")
+        qp = self.k.qps[self.cfg()["actions"]["ask_repo"]]
+        self.assertEqual((qp["agent"], qp["project_id"]), ("Codex", "p-depot"))
+        self.assertNotIn("_ai_agent", self.cfg())
+
     def test_backup_before_writing_and_rotation(self):
         before = Path(self.cfg_path).read_text()
         self.run_upgrade("--no-publish")

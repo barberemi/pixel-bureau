@@ -344,16 +344,15 @@ function sparkDays(days){
 // relancer un workflow depuis la fiche de son agent (page action « bureau-relaunch »)
 // interroger un agent sur ses runs (page action « bureau-ask » : Quick Prompt en lecture seule, ~quelques k tokens)
 function askBlock(side,c){
-  if(!ACTIONS.ask)return;
   if(!c.wf||!c.wf.length)return;
-  const list=ASKABLE.filter(w=>c.wf.includes(String(w.wf).slice(0,8)));if(!list.length)return;
+  const list=ASKABLE.filter(w=>ACTIONS[w.by]&&c.wf.includes(String(w.wf).slice(0,8)));if(!list.length)return;
   const box=foldSection(side,'ask','💬 Lui poser une question',null,true);
   for(const w of list){
     const host=document.createElement('div');host.className='relaunch';host.setAttribute('data-kronn-action-slot-host','');
     host.innerHTML=`<div class="rl-n">${esc(clean(w.name))}</div><div class="rl-s">Un agent IA lit ses runs et te répond (lecture seule, quelques centimes)</div>`;
     const b=document.createElement('button');
     b.textContent='💬 Demander';
-    b.setAttribute('data-kronn-action','bureau-ask');
+    b.setAttribute('data-kronn-action',w.by==='ask_repo'?'bureau-ask-repo':'bureau-ask');  // celui du projet de son workflow
     b.setAttribute('data-kronn-bindings',JSON.stringify({wf_id:w.wf}));
     host.className+=' rl-card';rlTag(host,'Lecture seule','var(--sc-idle)');
     host.appendChild(b);kronnModal(host,b,'Poser une question à '+c.name,{c});box.appendChild(host);

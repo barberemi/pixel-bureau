@@ -200,14 +200,16 @@ def upgrade(path, dry=False, publish=True, sans_ci=False):
     tpls = templates.load_templates()
     todo = {key: tpl for key, tpl in tpls.items() if not templates.config_id(cfg, templates.TEMPLATES[key][1])
             and (templates.TEMPLATES[key][1][0] != "models" or key in chosen)}
-    if "ask" in todo:  # le Quick Prompt « interroger un agent » : l'agent choisi à l'installation, sinon pas de bouton
-        agent = (old.get("_answers") or {}).get("ai_agent")
+    asks = [key for key in install.ASKS if key in todo and not templates.skipped(key, cfg)]
+    if asks:  # les Quick Prompts « interroger un agent » : l'agent choisi à l'installation, ou celui du premier déjà créé
+        done = (cfg.get("actions") or {}).get("ask")
+        agent = (old.get("_answers") or {}).get("ai_agent") or next((q.get("agent") for q in k.get("/quick-prompts") if done and q["id"] == done), None)
         if agent:
             cfg["_ai_agent"] = agent
-        else:
-            del todo["ask"]
-            if (cfg.get("actions") or {}).get("ask") is None:
-                ignored.append("ask (aucun agent IA connu : python3 tools/install.py le demande)")
+        for key in asks if not agent else ():  # sinon pas de bouton
+            del todo[key]
+            if (cfg.get("actions") or {}).get(key) is None:
+                ignored.append(f"{key} (aucun agent IA connu : python3 tools/install.py le demande)")
     if todo:  # un homonyme dans Kronn (config perdue, autre installation) : pas de doublon, install.py propose de le reprendre
         names = {"workflow": {w.get("name") for w in k.get("/workflows")}, "quick_prompt": {q.get("name") for q in k.get("/quick-prompts")}}
         for key in list(todo):

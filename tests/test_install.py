@@ -49,7 +49,7 @@ class FakeKronn:
         if path == "/pages" and method == "GET":
             return [{"id": i, "title": b.get("title")} for i, b in self.store.items() if "datasets" in b]
         if path == "/quick-prompts" and method == "GET":
-            return [{"id": i, "name": b["name"]} for i, b in self.qps.items()]
+            return [{"id": i, "name": b["name"], "agent": b.get("agent")} for i, b in self.qps.items()]
         if path == "/workflow-steps/test-api-call":
             ep = body["step"]["api_endpoint_path"]
             if ep.endswith("/configuration"):

@@ -178,6 +178,8 @@ TEMPLATES = {
                                                                                               "apercu", "fin")}),
     "temps_ia_tri": ("workflow", ("actions", "temps_ia"), {"tri": "workflows/temps_ia.py"}),
     "ask": ("quick_prompt", ("actions", "ask"), {}),
+    # le même, dans le projet Kronn du dépôt principal : Kronn refuse à un agent les runs d'un workflow d'un autre projet
+    "ask_repo": ("quick_prompt", ("actions", "ask_repo"), {}),
     "sketch": ("quick_prompt", ("actions", "sketch"), {}),
 }
 WF_KEYS = ("name", "project_id", "trigger", "variables", "steps", "actions", "safety", "workspace_config", "concurrency_limit", "exec_allowlist",
@@ -644,6 +646,9 @@ def skipped(key, cfg):
     cfg = assemble.merged(cfg)  # planning des absences : dans le pack (#32)
     if key in ("comment", "move", "sprintquest"):
         return not (cfg.get("jira") or {}).get("config_id")
+    if key == "ask_repo":  # dépôt principal sans projet Kronn à lui : « ask » suffit
+        p = (cfg.get("review") or {}).get("project_id")
+        return not p or p == (cfg.get("kronn") or {}).get("project_id")
     if key == "absences":
         m = cfg.get("microsoft") or {}
         return not (m.get("config_id") and (m.get("planning") or {}).get("site") and (m.get("planning") or {}).get("item"))

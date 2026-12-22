@@ -253,6 +253,18 @@ class TemplatesTest(unittest.TestCase):
         files = [os.path.join(d, n) for d, _s, names in os.walk(root) for n in names if n.endswith((".py", ".json"))]
         self.assertEqual([f for f in files if "--filter=blob" in open(f, encoding="utf-8").read()], [])
 
+    def test_ask_repo_is_the_same_prompt_in_the_project_of_the_main_repo(self):
+        """Kronn refuse à un agent les runs d'un workflow d'un autre projet : le même prompt, dans le projet du dépôt."""
+        cfg = colleague()
+        cfg = {**cfg, "kronn": {**cfg["kronn"], "project_id": "p-bureau"}, "review": {**(cfg.get("review") or {}), "project_id": "p-depot"}}
+        a, b = (templates.render(TPL[key], cfg) for key in ("ask", "ask_repo"))
+        self.assertEqual((a["project_id"], b["project_id"]), ("p-bureau", "p-depot"))
+        self.assertEqual((a["prompt_template"], a["variables"]), (b["prompt_template"], b["variables"]))
+        self.assertTrue(b["name"].startswith("Le Bureau · interroger"))  # reconnu par office_snapshot.py
+        self.assertFalse(templates.skipped("ask_repo", cfg))
+        for project in (None, "p-bureau"):  # pas de projet à part : « ask » suffit
+            self.assertTrue(templates.skipped("ask_repo", {**cfg, "review": {"project_id": project}}))
+
     def test_sketch_prompt_carries_the_shared_text_and_the_repo(self):
         """Le Quick Prompt « plan vers brouillon » reprend tools/plan_prompt.md (comme plan.py from-image) et les commandes
         du dépôt de l'installation ; templatize retrouve exactement le modèle."""
