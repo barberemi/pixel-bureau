@@ -162,10 +162,10 @@ def setup(repo, n, run_id):
         fail(2, f"PR {repo}#{n} : état {pr.get('state')}, une PR ouverte est attendue.")
     if pr.get("isCrossRepository"):
         fail(2, f"PR {repo}#{n} : elle vient d'un fork, sa branche n'est pas poussable d'ici.")
-    clone = os.path.join(HOME, "repos", repo.replace("/", "__"))
+    clone = os.path.join(HOME, "clones", repo.replace("/", "__"))
     if not os.path.isdir(os.path.join(clone, ".git")):
         os.makedirs(os.path.dirname(clone), exist_ok=True)
-        run("gh", "repo", "clone", repo, clone, "--", "--filter=blob:none")
+        run("gh", "repo", "clone", repo, clone)  # complet : Kronn 0.15.4 interdit à git de compléter un clone partiel
     run("git", "fetch", "--prune", "origin", cwd=clone)
     prune(clone)
     work = os.path.join(HOME, "work", re.sub(r"[^\w-]", "", run_id))

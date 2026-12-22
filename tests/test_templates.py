@@ -247,6 +247,12 @@ class TemplatesTest(unittest.TestCase):
         self.assertIn('"page_id": "11111111-2222-3333-4444-555555555555"', shape["exec_args"][1])  # config injectée
         self.assertIn("Darryl te pose", templates.render(TPL["ask"], cfg)["prompt_template"])
 
+    def test_no_partial_clone(self):
+        """Kronn 0.15.4 lance git avec GIT_NO_LAZY_FETCH=1 : un clone partiel (--filter) ne peut plus être extrait."""
+        root = os.path.join(ROOT, "workflows")
+        files = [os.path.join(d, n) for d, _s, names in os.walk(root) for n in names if n.endswith((".py", ".json"))]
+        self.assertEqual([f for f in files if "--filter=blob" in open(f, encoding="utf-8").read()], [])
+
     def test_sketch_prompt_carries_the_shared_text_and_the_repo(self):
         """Le Quick Prompt « plan vers brouillon » reprend tools/plan_prompt.md (comme plan.py from-image) et les commandes
         du dépôt de l'installation ; templatize retrouve exactement le modèle."""
