@@ -1,6 +1,6 @@
-"""Failles Composer (python3 -m unittest tests/test_cve.py) : le modèle cve rendu (cron du matin, du lundi au jeudi, une gate,
-aucun agent), et workflows/cve.py : titres, branche, corps du ticket et de la PR, champs de création, choix de la
-transition, passage du cron, PR avec un vrai git (remote nu) et un faux gh. Composer (Docker) n'est pas lancé ici."""
+"""Failles de sécurité (python3 -m unittest tests/test_cve.py) : les modèles cve (cron du matin, du lundi au jeudi, un run par
+dépôt) et cve_repo (une gate, aucun agent), et workflows/cve.py : titres, branche, corps du ticket et de la PR, champs de création, choix de la
+transition, passage du cron, PR avec un vrai git (remote nu) et un faux gh. Ni Composer (Docker) ni cargo ne sont lancés ici."""
 import contextlib, copy, importlib, io, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
@@ -62,6 +62,10 @@ class CveTest(unittest.TestCase):
         self.assertEqual((soir["trigger"]["schedule"], soir["trigger"]["timezone"]), ("0 7 * * 1-4", "America/New_York"))
         back = templates.templatize("cve", "workflow", d, c)["definition"]["trigger"]
         self.assertEqual((back["schedule"], back["timezone"]), ("0 @@cve.heure@@ * * 1-4", "@@rhythm.timezone@@"))
+        d = templates.render(templates.load_templates()["cve_repo"], c)  # le relevé d'un dépôt, lancé par ce cron
+        self.assertNotIn("@@", json.dumps(d, ensure_ascii=False))
+        self.assertEqual((d["trigger"], d["concurrency_limit"], d["concurrency_key"]), ({"type": "Manual"}, 1, "{" + "{repo}" + "}"))
+        self.assertEqual([o["value"] for o in d["variables"][0]["control"]["options"]], ["vance/frigo"])
         st = {s["name"]: s for s in d["steps"]}
         self.assertEqual(list(st)[:2], ["releve", "validation"])  # rien n'est créé avant ta gate
         self.assertEqual([n for n, s in st.items() if s["step_type"]["type"] == "Gate"], ["validation"])
@@ -72,7 +76,7 @@ class CveTest(unittest.TestCase):
         self.assertEqual(st["refresh"]["on_result"], [{"contains": "OK", "action": {"type": "Stop"}}])
         self.assertEqual(st["rien"]["exec_args"][-3:], ["rien", "{{steps.releve.data.stdout}}", "{{run.id}}"])
         self.assertEqual(st["validation"]["gate_message"], "{{steps.releve.data.stdout}}")
-        self.assertEqual(st["releve"]["exec_args"][-2:], ["releve", "{{run.id}}"])
+        self.assertEqual(st["releve"]["exec_args"][-3:], ["releve", "{{run.id}}", "{{repo}}"])
         # workflow partagé : juste après la gate, une PR ouverte entre-temps qui corrige tout mène à rien (succès)
         self.assertEqual(list(st)[2], "doublon")
         self.assertEqual(st["doublon"]["on_result"], [{"contains": "exit_3", "action": {"type": "Goto", "step_name": "rien"}}])
@@ -80,7 +84,7 @@ class CveTest(unittest.TestCase):
         self.assertEqual(list(st)[list(st).index("pr") + 1], "etiquettes")
         self.assertEqual((st["etiquettes"]["api_method"], st["etiquettes"]["api_query"]["returnIssue"]), ("PUT", "true"))
         self.assertEqual(st["etiquettes"]["api_body"], "{{steps.champs.data.sources.f.retrait}}")
-        sans = templates.render(templates.load_templates()["cve"], cfg(cve={k: v for k, v in REGLAGE.items() if k != "labels_retires"}))
+        sans = templates.render(templates.load_templates()["cve_repo"], cfg(cve={k: v for k, v in REGLAGE.items() if k != "labels_retires"}))
         self.assertNotIn("etiquettes", [s["name"] for s in sans["steps"]])
         self.assertEqual(st["creer"]["api_endpoint_path"], "/rest/api/2/issue")
         self.assertEqual(st["sprints"]["api_endpoint_path"], "/rest/agile/1.0/board/7/sprint")
@@ -89,7 +93,7 @@ class CveTest(unittest.TestCase):
         self.assertFalse(templates.skipped("cve", c))
         self.assertTrue(templates.skipped("cve", {k: v for k, v in c.items() if k != "cve"}))  # sans réglage cve : pas créé
         self.assertTrue(templates.skipped("cve", cfg(jira={})))  # sans Jira non plus
-        text = json.dumps(templates.load_templates()["cve"], ensure_ascii=False)
+        text = json.dumps([templates.load_templates()[k] for k in ("cve", "cve_repo")], ensure_ascii=False)
         self.assertNotRegex(text, r"customfield_\d+|/Users/|/home/")  # aucune valeur d'installation dans le modèle
 
     def test_team_pack_setting_creates_the_cron_and_the_config_overrides_it(self):
@@ -157,7 +161,7 @@ class CveTest(unittest.TestCase):
         return json.loads(out.getvalue())["body"]["fields"]
 
     def test_gate_card_flags_what_needs_a_look(self):
-        cve, r = self.cve, self.cve.reglage()
+        cve, r = self.cve, self.cve.reglage("vance/frigo")
         ok = cve.carte_gate(etat(), r)
         self.assertTrue(ok.startswith("🟢 PRÊT · frigo · 1 AVIS COMPOSER"))
         self.assertIn("▶ Créer le ticket et la PR ?", ok)
@@ -178,20 +182,21 @@ class CveTest(unittest.TestCase):
         body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
         self.assertIn("« Composer audit »", body)
         self.assertNotIn("→ en CI", body)  # aucune commande réglée : pas de ligne
-        self.assertIn("quand on ouvre les pages principales du site", desc)
+        self.assertIn("quand on vérifie les pages principales du site", desc)
         with mock.patch.dict(cve.CFG, {"cve": {**REGLAGE, "job": "Prevent CVE / PHP", "parcours": "la home et un article",
                                                "verifs": ["make test", "make lint"]}}):
             body, desc = cve.corps_pr(e, "DM-12"), cve.description(e)
         self.assertIn("1. Le check « Prevent CVE / PHP » passe au vert.", body)
         self.assertIn("- [ ] `make test` · `make lint` → en CI (label `ci-test`).", body)
-        self.assertIn("quand on ouvre la home et un article, alors", desc)
+        self.assertIn("quand on vérifie la home et un article, alors", desc)
         self.assertIn("le job « Prevent CVE / PHP » bloque toutes les PR", desc)
 
     def test_hank_embodies_the_cron(self):
         """Hank (casting par défaut, clé model cve) est rattaché au cron, rangé sous workflows et non sous models."""
-        c = cfg(workflows={"cve": "abcd1234-0000-4000-8000-000000000000"}, agents=[])
+        c = cfg(workflows={"cve": "abcd1234-0000-4000-8000-000000000000"}, actions={"cve_repo": "beef5678-0000-4000-8000-000000000000"}, agents=[])
         hank = [a for a in templates.assemble.merged(c)["agents"] if a.get("key") == "hank"]
-        self.assertEqual([(a["name"], a["wf"]) for a in hank], [("Hank", ["abcd1234"])])
+        self.assertEqual([(a["name"], a["wf"]) for a in hank], [("Hank", ["abcd1234", "beef5678"])])
+        self.assertEqual(hank[0]["role"], "Failles de sécurité")  # pas « Composer » : tous les outils
         self.assertFalse([a for a in templates.assemble.merged(cfg(agents=[]))["agents"] if a.get("key") == "hank"])  # sans le cron
         # ses runs vont dans les instantanés (sinon jamais de run du jour : absent du RDC) ; tout cron incarné y est
         import ast
@@ -199,13 +204,15 @@ class CveTest(unittest.TestCase):
         crons = next(ast.literal_eval(n.value) for n in src.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "AGENT_CRONS")
         self.assertIn("cve", crons)
         self.assertEqual(set(crons), set(templates.assemble.CRON_MODELS))
+        boutons = next(ast.literal_eval(n.value) for n in src.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "AGENT_ACTIONS")
+        self.assertIn("cve_repo", boutons)  # le run d'un dépôt aussi : c'est lui qui attend ta gate
 
     def test_pr_body_points_to_the_ticket_and_the_advisories(self):
         body = self.cve.corps_pr(etat(), "DM-12")
         self.assertIn("[DM-12](https://jira.frigo.test/browse/DM-12)", body)
         self.assertIn("`guzzlehttp/psr7` 2.13.7 → 2.13.8 (tiré par la mise à jour)", body)
         self.assertIn("[GHSA-aaaa-bbbb-cccc](https://github.com/x/y/security/advisories/GHSA-aaaa-bbbb-cccc)", body)
-        self.assertIn("`composer update guzzlehttp/guzzle --with-dependencies --no-install` avec Composer 2.11", body)
+        self.assertIn("`composer update guzzlehttp/guzzle --with-dependencies --no-install` (Composer 2.11)", body)
 
     def test_transition(self):
         tr = {"transitions": [{"id": "11", "to": {"name": "À faire", "statusCategory": {"key": "new"}}},
@@ -291,6 +298,105 @@ class CveTest(unittest.TestCase):
         with mock.patch.object(cve, "prs_ouvertes", return_value=prs), contextlib.redirect_stdout(out):
             cve.cmd_doublon("r5")
         self.assertIn("cités en partie par #9 (@pam)", out.getvalue())
+
+    # ---------- plusieurs dépôts, plusieurs outils ----------
+    DEUX = {"epic": "Maintenance {annee}", "labels_retires": ["Unspecified"], "repos": [
+        {"repo": "vance/frigo", "labels": ["CVE", "PHP"]},
+        {"repo": "vance/api", "outil": "cargo", "points": 0, "labels": ["CVE", "RUST"], "titre_pr": "fix(deps):{cle} bump {paquets} for cargo audit",
+         "job": "Security Audit", "env": "STG", "parcours": "un appel à /search", "appareils": "aucun, c'est une API"}]}
+
+    def cargo_etat(self, **kw):
+        return etat(repo="vance/api", outil="cargo", dossier=".", versions_avant={"serde_json": "1.0.151"},
+                    avis={"serde_json": [{"advisoryId": "RUSTSEC-2026-0650", "aliases": ["CVE-2026-77"], "title": "Stack overflow", "severity": "",
+                                          "link": "l", "affectedVersions": "toutes sauf >=1.0.157", "reportedAt": "2026-12-06", "version": "1.0.151"}]},
+                    ecarts=[["serde_json", "1.0.151", "1.0.157"]], **kw)
+
+    def test_cron_launches_one_detached_run_per_repo(self):
+        c = cfg(cve=self.DEUX, actions={"cve_repo": "beef5678"})
+        d = templates.render(templates.load_templates()["cve"], c)
+        self.assertEqual([(s["name"], s["step_type"]["type"]) for s in d["steps"]],
+                         [("lance_frigo", "TriggerWorkflow"), ("lance_api", "TriggerWorkflow"), ("fin", "Exec")])
+        self.assertEqual([(s["sub_workflow_id"], s["sub_workflow_variables"]) for s in d["steps"][:2]],
+                         [("beef5678", {"repo": "vance/frigo"}), ("beef5678", {"repo": "vance/api"})])
+        # un dépôt dont la gate d'hier attend encore est refusé (clé repo) : les suivants partent quand même
+        self.assertEqual([s["on_result"][0]["action"]["step_name"] for s in d["steps"][:2]], ["lance_api", "fin"])
+        self.assertEqual(templates.templatize("cve", "workflow", copy.deepcopy(d), c)["definition"], templates.load_templates()["cve"]["definition"])
+        noms = [s["name"] for s in templates.render(templates.load_templates()["cve"], cfg(cve={"repos": [{"repo": "a/x"}, {"repo": "b/x"}]}))["steps"]]
+        self.assertEqual(noms, ["lance_x_1", "lance_x_2", "fin"])
+        ordre = list(templates.TEMPLATES)
+        self.assertLess(ordre.index("cve_repo"), ordre.index("cve"))  # l'enfant créé d'abord
+        for k in ("cve", "cve_repo"):
+            self.assertTrue(templates.skipped(k, {k: v for k, v in c.items() if k != "cve"}))
+
+    def test_each_repo_has_its_own_settings_over_the_common_ones(self):
+        cve = self.cve
+        with mock.patch.dict(cve.CFG, {"cve": self.DEUX}):
+            a, b = cve.reglage("vance/frigo"), cve.reglage("vance/api")
+            self.assertEqual((a["outil"], a["dossier"], a["points"], a["epic"]), ("composer", "application", 1, "Maintenance {annee}"))
+            self.assertEqual((b["outil"], b["dossier"], b["points"], b["labels_retires"]), ("cargo", ".", 0, ["Unspecified"]))
+            with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as fin:
+                cve.reglage("vance/inconnu")
+            self.assertEqual(fin.exception.code, 2)
+            self.assertIn("vance/inconnu", out.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                cve.main(["cve.py", "lances"])
+            self.assertIn("frigo, api", out.getvalue())
+
+    def test_cargo_wording_follows_the_repo(self):
+        cve, e = self.cve, self.cargo_etat()
+        with mock.patch.dict(cve.CFG, {"cve": self.DEUX}):
+            self.assertEqual(cve.titre_ticket(e), "[CVE] api Cargo – Update serde_json to 1.0.157")
+            self.assertEqual(cve.titre_pr(e, "DM-12"), "fix(deps):DM-12 bump serde_json to 1.0.157 for cargo audit")
+            self.assertEqual(cve.branche(e, "DM-12"), "fix/DM-12-bump-serde_json-1.0.157")
+            self.assertEqual((cve.lock_de(e), cve.lock_de(etat())), ("Cargo.lock", "application/composer.lock"))
+            textes = [cve.description(e), cve.corps_pr(e, "DM-12"), cve.carte_gate(e, cve.reglage("vance/api"))]
+        for t in textes:
+            self.assertNotRegex(t, r"(?i)composer")
+        self.assertIn("cargo update -p serde_json@1.0.151", textes[0])
+        self.assertIn("Étant donné STG, quand on vérifie un appel à /search", textes[0])
+        self.assertIn("`Cargo.lock`", textes[1])
+        self.assertIn("1 AVIS CARGO", textes[2])
+        self.assertIn("non notée", textes[2])  # RustSec sans vecteur CVSS
+
+    def test_cargo_audit_reads_vulnerabilities_only(self):
+        cve = self.cve
+        rapport = {"vulnerabilities": {"list": [{"advisory": {"id": "RUSTSEC-2026-1", "title": "t", "date": "2026-12-06", "aliases": ["CVE-2026-9"],
+                                                             "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"},
+                                                "versions": {"patched": [">=1.2.0"], "unaffected": ["<1.0.0"]}, "package": {"name": "a", "version": "1.1.0"}}]},
+                   "warnings": {"unmaintained": [{"advisory": {"id": "RUSTSEC-2026-2"}}], "yanked": [{}]}}
+        with mock.patch.object(cve, "cargo", return_value=mock.Mock(stdout=json.dumps(rapport), stderr="", returncode=1)):
+            av = cve.audit_cargo("/x")
+        self.assertEqual(list(av), ["a"])
+        self.assertEqual((cve.gid(av["a"][0]), av["a"][0]["severity"], av["a"][0]["affectedVersions"]), ("RUSTSEC-2026-1", "high", "toutes sauf >=1.2.0, <1.0.0"))
+        with mock.patch.object(cve, "cargo", return_value=mock.Mock(stdout="", stderr="no such command: `audit`", returncode=101)), \
+                contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as fin:
+            cve.audit_cargo("/x")
+        self.assertEqual(fin.exception.code, 4)  # une panne n'est jamais « aucun avis »
+        self.assertIn("no such command", out.getvalue())
+
+    def test_severity_from_the_cvss_vector(self):
+        for v, attendu in (("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "critical"), ("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N", "medium"),
+                           ("CVSS:3.0/AV:L/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N", "low"), ("CVSS:4.0/AV:N/AC:L", ""), (None, "")):
+            self.assertEqual(self.cve.severite(v), attendu, v)
+
+    def test_cargo_lock_with_two_versions_of_a_package(self):
+        cve = self.cve
+        lock = lambda *vs: "version = 4\n\n" + "\n".join(f'[[package]]\nname = "a"\nversion = "{v}"\n' for v in vs)
+        av, ap = cve.versions(lock("1.0.0", "2.0.0"), "cargo"), cve.versions(lock("1.0.0", "2.0.5"), "cargo")
+        self.assertEqual(av, {"a": "1.0.0, 2.0.0"})
+        e = etat(outil="cargo", avis={"a": [{"advisoryId": "R", "version": "2.0.0"}]}, versions_avant=av, ecarts=cve.ecarts(av, ap))
+        self.assertEqual(cve.cibles(e), [("a", "1.0.0, 2.0.0", "2.0.5")])  # la version saine n'est pas une cible
+        self.assertEqual(cve.commande(e), "cargo update -p a@2.0.0")
+
+    def test_open_pr_citing_an_alias_or_a_shortened_list_counts(self):
+        """Vu le 2026-12-22 : une PR écrite à la main cite « RUSTSEC-2026-0650, -0649, -0659 »."""
+        cve = self.cve
+        av = {"a": [{"advisoryId": "RUSTSEC-2026-0650"}, {"advisoryId": "RUSTSEC-2026-0649"}, {"advisoryId": "RUSTSEC-2026-0659"}]}
+        pr = lambda corps: [{"number": 24, "body": corps}]
+        self.assertEqual(cve.deja_pris(av, pr("(RUSTSEC-2026-0650, -0649, -0659), 0 après"))[0], {"a": [24]})
+        self.assertEqual(cve.deja_pris(av, pr("RUSTSEC-2026-0650 et -0649"))[0], {})
+        self.assertEqual(cve.deja_pris({"a": [{"advisoryId": "RUSTSEC-2026-1", "aliases": ["CVE-2026-12"]}]}, pr("corrige CVE-2026-12"))[0], {"a": [24]})
+        self.assertEqual(cve.deja_pris({"a": [{"advisoryId": "CVE-2026-12"}]}, pr("corrige CVE-2026-123"))[1], [])  # un autre avis
 
 
 if __name__ == "__main__":

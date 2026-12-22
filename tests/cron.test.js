@@ -28,7 +28,7 @@ test('programme en clair : heures UTC du cron dites à l\'heure de Paris, jours 
 });
 
 test('cron au fuseau du bureau (loc) : ses heures sont dites telles quelles, été comme hiver', () => {
-  const e = JSON.stringify('0 9 * * 1-4'); // failles Composer
+  const e = JSON.stringify('0 9 * * 1-4'); // failles de sécurité
   assert.equal(J(`cronText(${e}, ${JAN}, true)`), 'Du lundi au jeudi à 9h', 'hiver');
   assert.equal(J(`cronText(${e}, ${OCT}, true)`), 'Du lundi au jeudi à 9h', 'été');
   assert.equal(J(`cronText(${e}, ${JAN})`), 'Du lundi au jeudi à 10h', 'sans loc : heures UTC');
@@ -87,9 +87,9 @@ test('fiche : « ⏰ Son programme » pour chaque cron, « ↻ Passer maintenant
 });
 
 test('fiche de Hank (cron du Bureau incarné) : une seule heure, « ↻ Passer maintenant », rangé au quotidien', () => {
-  run(`DATA.crons=[{wf:'cafe1111-0000',name:'Le Bureau · failles Composer',schedule:'0 9 * * 1-4',loc:true}];T=${JAN};
-    RELAUNCH=[{wf:'cafe1111-0000',name:'Le Bureau · failles Composer',trigger:'cron',bureau:'cve',params:''}];
-    var HK={key:'hk',name:'Hank',role:'Failles Composer',wf:['cafe1111'],runs:[],_st:{st:'idle'}}, S2={kids:[],appendChild(x){this.kids.push(x);}};
+  run(`DATA.crons=[{wf:'cafe1111-0000',name:'Le Bureau · failles de sécurité',schedule:'0 9 * * 1-4',loc:true}];T=${JAN};
+    RELAUNCH=[{wf:'cafe1111-0000',name:'Le Bureau · failles de sécurité',trigger:'cron',bureau:'cve',params:''}];
+    var HK={key:'hk',name:'Hank',role:'Failles de sécurité',wf:['cafe1111'],runs:[],_st:{st:'idle'}}, S2={kids:[],appendChild(x){this.kids.push(x);}};
     const mk=document.createElement;document.createElement=t=>{const e=mk(t);e.style.setProperty=()=>{};e.querySelector=()=>null;return e;};
     programmeBlock(S2,HK);famBlock(S2,HK);`);
   const out = J(`(() => { const all = []; const walk = n => { if (!n) return; all.push(n); (n.kids || []).forEach(walk); }; S2.kids.forEach(walk);

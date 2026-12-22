@@ -95,8 +95,11 @@
   {
    "key": "hank",
    "name": "Hank",
-   "role": "Failles Composer",
-   "model": "cve",
+   "role": "Failles de sécurité",
+   "model": [
+    "cve",
+    "cve_repo"
+   ],
    "icon": "🛡️"
   },
   {

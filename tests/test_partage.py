@@ -160,7 +160,7 @@ class PartageTest(unittest.TestCase):
         self.assertEqual(c, {"fastly": CFG["fastly"]})
         self.assertEqual(partage.regle_de("mep"), partage.GARDE)
 
-    def test_failles_composer_sans_les_autres_reglages(self):
+    def test_failles_de_securite_sans_les_autres_reglages(self):
         cfg = {**CFG, "cve": {"repo": "dunder-mifflin/site", "labels": ["CVE"]}}
         c = configs(partage.partage(export(cfg), partage.regle_de("cve"))[0])[0]
         self.assertEqual(c, {"cve": cfg["cve"], "github": {"repo": "dunder-mifflin/site"}, "rhythm": {"timezone": "Europe/Paris"},
@@ -253,6 +253,15 @@ class AllegementTest(unittest.TestCase):
         self.assertEqual(partage.relances("env"), {"refresh"})
         self.assertEqual(partage.relances("deploy"), {"refresh"})
         self.assertEqual(partage.relances("mep"), set())
+        self.assertEqual(partage.relances("cve"), {"refresh"})  # chez cve_repo, le modèle qu'il lance
+
+    def test_etape_de_relance_retiree_du_workflow_embarque(self):
+        """cve ne fait que lancer cve_repo, que Kronn embarque dans l'export : sa relance du Bureau part aussi."""
+        stop = [{"contains": "OK", "action": {"type": "Stop"}}]
+        src = {"kind": "kronn.workflow", "workflow": {"steps": [{"name": "lance_api"}]},
+               "referenced_workflows": [{"steps": [{"name": "fin"}, {"name": "refresh", "on_result": stop}, {"name": "rien"}]}]}
+        out, _ = partage.partage(src, sans={"refresh"})
+        self.assertEqual([(s["name"], s.get("on_result")) for s in out["referenced_workflows"][0]["steps"]], [("fin", stop), ("rien", None)])
 
 
 if __name__ == "__main__":

@@ -633,9 +633,9 @@ SHOTS = {
                       "{name:'gate',label:'Validation',options:[{value:'oui',label:'Oui, je relis'},{value:'non',label:'Non, poster directement'}],default:'oui'}]}];"
                       "needTeleport=true;setTimeout(()=>select('phyllis'),600);", "#side"),
     # cron du Bureau incarné par un agent : son programme à l'heure du bureau et « ↻ Passer maintenant » (55-actions.js)
-    "fiche-hank": (1400, 1200, AT(11) + "ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.name=a.baseName='Hank';a.sprite='hank';a.wf=['cafe1111'];a.runs=[];a.role='Failles Composer';}"
-                   "RELAUNCH=[...RELAUNCH,{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles Composer',bureau:'cve',params:''}];"
-                   "DATA.crons=[...(DATA.crons||[]),{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles Composer',schedule:'0 9 * * 1-4',loc:true}];"
+    "fiche-hank": (1400, 1200, AT(11) + "ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.name=a.baseName='Hank';a.sprite='hank';a.wf=['cafe1111'];a.runs=[];a.role='Failles de sécurité';}"
+                   "RELAUNCH=[...RELAUNCH,{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles de sécurité',bureau:'cve',params:''}];"
+                   "DATA.crons=[...(DATA.crons||[]),{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles de sécurité',schedule:'0 9 * * 1-4',loc:true}];"
                    "COLLAPSED['fiche:programme']=false;setTimeout(()=>select('angela'),600);", "#side"),
 }
 # captures qui ne visent aucun personnage de la démo : valables avec n'importe quelle équipe (--team)

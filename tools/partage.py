@@ -5,7 +5,7 @@
   python3 tools/partage.py ai_time <fichier.json>   # estimer le temps gagné par l'IA, seul
   python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une PR hors prod ; de même env, estimate
   python3 tools/partage.py fastly_purge <fichier.json>
-  python3 tools/partage.py cve <fichier.json>       # les failles Composer (cron) : une gate, un ticket, une PR
+  python3 tools/partage.py cve <fichier.json>       # les failles de sécurité (cron) et le relevé d'un dépôt : une gate, un ticket, une PR
 
 Kronn sait exporter un workflow avec ceux qu'il lance (GET /workflows/<id>/export), mais chaque script rendu porte
 toute la config de l'installation (roster, comptes de courrier, chemins du poste, ids) : tel quel, le fichier ne se
@@ -145,12 +145,13 @@ def _cles(v, regle, chemin=""):
     return [k for key, x in v.items() for k in ([f"{chemin}{key}"] if key not in regle else _cles(x, regle[key], f"{chemin}{key}."))]
 
 
+EMBARQUES = {"cve": "cve_repo"}  # un cron qui ne fait que lancer un autre modèle, embarqué : c'est lui qui a les étapes
 RELANCE = "@@script:workflows/refresh.py@@"  # dans un modèle : l'étape qui ne fait que relancer un cron du Bureau
 
 
 def relances(key):
     """Les étapes du modèle `key` qui ne font que relancer un cron du Bureau (leur script est refresh.py)."""
-    tpl = json.loads(Path(templates.TPL_DIR, f"{key}.json").read_text(encoding="utf-8"))
+    tpl = json.loads(Path(templates.TPL_DIR, f"{EMBARQUES.get(key, key)}.json").read_text(encoding="utf-8"))
     return {s["name"] for s in tpl["definition"]["steps"] if RELANCE in (s.get("exec_args") or [])}
 
 
@@ -237,21 +238,23 @@ def partage(export, regle=GARDE, sans=()):
             return {k: marche(x) for k, x in v.items()}
         return v
     out = marche(export)
-    w = out.get("workflow") or {}
-    reste = [s for s in w.get("steps") or [] if s.get("name") not in sans]
-    cite = json.dumps(reste, ensure_ascii=False)
-    for nom in sans:  # une étape qu'une autre lit ou vise ne se retire pas sans casser le run
-        assert f"steps.{nom}." not in cite and f'"step_name": "{nom}"' not in cite, f"{nom} : étape lue ou visée par une autre"
-    if sans:
-        lance = lambda steps: {s.get("exec_command") for s in steps if s.get("exec_command")}  # noqa: E731
-        plus = lance(w.get("steps") or []) - lance(reste)  # un programme que seule une étape retirée lançait
-        if isinstance(w.get("exec_allowlist"), list):
-            w["exec_allowlist"] = [x for x in w["exec_allowlist"] if x not in plus]
-        for avant, s in zip(w.get("steps") or [], (w.get("steps") or [])[1:]):  # son arrêt (« OK » : Stop) passe à l'étape
-            if s.get("name") in sans and s.get("on_result") and avant in reste:  # d'avant, sinon le run irait plus loin
-                assert not avant.get("on_result"), f"{avant['name']} : a déjà un branchement, celui de {s['name']} serait perdu"
-                avant["on_result"] = s["on_result"]
-        w["steps"] = reste
+    # le workflow, ou celui qu'il embarque quand les étapes de relance sont chez lui (EMBARQUES)
+    for w in [out.get("workflow") or {}] + list(out.get("referenced_workflows") or []):
+        ici = [s["name"] for s in w.get("steps") or [] if s.get("name") in sans]
+        reste = [s for s in w.get("steps") or [] if s.get("name") not in ici]
+        cite = json.dumps(reste, ensure_ascii=False)
+        for nom in ici:  # une étape qu'une autre lit ou vise ne se retire pas sans casser le run
+            assert f"steps.{nom}." not in cite and f'"step_name": "{nom}"' not in cite, f"{nom} : étape lue ou visée par une autre"
+        if ici:
+            lance = lambda steps: {s.get("exec_command") for s in steps if s.get("exec_command")}  # noqa: E731
+            plus = lance(w.get("steps") or []) - lance(reste)  # un programme que seule une étape retirée lançait
+            if isinstance(w.get("exec_allowlist"), list):
+                w["exec_allowlist"] = [x for x in w["exec_allowlist"] if x not in plus]
+            for avant, s in zip(w.get("steps") or [], (w.get("steps") or [])[1:]):  # son arrêt (« OK » : Stop) passe à l'étape
+                if s.get("name") in ici and s.get("on_result") and avant in reste:  # d'avant, sinon le run irait plus loin
+                    assert not avant.get("on_result"), f"{avant['name']} : a déjà un branchement, celui de {s['name']} serait perdu"
+                    avant["on_result"] = s["on_result"]
+            w["steps"] = reste
     for w in [out.get("workflow") or {}] + list(out.get("referenced_workflows") or []):
         w["project_id"] = None  # le projet de l'installation : l'import rattache le workflow au projet choisi
     return out, origines
