@@ -13,7 +13,9 @@ validation (modèles cve, le cron, et cve_repo, un run par dépôt).
 Un run de cve_repo = un relevé d'un dépôt : toutes ses failles du matin dans UN ticket et UNE PR, à SA gate ; un dépôt qui
 attend ta validation ne bloque pas les autres. Workflow partagé (plusieurs personnes ont le cron) : un avis déjà cité dans
 le corps d'une PR ouverte du dépôt est déjà pris. Tous pris : le run s'arrête en succès, au relevé comme juste après ta gate
-(elle peut attendre des heures) ; une partie : seuls les autres sont traités.
+(elle peut attendre des heures) ; une partie : seuls les autres sont traités, sauf si
+le job est un check requis (bloquant) : deux PR partielles se bloqueraient, une seule corrige alors tout et remplace l'autre.
+Le lock de la base a changé pendant l'attente (correctif mergé) : échec, à relancer.
 
 Le cron tourne à cve.heure, heure du bureau (fuseau posé sur le déclencheur), du lundi au jeudi (pas le vendredi, veille de
 week-end). Le code 3 mène à l'étape rien (exit 0) : un matin sans faille finit en succès, pas en échec.
@@ -176,6 +178,8 @@ def docker():
 def composer(app, version, *args, ok=False):
     """Composer dans Docker sur le dossier du dépôt (composer.json et .lock) : ton uid (fichiers à toi), sans plugins."""
     return run(docker(), "run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "COMPOSER_HOME=/tmp/composer",
+               # sans elle, un seul paquet sans version saine fait refuser toute la mise à jour ; le second audit juge le résultat
+               "-e", "COMPOSER_NO_SECURITY_BLOCKING=1",
                "-v", f"{app}:/app", "-w", "/app", f"composer:{version}", *args, "--no-plugins", "--no-interaction",
                ok=ok, code=4)
 
@@ -328,13 +332,19 @@ def noms_avis(avis):
     return ", ".join(f"{p} ({', '.join(gid(x) for x in xs)})" for p, xs in sorted(avis.items()))
 
 
-def autres_pr(e):
-    """« #5 (crate-b) » : les paquets laissés à une autre PR ouverte ; "" sans."""
+def autres_pr(e, cle="pris"):
+    """« #5 (crate-b) » : les paquets laissés à une autre PR ouverte, ou repris d'elle (cle « remplace ») ; "" sans."""
     par = {}
-    for p, ns in sorted((e.get("pris") or {}).items()):
+    for p, ns in sorted((e.get(cle) or {}).items()):
         for n in ns:
             par.setdefault(n, []).append(p)
     return ", ".join(f"#{n} ({', '.join(ps)})" for n, ps in sorted(par.items()))
+
+
+def remplace_dit(e):
+    """Job requis : deux PR partielles resteraient rouges toutes les deux, celle-ci corrige donc tout ; "" sans objet."""
+    a = autres_pr(e, "remplace")
+    return f"Reprend aussi ce que corrige déjà {a} : le job est requis, deux PR partielles se bloqueraient. L'autre PR est à fermer." if a else ""
 
 
 def job_dit(r):
@@ -408,6 +418,7 @@ def description(e):
     out += [f"|{p}|[{i}|{lien}]|{s}|{v.replace('|', ' ou ')}|{d}|" if lien else f"|{p}|{i}|{s}|{v.replace('|', ' ou ')}|{d}|" for p, i, s, _, lien, v, d in av]
     out += ["", "*Pour qui :* les utilisateurs en production (correctif de sécurité en production) et l'équipe de développement (CI de nouveau lisible).",
             "", f"*Périmètre :* inclus la mise à jour des paquets ci-dessous dans {lock} / hors périmètre toute autre dépendance.",
+            *([f"* {remplace_dit(e)}"] if remplace_dit(e) else []),
             *([f"* Laissé à une autre PR ouverte : {autres}. Le job « {job} » ne sera vert qu'une fois les deux PR mergées."] if autres else []),
             *([f"* Sans version corrigée compatible, à traiter à part : {noms_avis(restants)}. Le job « {job} » reste rouge d'ici là."] if restants else []),
             "", "*Questions ouvertes :* aucune.", "",
@@ -453,6 +464,8 @@ def corps_pr(e, cle):
            f"Cette PR corrige {len(av)} avis (le plus grave {pire}) : {liens}.", "",
            f"- Mise à jour ciblée du `{o['lock']}` : {len(e['ecarts'])} paquet(s), rien d'autre."]
     out += [f"- `{n}` {a or '∅'} → {b or '∅'}{' (tiré par la mise à jour)' if n not in e['avis'] else ''}" for n, a, b in e["ecarts"]]
+    if remplace_dit(e):
+        out.append(f"- ⚠️ {remplace_dit(e)}")
     if autres:
         out.append(f"- ⚠️ Laissé à une autre PR ouverte : {autres}. « {r['job']} » ne sera vert qu'une fois les deux PR mergées.")
     if restants:
@@ -508,15 +521,18 @@ def deja_pris(avis, prs):
     citent au moins un : [{number, title, url, login}]."""
     pris, citent = {}, {}
     for pr in prs:
-        # la part des avis que cette PR dit ne pas corriger ne compte pas
-        corps = deplie(re.sub(re.escape(RESTE[0]) + r".*?" + re.escape(RESTE[1]), "", pr.get("body") or "", flags=re.S))
+        # la part que cette PR dit ne pas corriger ne compte pas, paquet par paquet : un CVE peut en toucher deux, dont un corrigé
+        bloc = re.escape(RESTE[0]) + r".*?" + re.escape(RESTE[1])
+        reste = {(p, i) for b in re.findall(bloc, pr.get("body") or "", flags=re.S)
+                 for p, l in re.findall(r"([\w./-]+) \(([^)]*)\)", b) for i in l.split(", ")}
+        corps = deplie(re.sub(bloc, "", pr.get("body") or "", flags=re.S))
         cites = {gid(x) for xs in avis.values() for x in xs if any(re.search(re.escape(i) + r"(?!\w)", corps) for i in ids(x))}
         if not cites:
             continue
         citent[pr["number"]] = {"number": pr["number"], "title": pr.get("title") or "", "url": pr.get("url") or "",
                                 "login": (pr.get("author") or {}).get("login") or ""}
         for p, xs in avis.items():
-            if xs and all(gid(x) in cites for x in xs):
+            if xs and all(gid(x) in cites and (p, gid(x)) not in reste for x in xs):
                 pris.setdefault(p, []).append(pr["number"])
     return pris, list(citent.values())
 
@@ -560,10 +576,13 @@ def cmd_releve(run_id, repo):
     if set(pris) == set(avis):
         retire_copie(src, copie, d)
         fail(3, f"Déjà pris : {qui(citent)} corrige les {sum(len(x) for x in avis.values())} avis {o['nom']} de ce matin sur {r['repo']}.")
-    avis = {p: xs for p, xs in avis.items() if p not in pris}  # les paquets déjà pris restent à leur PR
+    remplace = {}
+    if r["bloquant"]:  # job requis : une PR partielle ne passerait jamais, celle-ci corrige tout et remplace l'autre
+        pris, remplace = {}, pris
+    avis = {p: xs for p, xs in avis.items() if p not in pris}  # sinon, les paquets déjà pris restent à leur PR
     e = {"run": run_id, "repo": r["repo"], "outil": r["outil"], "base": r["base"], "dossier": r["dossier"], "composer": r["composer"],
          "clone": src, "copie": copie, "sha": sha, "prs_lues": prs is not None, "date": local.strftime("%Y-%m-%d"), "avis": avis, "hash_change": False, "api_change": [],
-         "ouvertes": citent, "pris": pris}
+         "ouvertes": citent, "pris": pris, "remplace": remplace}
     avant = lock_lu(app, r["outil"])
     met_a_jour(app, e)
     apres = lock_lu(app, r["outil"])
@@ -617,6 +636,10 @@ def carte_gate(e, r):
     if figes:
         alertes.append(f"⚠ Version inchangée pour {', '.join(figes)} : une contrainte de {manifeste(e)} la bloque.")
     alertes += alertes_lock(e)
+    if restants and r["bloquant"]:
+        alertes.append(f"⚠ « {r['job']} » est un check requis : cette PR ne pourra pas être mergée tant que ces avis restent.")
+    if remplace_dit(e):
+        alertes.append(f"⚠ {remplace_dit(e)}")
     for p, ns in sorted((e.get("pris") or {}).items()):
         alertes.append(f"⚠ {p} : déjà corrigé par " + ", ".join(f"#{n}" for n in ns) + ", laissé de côté.")
     for x in e["ouvertes"]:
@@ -708,6 +731,11 @@ def cmd_doublon(run_id):
         e["deja"] = msg  # l'étape rien l'affiche à la place de la carte de la gate ; le dossier part au ménage
         garde(run_id, e)
         fail(3, msg)
+    # un correctif mergé pendant l'attente n'est plus dans les PR ouvertes : le lock de la base, lui, a changé
+    run("git", "fetch", "origin", e["base"], cwd=e["clone"])
+    lock = lambda ref: run("git", "rev-parse", f"{ref}:{lock_de(e)}", cwd=e["clone"]).stdout.strip()  # noqa: E731
+    if lock("FETCH_HEAD") != lock(e["sha"]):
+        fail(5, f"{lock_de(e)} a changé sur {e['base']} depuis le relevé (correctif déjà mergé ?) : ni ticket ni PR créés. Relance le workflow pour un relevé à jour.")
     print("Aucune PR ouverte ne corrige déjà ces avis" + (f" (cités en partie par {qui(citent)})." if citent else "."))
 
 
