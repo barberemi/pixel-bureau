@@ -34,12 +34,15 @@ vaut alors pour tous. Sans repos : un seul dépôt, décrit à la racine.
    "epic": "Maintenance {annee}" (résumé exact de l'épic parent de l'année, cherché dans Jira ; vide : sans parent),
    "priorite": "" (vide : celle par défaut de Jira), "champs": {} (autres champs de création, tels quels),
    "titre_pr": "fix(CVE):{cle} bump {paquets}", "pr_labels": ["ci-test", "skip-auto-review"] (labels du dépôt GitHub),
-   "job": "Composer audit" (le nom du job CI qui bloque, cité dans le ticket et la PR ; cargo : « Cargo audit »),
+   "label_ci": "ci-test" (celui de pr_labels qui lance la CI : posé en dernier, un label posé après relancerait une CI vide),
+   "job": "Composer audit" (le nom du job CI d'audit, cité dans le ticket et la PR ; cargo : « Cargo audit »),
+   "bloquant": true (ce job est un check requis : il empêche le merge ; false : il est rouge, sans empêcher le merge),
    "env": "l'env de branche" (où se fait la recette), "parcours": "les pages principales du site" (ce qu'on y vérifie),
    "appareils": "un navigateur desktop",
    "verifs": [] (commandes de la CI citées dans la validation de la PR, ex. ["make test"])}]}
 Codes de sortie (signaux exit_N de Kronn) : 2 réglage absent, 3 rien à faire (aucun avis, ou tous déjà pris),
-4 outil d'audit en échec (Docker, Composer, cargo), 5 git ou gh en échec.
+4 outil d'audit en échec (Docker, Composer, cargo), 5 git ou gh en échec, ou relevé introuvable après ta gate, 6 des avis
+qu'aucune mise à jour compatible ne corrige : à traiter à la main, ni ticket ni PR proposés. Seul le 3 finit en succès.
 """
 import datetime, json, os, re, shutil, subprocess, sys, time
 from zoneinfo import ZoneInfo
@@ -47,7 +50,7 @@ from _cfg import CFG
 from _gate import carte
 
 HOME = os.path.expanduser("~/.cache/pixel-bureau/cve")
-GARDE_JOURS = 3  # copies de travail des runs plus anciens retirées au relevé (gate rejetée, run coupé)
+GARDE_JOURS = 30  # relevés plus anciens effacés (gate rejetée, run coupé) ; un relevé en attente ne garde que son état et son lock
 GRAVE = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 # Kronn lance les scripts avec un PATH parfois vide : Docker est cherché aussi à ses places habituelles
 DOCKERS = ("/usr/local/bin/docker", "/opt/homebrew/bin/docker", "/Applications/Docker.app/Contents/Resources/bin/docker")
@@ -87,6 +90,8 @@ def reglage(repo):
     r.setdefault("epic", "")
     r.setdefault("titre_pr", "fix(CVE):{cle} bump {paquets}")
     r.setdefault("pr_labels", ["ci-test", "skip-auto-review"])
+    r.setdefault("label_ci", "ci-test")
+    r.setdefault("bloquant", True)
     r.setdefault("job", OUTILS[r["outil"]]["job"])
     r.setdefault("env", "l'env de branche")
     r.setdefault("parcours", "les pages principales du site")
@@ -128,7 +133,7 @@ def lit(run_id):
         with open(os.path.join(dossier(run_id), "etat.json"), encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
-        fail(3, f"Run {run_id} : aucun relevé trouvé, relance le workflow depuis le début.")
+        fail(5, f"Run {run_id} : relevé introuvable, rien n'est créé. Relance le workflow depuis le début.")  # jamais 3 : un succès
 
 
 def garde(run_id, e):
@@ -147,7 +152,7 @@ def clone(repo):
 
 
 def menage(src, garde_run):
-    """Les copies des runs de plus de GARDE_JOURS jours : gate rejetée ou run coupé, rien ne les retire sinon."""
+    """Les relevés de plus de GARDE_JOURS jours : gate rejetée ou run coupé, rien ne les retire sinon."""
     limite = time.time() - GARDE_JOURS * 86400
     for nom in os.listdir(HOME) if os.path.isdir(HOME) else []:
         p = os.path.join(HOME, nom)
@@ -269,7 +274,7 @@ def versions(texte, nom):
 
 
 def lock_lu(app, nom):
-    with open(os.path.join(app, OUTILS[nom]["lock"]), encoding="utf-8") as f:
+    with open(os.path.join(app, OUTILS[nom]["lock"]), encoding="utf-8", newline="") as f:
         return f.read()
 
 
@@ -307,12 +312,41 @@ def cibles(e):
     return out
 
 
+def bumps(e):
+    """Les paquets visés dont la version change : une version bloquée ne s'annonce pas dans un titre."""
+    return [c for c in cibles(e) if c[1] != c[2]] or cibles(e)
+
+
+def corriges(e):
+    """{paquet: [avis]} des avis que la mise à jour corrige (absents du second audit)."""
+    reste = {(p, gid(x)) for p, xs in e["restants"].items() for x in xs}
+    out = {p: [x for x in xs if (p, gid(x)) not in reste] for p, xs in e["avis"].items()}
+    return {p: xs for p, xs in out.items() if xs}
+
+
+def noms_avis(avis):
+    return ", ".join(f"{p} ({', '.join(gid(x) for x in xs)})" for p, xs in sorted(avis.items()))
+
+
+def autres_pr(e):
+    """« #5 (crate-b) » : les paquets laissés à une autre PR ouverte ; "" sans."""
+    par = {}
+    for p, ns in sorted((e.get("pris") or {}).items()):
+        for n in ns:
+            par.setdefault(n, []).append(p)
+    return ", ".join(f"#{n} ({', '.join(ps)})" for n, ps in sorted(par.items()))
+
+
+def job_dit(r):
+    return f"le job « {r['job']} » " + ("bloque toutes les PR" if r["bloquant"] else "est rouge, sans empêcher le merge")
+
+
 def versions_avant(e):
     return e.get("versions_avant") or {}
 
 
 def liste_bumps(e, n=2):
-    c = cibles(e)
+    c = bumps(e)
     if len(c) > n:
         return f"{len(c)} packages"
     return ", ".join(f"{p} to {b}" for p, _, b in c)
@@ -323,7 +357,7 @@ def n_avis(e):
 
 
 def titre_ticket(e):
-    c = cibles(e)
+    c = bumps(e)
     quoi = f"Update {c[0][0]} to {c[0][2]}" if len(c) == 1 else f"Update {len(c)} packages ({', '.join(p for p, _, _ in c)})"
     s = f"[CVE] {projet(e)} {outil(e)['nom']} – {quoi}"
     if len(s) > 250:  # 255 au plus dans Jira
@@ -336,15 +370,15 @@ def titre_pr(e, cle):
 
 
 def branche(e, cle):
-    c = cibles(e)
+    c = bumps(e)
     if len(c) == 1:
         return f"fix/{cle}-bump-" + re.sub(r"[^\w.-]+", "-", f"{c[0][0].split('/')[-1]}-{c[0][2]}")
     return f"fix/{cle}-{outil(e)['nom'].lower()}-cve-{e['date']}"
 
 
-def lignes_avis(e):
+def lignes_avis(e, avis=None):
     out = []
-    for p, xs in sorted(e["avis"].items()):
+    for p, xs in sorted((e["avis"] if avis is None else avis).items()):
         for x in xs:
             out.append((p, gid(x), str(x.get("severity") or "non notée"), x.get("title") or "", x.get("link") or "", x.get("affectedVersions") or "",
                         str(x.get("reportedAt") or "")[:16].replace("T", " ")))
@@ -362,20 +396,24 @@ def avec(e):
 
 def description(e):
     """Le corps du ticket, au modèle de l'équipe, en wiki markup (l'API REST v2 de Jira)."""
-    av, r, o = lignes_avis(e), reglage(e["repo"]), outil(e)
-    job, lock = r["job"], lock_de(e)
-    paquets = ", ".join(p for p, _, _ in cibles(e))
+    av, r, o = lignes_avis(e, corriges(e)), reglage(e["repo"]), outil(e)
+    job, lock, autres, restants = r["job"], lock_de(e), autres_pr(e), e["restants"]
+    paquets = ", ".join(p for p, _, _ in bumps(e))
+    seul = not autres and not restants  # la PR du ticket suffit à remettre l'audit au vert
     out = ["h2. Besoin", "",
-           f"Corriger les failles de sécurité {o['nom']} de {projet(e)} relevées le {jour(e['date'])} ({paquets}) et remettre au vert le job CI « {job} ».",
+           f"Corriger les failles de sécurité {o['nom']} de {projet(e)} relevées le {jour(e['date'])} ({paquets})" + (f" et remettre au vert le job CI « {job} »." if seul else "."),
            "",
-           f"*Pourquoi :* {o['audit']} signale {len(av)} avis sur {e['base']} : le job « {job} » bloque toutes les PR.",
+           f"*Pourquoi :* {o['audit']} signale {'ces ' if not seul else ''}{len(av)} avis sur {e['base']} : {job_dit(r)}.",
            "", "||Paquet||Avis||Sévérité||Versions touchées||Publié (UTC)||"]
     out += [f"|{p}|[{i}|{lien}]|{s}|{v.replace('|', ' ou ')}|{d}|" if lien else f"|{p}|{i}|{s}|{v.replace('|', ' ou ')}|{d}|" for p, i, s, _, lien, v, d in av]
     out += ["", "*Pour qui :* les utilisateurs en production (correctif de sécurité en production) et l'équipe de développement (CI de nouveau lisible).",
             "", f"*Périmètre :* inclus la mise à jour des paquets ci-dessous dans {lock} / hors périmètre toute autre dépendance.",
+            *([f"* Laissé à une autre PR ouverte : {autres}. Le job « {job} » ne sera vert qu'une fois les deux PR mergées."] if autres else []),
+            *([f"* Sans version corrigée compatible, à traiter à part : {noms_avis(restants)}. Le job « {job} » reste rouge d'ici là."] if restants else []),
             "", "*Questions ouvertes :* aucune.", "",
             "h2. Critères d'acceptation", "",
-            f"* Étant donné la PR du ticket, quand la CI tourne, alors le job « {job} » est vert : {o['audit']} ne signale plus aucun avis.",
+            f"* Étant donné la PR du ticket, quand la CI tourne, alors "
+            + (f"le job « {job} » est vert : {o['audit']} ne signale plus aucun avis." if seul else f"{o['audit']} ne signale plus aucun des avis du tableau ci-dessus."),
             f"* Les paquets du tableau « Comment faire » sont aux versions indiquées dans {lock} ; aucun autre paquet du lock ne change.",
             f"* Étant donné {r['env']}, quand on vérifie {r['parcours']}, alors tout répond comme avant.",
             "", "h2. Mises à jour Squash", "",
@@ -384,7 +422,7 @@ def description(e):
             "h2. Comment faire", "",
             f"* Approche retenue : {commande(e)}{avec(e)}. "
             f"Simulé le {jour(e['date'])} : {len(e['ecarts'])} paquet(s) change(nt), {o['audit']} "
-            + ("sans avis." if not e["restants"] else f"signale encore {sum(len(x) for x in e['restants'].values())} avis."),
+            + ("sans avis." if seul else "sans aucun des avis de ce ticket."),
             "", "||Paquet||Avant||Après||"]
     out += [f"|{n}{tire_par(e, n)}|{a or '-'}|{b or '-'}|" for n, a, b in e["ecarts"]]
     out += ["", "h2. Comment tester", "",
@@ -400,45 +438,57 @@ def description(e):
     return "\n".join(out)
 
 
+RESTE = ("<!-- avis-restants -->", "<!-- /avis-restants -->")  # entre les deux : cités, pas corrigés (deja_pris les ignore)
+
+
 def corps_pr(e, cle):
     site = ((CFG.get("jira") or {}).get("site") or "").rstrip("/")
     t = f"[{cle}]({site}/browse/{cle})" if site else cle
-    av, r, o = lignes_avis(e), reglage(e["repo"]), outil(e)
+    av, r, o = lignes_avis(e, corriges(e)), reglage(e["repo"]), outil(e)
+    autres, restants = autres_pr(e), e["restants"]
     liens = ", ".join(f"[{i}]({lien})" if lien else i for _, i, _, _, lien, _, _ in av)
     pire = av[0][2] if av else "?"
     out = ["## De quoi on parle ?",
-           f"Du ticket {t}, qui concerne la porte CI « {r['job']} » : `{o['audit']}` échoue sur {e['base']} "
-           f"({len(av)} avis, le plus grave {pire} : {liens}) et bloque toutes les PR.", "",
+           f"Du ticket {t}, qui concerne le job CI « {r['job']} » : `{o['audit']}` échoue sur {e['base']}, {job_dit(r)}. "
+           f"Cette PR corrige {len(av)} avis (le plus grave {pire}) : {liens}.", "",
            f"- Mise à jour ciblée du `{o['lock']}` : {len(e['ecarts'])} paquet(s), rien d'autre."]
     out += [f"- `{n}` {a or '∅'} → {b or '∅'}{' (tiré par la mise à jour)' if n not in e['avis'] else ''}" for n, a, b in e["ecarts"]]
-    out += ["- Point à vérifier : aucune autre entrée du lock ne bouge" + (" (`content-hash` et `plugin-api-version` intacts)." if o["nom"] == "Composer" else "."), "",
+    if autres:
+        out.append(f"- ⚠️ Laissé à une autre PR ouverte : {autres}. « {r['job']} » ne sera vert qu'une fois les deux PR mergées.")
+    if restants:
+        out += [RESTE[0], f"- ⚠️ Pas corrigé ici, faute de version compatible : {noms_avis(restants)}. « {r['job']} » reste rouge.", RESTE[1]]
+    out += [f"- {x}" for x in alertes_lock(e)]
+    intact = " (`content-hash` et `plugin-api-version` intacts)" if o["nom"] == "Composer" and not alertes_lock(e) else ""
+    seul = not autres and not restants
+    out += [f"- Point à vérifier : aucune autre entrée du lock ne bouge{intact}.", "",
             "## Comment j'ai réglé le problème ?",
             f"- [x] `{commande(e)}`{avec(e)}.",
             f"- [x] Aucun test ajouté : pas de code applicatif touché ; les suites existantes et `{o['audit']}` font foi.", "",
             "## Ce que le ticket demandait, et où ça atterrit",
             f"| Exigence ({cle}) | Statut |", "| --- | --- |",
-            f"| ac-1 : job « {r['job']} » vert, `{o['audit']}` sans avis | "
-            + (f"✅ `{o['audit']}` local ; CI à confirmer |" if not e["restants"] else "⚠️ des avis restent, voir plus bas |"),
+            (f"| ac-1 : job « {r['job']} » vert, `{o['audit']}` sans avis | ✅ `{o['audit']}` local ; CI à confirmer |" if seul else
+             f"| ac-1 : `{o['audit']}` sans aucun des avis du ticket | ✅ en local ; le job reste rouge, voir plus haut |"),
             f"| ac-2 : versions cibles, aucun autre paquet ne change | ✅ `{lock_de(e)}` |",
             f"| ac-3 : {r['parcours']}, comme avant sur {r['env']} | 🔁 recette à faire |", "",
-            "## Comment on teste ?", f"1. Le check « {r['job']} » passe au vert.", "2. Les autres jobs de la CI restent verts.", "",
+            "## Comment on teste ?",
+            f"1. Le check « {r['job']} » passe au vert." if seul else f"1. Le check « {r['job']} » ne signale plus les avis de cette PR.",
+            "2. Les autres jobs de la CI restent verts.", "",
             "## Validation",
-            f"- [x] `{o['audit']}` : " + ("aucun avis" if not e["restants"]
-                                                  else "des avis restent : " + ", ".join(sorted(e["restants"]))),
-            "- [x] Diff du lock relu : seuls les paquets listés changent."]
+            f"- [x] `{o['audit']}` en local : " + ("aucun avis." if seul else "plus aucun des avis de cette PR."),
+            "- [ ] Diff du lock à relire : seuls les paquets listés changent."]
     if r["verifs"]:
         out.append("- [ ] " + " · ".join(f"`{v}`" for v in r["verifs"]) + " → en CI"
-                   + (f" (label `{r['pr_labels'][0]}`)." if r["pr_labels"] else "."))
+                   + (f" (label `{r['label_ci']}`)." if r["label_ci"] in r["pr_labels"] else "."))
     return "\n".join(out) + "\n"
 
 
 def prs_ouvertes(repo):
-    """Les PR ouvertes du dépôt, avec leur corps (les avis qu'elles corrigent y sont cités) ; [] si gh échoue."""
+    """Les PR ouvertes du dépôt, avec leur corps (les avis qu'elles corrigent y sont cités) ; None si gh échoue : à dire."""
     r = run("gh", "pr", "list", "-R", repo, "--state", "open", "--limit", "300", "--json", "number,title,url,body,author", ok=True)
     try:
-        return json.loads(r.stdout or "[]")
+        return None if r.returncode else json.loads(r.stdout or "[]")
     except ValueError:
-        return []
+        return None
 
 
 def ids(avis):
@@ -458,7 +508,8 @@ def deja_pris(avis, prs):
     citent au moins un : [{number, title, url, login}]."""
     pris, citent = {}, {}
     for pr in prs:
-        corps = deplie(pr.get("body") or "")
+        # la part des avis que cette PR dit ne pas corriger ne compte pas
+        corps = deplie(re.sub(re.escape(RESTE[0]) + r".*?" + re.escape(RESTE[1]), "", pr.get("body") or "", flags=re.S))
         cites = {gid(x) for xs in avis.values() for x in xs if any(re.search(re.escape(i) + r"(?!\w)", corps) for i in ids(x))}
         if not cites:
             continue
@@ -474,8 +525,15 @@ def qui(prs):
     return ", ".join(f"#{x['number']}" + (f" (@{x['login']})" if x.get("login") else "") for x in prs)
 
 
-def retire_copie(src, copie, d):
+def libere(src, copie):
+    """La copie de travail retirée, le relevé (état et lock) gardé."""
     run("git", "worktree", "remove", "--force", copie, cwd=src, ok=True)
+    shutil.rmtree(copie, ignore_errors=True)
+    run("git", "worktree", "prune", cwd=src, ok=True)
+
+
+def retire_copie(src, copie, d):
+    libere(src, copie)
     shutil.rmtree(d, ignore_errors=True)
 
 
@@ -486,12 +544,10 @@ def cmd_releve(run_id, repo):
     os.makedirs(HOME, exist_ok=True)
     menage(src, run_id)
     d = dossier(run_id)
-    copie, temp = os.path.join(d, "copie"), f"cve/{os.path.basename(d)}"
-    if os.path.isdir(copie):
-        run("git", "worktree", "remove", "--force", copie, cwd=src, ok=True)
-        shutil.rmtree(copie, ignore_errors=True)
-    run("git", "worktree", "prune", cwd=src)
-    run("git", "worktree", "add", "-f", "-B", temp, copie, f"origin/{r['base']}", cwd=src)
+    copie = os.path.join(d, "copie")
+    libere(src, copie)
+    sha = run("git", "rev-parse", f"origin/{r['base']}", cwd=src).stdout.strip()
+    run("git", "worktree", "add", "-f", "--detach", copie, sha, cwd=src)
     app = os.path.join(copie, r["dossier"])
     if not os.path.exists(os.path.join(app, o["lock"])):
         fail(2, f"Pas de {o['lock']} dans {r['dossier']}/ de {r['repo']} : réglage dossier du dépôt ?")
@@ -499,25 +555,54 @@ def cmd_releve(run_id, repo):
     if not avis:
         retire_copie(src, copie, d)
         fail(3, f"Aucun avis {o['nom']} sur {r['repo']} ({r['base']} à jour, {local:%d/%m %H:%M}) : rien à corriger.")
-    pris, citent = deja_pris(avis, prs_ouvertes(r["repo"]))
+    prs = prs_ouvertes(r["repo"])
+    pris, citent = deja_pris(avis, prs or [])
     if set(pris) == set(avis):
         retire_copie(src, copie, d)
         fail(3, f"Déjà pris : {qui(citent)} corrige les {sum(len(x) for x in avis.values())} avis {o['nom']} de ce matin sur {r['repo']}.")
     avis = {p: xs for p, xs in avis.items() if p not in pris}  # les paquets déjà pris restent à leur PR
     e = {"run": run_id, "repo": r["repo"], "outil": r["outil"], "base": r["base"], "dossier": r["dossier"], "composer": r["composer"],
-         "clone": src, "copie": copie, "date": local.strftime("%Y-%m-%d"), "avis": avis, "hash_change": False, "api_change": [],
+         "clone": src, "copie": copie, "sha": sha, "prs_lues": prs is not None, "date": local.strftime("%Y-%m-%d"), "avis": avis, "hash_change": False, "api_change": [],
          "ouvertes": citent, "pris": pris}
     avant = lock_lu(app, r["outil"])
     met_a_jour(app, e)
     apres = lock_lu(app, r["outil"])
     va = versions(avant, r["outil"])
-    e.update(versions_avant=va, ecarts=ecarts(va, versions(apres, r["outil"])), restants=audit(app, r))
+    e.update(versions_avant=va, ecarts=ecarts(va, versions(apres, r["outil"])), 
+             restants={p: xs for p, xs in audit(app, r).items() if p not in pris})  # ceux laissés à une autre PR n'y sont pas
     if r["outil"] == "composer":  # le lock de Composer porte l'empreinte de composer.json et la version de l'outil
         a, b = json.loads(avant), json.loads(apres)
         api = [a.get("plugin-api-version"), b.get("plugin-api-version")]
         e.update(hash_change=a.get("content-hash") != b.get("content-hash"), api_change=api if api[0] != api[1] else [])
+    fait = corriges(e)
+    if not fait or not e["ecarts"]:  # rien à mettre dans une PR : jamais de ticket sans PR possible
+        retire_copie(src, copie, d)
+        fail(6, f"Aucune mise à jour compatible ne corrige les avis {o['nom']} de {r['repo']} : {noms_avis(avis)}. "
+                f"À traiter à la main (contrainte de {manifeste(e)} à lever, ou pas encore de correctif). Ni ticket ni PR.")
+    pris_faits, par = deja_pris(fait, prs or [])
+    if set(pris_faits) == set(fait):  # le corrigeable est déjà dans une PR ouverte, le reste ne se corrige pas tout seul
+        retire_copie(src, copie, d)
+        fail(6, f"{qui(par)} corrige déjà ce qui peut l'être sur {r['repo']}. Restent à traiter à la main : {noms_avis(e['restants'])}. Ni ticket ni PR.")
     garde(run_id, e)
+    # ta gate peut attendre des jours : le relevé ne garde que l'état et le lock, la copie est refaite à l'étape pr
+    with open(os.path.join(d, "lock"), "w", encoding="utf-8", newline="") as f:
+        f.write(apres)
+    libere(src, copie)
     print(carte_gate(e, r))
+
+
+def manifeste(e):
+    return "composer.json" if outil(e)["nom"] == "Composer" else "Cargo.toml"
+
+
+def alertes_lock(e):
+    """Ce qui change dans l'en-tête du lock de Composer, sur la carte comme dans la PR."""
+    out = []
+    if e["hash_change"]:
+        out.append("⚠ Le content-hash du lock change (composer.json et lock n'étaient pas d'accord).")
+    if e["api_change"]:
+        out.append(f"⚠ plugin-api-version change ({e['api_change'][0]} → {e['api_change'][1]}) : réglage cve.composer à revoir.")
+    return out
 
 
 def carte_gate(e, r):
@@ -525,19 +610,18 @@ def carte_gate(e, r):
     hors = [n for n, _, _ in e["ecarts"] if n not in e["avis"] and not any(n.split("/")[0] == p.split("/")[0] for p in e["avis"])]
     figes = [p for p, a, b in cibles(e) if a == b]
     alertes = []
+    if not e.get("prs_lues", True):
+        alertes.append("⚠ Les PR ouvertes n'ont pas pu être lues (gh en échec) : regarde à la main si l'une corrige déjà ces avis.")
     if restants:
         alertes.append(f"⚠ Après la mise à jour, {o['audit']} signale encore : {', '.join(sorted(restants))} (pas de version corrigée compatible ?).")
     if figes:
-        alertes.append(f"⚠ Version inchangée pour {', '.join(figes)} : une contrainte de {'composer.json' if o['nom'] == 'Composer' else 'Cargo.toml'} la bloque.")
-    if e["hash_change"]:
-        alertes.append("⚠ Le content-hash du lock change (composer.json et lock n'étaient pas d'accord).")
-    if e["api_change"]:
-        alertes.append(f"⚠ plugin-api-version change ({e['api_change'][0]} → {e['api_change'][1]}) : réglage cve.composer à revoir.")
+        alertes.append(f"⚠ Version inchangée pour {', '.join(figes)} : une contrainte de {manifeste(e)} la bloque.")
+    alertes += alertes_lock(e)
     for p, ns in sorted((e.get("pris") or {}).items()):
         alertes.append(f"⚠ {p} : déjà corrigé par " + ", ".join(f"#{n}" for n in ns) + ", laissé de côté.")
     for x in e["ouvertes"]:
         alertes.append(f"⚠ PR ouverte qui cite déjà des avis du jour : #{x['number']} {x['title']}" + (f" (@{x['login']})" if x.get("login") else ""))
-    etat = "risque" if restants or not e["ecarts"] else "regarder" if alertes or hors else "pret"
+    etat = "risque" if restants else "regarder" if alertes or hors else "pret"
     n_av = len(av)
     pire = {0: "critical", 1: "high", 2: "medium", 3: "low"}.get(la_plus_grave(e["avis"]), "non noté")
     essentiel = [f"⚠ {p} · {i} · {s} · {t}" for p, i, s, t, _, _, _ in av]
@@ -551,12 +635,13 @@ def carte_gate(e, r):
                 ("Avis", "\n".join(f"{p} · {i} · {s} · versions {v} · publié {d}\n  {lien}" for p, i, s, _, lien, v, d in av))]
     return carte(etat, f"{projet(e)} · {n_av} AVIS {o['nom'].upper()}",
                  f"{o['audit']} signale {n_av} avis sur {e['base']} (le plus grave : {pire}) ; la mise à jour ciblée change "
-                 f"{len(e['ecarts'])} paquet(s) du lock" + (" et l'audit repasse au vert." if not restants else ", mais des avis restent."),
+                 f"{len(e['ecarts'])} paquet(s) du lock" + (", mais des avis restent." if restants else " et corrige ces avis ; l'audit sera vert avec l'autre PR." if e.get("pris")
+                                                                           else " et l'audit repasse au vert."),
                  "Créer le ticket et la PR ?",
                  [("✅", "Approuver", "un ticket Jira (sprint actif, assigné à toi) puis la PR (labels, assignée à toi), ticket passé En cours"),
                   ("⛔", "Rejeter", "rien n'est créé ; le relevé de demain recommencera")],
                  essentiel=essentiel, sections=sections, alertes=alertes,
-                 puces=[(None, f"{len(e['avis'])} paquet(s) visé(s)"), ("ok" if not restants else "warn", "audit vert après" if not restants else "avis restants"),
+                 puces=[(None, f"{len(e['avis'])} paquet(s) visé(s)"), ("warn", "avis restants") if restants else ("warn", "vert avec l'autre PR") if e.get("pris") else ("ok", "audit vert après"),
                         ("warn" if hors else "ok", f"{len(hors)} hors famille" if hors else "rien d'autre ne bouge")])
 
 
@@ -612,13 +697,14 @@ def cmd_champs(run_id, sprints, epics, moi):
 
 def cmd_doublon(run_id):
     """Juste après ta gate : une PR ouverte entre-temps (un collègue qui a le même cron) couvre déjà tous les avis du
-    relevé ? Code 3 (vers l'étape deja), copie de travail retirée ; sinon rien ne bloque."""
+    relevé ? Code 3 (vers l'étape rien) ; PR illisibles : échec, avant toute écriture ; sinon rien ne bloque."""
     e = lit(run_id)
-    pris, citent = deja_pris(e["avis"], prs_ouvertes(e["repo"]))
-    if set(pris) == set(e["avis"]):
+    prs, fait = prs_ouvertes(e["repo"]), corriges(e)
+    if prs is None:
+        fail(5, f"Les PR ouvertes de {e['repo']} n'ont pas pu être lues (gh en échec) : ni ticket ni PR créés, pour ne pas faire de doublon. Relance le workflow.")
+    pris, citent = deja_pris(fait, prs)
+    if set(pris) == set(fait):
         msg = f"Déjà pris pendant la gate : {qui(citent)} corrige ces avis. Ni ticket ni PR créés."
-        run("git", "worktree", "remove", "--force", e["copie"], cwd=e["clone"], ok=True)
-        run("git", "branch", "-D", f"cve/{os.path.basename(dossier(run_id))}", cwd=e["clone"], ok=True)
         e["deja"] = msg  # l'étape rien l'affiche à la place de la carte de la gate ; le dossier part au ménage
         garde(run_id, e)
         fail(3, msg)
@@ -631,7 +717,15 @@ def cmd_pr(run_id, cle):
     if not re.fullmatch(r"[A-Z][A-Z0-9]+-\d+", cle or ""):
         fail(5, f"Ticket non créé (« {cle} ») : pas de PR.")
     copie, br = e["copie"], branche(e, cle)
-    run("git", "checkout", "-B", br, cwd=copie)
+    try:
+        with open(os.path.join(dossier(run_id), "lock"), encoding="utf-8", newline="") as f:
+            lock = f.read()
+    except OSError:
+        fail(5, f"Run {run_id} : lock du relevé introuvable, pas de PR. Relance le workflow depuis le début.")
+    libere(e["clone"], copie)
+    run("git", "worktree", "add", "-f", "-B", br, copie, e["sha"], cwd=e["clone"])
+    with open(os.path.join(copie, lock_de(e)), "w", encoding="utf-8", newline="") as f:
+        f.write(lock)
     run("git", "add", "--", lock_de(e), cwd=copie)
     run("git", "commit", "--no-verify", "-s", "-m", titre_pr(e, cle), cwd=copie)
     run("git", "push", "-u", "origin", f"HEAD:{br}", cwd=copie)
@@ -641,11 +735,19 @@ def cmd_pr(run_id, cle):
     args = ["gh", "pr", "create", "-R", e["repo"], "--base", e["base"], "--head", br, "--title", titre_pr(e, cle),
             "--body-file", corps, "--assignee", "@me"]
     url = run(*args, cwd=copie).stdout.strip().splitlines()[-1]
-    poses = [x for x in r["pr_labels"] if run("gh", "pr", "edit", url, "--add-label", x, ok=True).returncode == 0]
-    e.update(pr=url, branche=br, cle=cle, labels_poses=poses)
+    # par l'API REST (`gh pr edit` échoue avec gh 2.46) ; label_ci en dernier : un label posé après lui relancerait une CI vide
+    voulus = sorted(r["pr_labels"], key=lambda x: x == r["label_ci"])
+    labels = f"repos/{e['repo']}/issues/{url.rstrip('/').split('/')[-1]}/labels"
+    poses = [x for x in voulus if run("gh", "api", "-X", "POST", labels, "-f", f"labels[]={x}", ok=True).returncode == 0]
+    e.update(pr=url, branche=br, cle=cle, labels_poses=poses, labels_manquants=[x for x in voulus if x not in poses])
     garde(run_id, e)
-    manque = [x for x in r["pr_labels"] if x not in poses]
-    print(f"PR ouverte : {url}\nAssignée à toi, labels {', '.join(poses) or 'aucun'}" + (f" (non posés : {', '.join(manque)})" if manque else "") + ".")
+    print(f"PR ouverte : {url}\nAssignée à toi, labels {', '.join(poses) or 'aucun'}." + labels_dit(e, r))
+
+
+def labels_dit(e, r):
+    """L'alerte des labels non posés, "" sinon."""
+    m = e.get("labels_manquants") or []
+    return (f"\n⚠ Labels non posés, à mettre à la main : {', '.join(m)}." + (" Sans eux, la CI ne démarre pas." if r["label_ci"] in m else "")) if m else ""
 
 
 def cmd_transition(texte, voulus=("En cours",)):
@@ -663,10 +765,11 @@ def cmd_fin(run_id, cle):
     e = lit(run_id)
     site = ((CFG.get("jira") or {}).get("site") or "").rstrip("/")
     print(f"Ticket {cle} : {site}/browse/{cle}" if site else f"Ticket {cle}")
-    print(f"PR : {e.get('pr') or 'non ouverte'}")
+    print(f"PR : {e.get('pr') or 'non ouverte'}{labels_dit(e, reglage(e['repo']))}")
     print(f"Sprint : {e.get('sprint') or 'aucun sprint actif, ticket au backlog'} · parent : {e.get('parent') or 'aucun épic trouvé'}")
-    run("git", "worktree", "remove", "--force", e["copie"], cwd=e["clone"], ok=True)
-    run("git", "branch", "-D", f"cve/{os.path.basename(dossier(run_id))}", cwd=e["clone"], ok=True)
+    libere(e["clone"], e["copie"])
+    if e.get("branche"):
+        run("git", "branch", "-D", e["branche"], cwd=e["clone"], ok=True)
 
 
 def cmd_rien(message, run_id=""):

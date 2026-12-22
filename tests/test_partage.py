@@ -248,6 +248,12 @@ class AllegementTest(unittest.TestCase):
         with self.assertRaises(AssertionError):  # lue par une autre étape : jamais retirée en silence
             partage.partage(copy.deepcopy(src), sans={"refresh"})
 
+    def test_un_cron_partage_arrive_desactive(self):
+        src = {"kind": "kronn.workflow", "workflow": {"trigger": {"type": "Cron"}, "enabled": True, "steps": []},
+               "referenced_workflows": [{"trigger": {"type": "Manual"}, "enabled": True, "steps": []}]}
+        out, _ = partage.partage(src)
+        self.assertEqual([out["workflow"]["enabled"], out["referenced_workflows"][0]["enabled"]], [False, True])
+
     def test_relances_des_modeles_partageables(self):
         self.assertEqual(partage.relances("estimate"), {"refresh"})
         self.assertEqual(partage.relances("env"), {"refresh"})

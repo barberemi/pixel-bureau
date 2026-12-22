@@ -256,6 +256,8 @@ def partage(export, regle=GARDE, sans=()):
                     avant["on_result"] = s["on_result"]
             w["steps"] = reste
     for w in [out.get("workflow") or {}] + list(out.get("referenced_workflows") or []):
+        if (w.get("trigger") or {}).get("type") == "Cron":
+            w["enabled"] = False  # importé désactivé : rien ne part avant les essais de qui importe
         w["project_id"] = None  # le projet de l'installation : l'import rattache le workflow au projet choisi
     return out, origines
 
