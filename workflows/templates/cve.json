@@ -7,7 +7,8 @@
   "project_id": "@@kronn.project_id@@",
   "trigger": {
    "type": "Cron",
-   "schedule": "0 @@cve.heures@@ * * 1-4"
+   "schedule": "0 @@cve.heure@@ * * 1-4",
+   "timezone": "@@rhythm.timezone@@"
   },
   "actions": [],
   "safety": {
@@ -32,7 +33,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Le matin (cve.heure, heure du bureau ; le cron tourne aux deux heures UTC possibles, l'autre passage s'arrête là) : composer audit sur la base à jour du dépôt (clone du Bureau, Composer dans Docker). Aucun avis, ou tous déjà cités par une PR ouverte (workflow partagé) : code 3, fin du run (0 token). Une partie déjà prise : laissée à sa PR. Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
+    "description": "Le matin (cve.heure, heure du bureau) : composer audit sur la base à jour du dépôt (clone du Bureau, Composer dans Docker). Aucun avis, ou tous déjà cités par une PR ouverte (workflow partagé) : code 3, fin du run (0 token). Une partie déjà prise : laissée à sa PR. Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -417,7 +418,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Rien à faire (aucun avis, tous déjà pris par une PR ouverte, ou l'autre passage du cron) : le run finit en succès. 0 token.",
+    "description": "Rien à faire (aucun avis, ou tous déjà pris par une PR ouverte) : le run finit en succès. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {

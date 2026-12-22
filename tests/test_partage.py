@@ -160,6 +160,12 @@ class PartageTest(unittest.TestCase):
         self.assertEqual(c, {"fastly": CFG["fastly"]})
         self.assertEqual(partage.regle_de("mep"), partage.GARDE)
 
+    def test_failles_composer_sans_les_autres_reglages(self):
+        cfg = {**CFG, "cve": {"repo": "dunder-mifflin/site", "labels": ["CVE"]}}
+        c = configs(partage.partage(export(cfg), partage.regle_de("cve"))[0])[0]
+        self.assertEqual(c, {"cve": cfg["cve"], "github": {"repo": "dunder-mifflin/site"}, "rhythm": {"timezone": "Europe/Paris"},
+                             "jira": {"site": "https://exemple.atlassian.test", "project": "DM", "points_fields": ["customfield_1"]}})
+
 
 class AllegementTest(unittest.TestCase):
     CODE = ('import json, sys\n_CFG = r"""{}"""\nCFG = json.loads(_CFG)\nACTIVE = ("Running", "Pending")\nINUTILE = {"a": 1}\n'
@@ -211,6 +217,13 @@ class AllegementTest(unittest.TestCase):
     def test_import_inutile_retire_et_import_utile_garde(self):
         out = partage.allege("from __future__ import annotations\nimport json\nimport os as _os\nfrom urllib.parse import urlsplit\nprint(json.dumps(1))\n")
         self.assertEqual(out, "from __future__ import annotations\nimport json\nprint(json.dumps(1))\n")
+
+    def test_arret_d_une_etape_retiree_passe_a_celle_d_avant(self):
+        """cve : refresh, retirée, arrêtait le run (« OK » : Stop) avant l'étape rien, réservée au matin sans faille."""
+        stop = [{"contains": "OK", "action": {"type": "Stop"}}]
+        src = {"kind": "kronn.workflow", "workflow": {"steps": [{"name": "fin", "on_result": []}, {"name": "refresh", "on_result": stop}, {"name": "rien"}]}}
+        out, _ = partage.partage(src, sans={"refresh"})
+        self.assertEqual([(s["name"], s.get("on_result")) for s in out["workflow"]["steps"]], [("fin", stop), ("rien", None)])
 
     def test_programme_d_une_etape_retiree_sort_de_la_liste_autorisee(self):
         src = {"kind": "kronn.workflow", "workflow": {"exec_allowlist": ["bash", "gh", "python3"], "steps": [

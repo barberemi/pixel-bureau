@@ -1,6 +1,6 @@
 """Les failles Composer du site, relevées chaque matin, corrigées en un ticket et une PR après ta validation (modèle cve).
 
-  python3 -c <ce script> releve <run> [maintenant]   # composer audit sur la base à jour ; avis : mise à jour, carte de la gate
+  python3 -c <ce script> releve <run>              # composer audit sur la base à jour ; avis : mise à jour, carte de la gate
   python3 -c <ce script> doublon <run>               # (après ta gate) une PR ouverte entre-temps couvre déjà tout : code 3
   python3 -c <ce script> champs <run> <sprints> <epics> <moi>   # le corps de création du ticket (et du retrait de labels), en JSON
   python3 -c <ce script> pr <run> <ticket>            # branche, commit signé, push, PR assignée et étiquetée
@@ -12,9 +12,8 @@ Un run = un relevé : toutes les failles vues ce matin-là dans UN ticket et UNE
 ont le cron) : un avis déjà cité dans le corps d'une PR ouverte du dépôt est déjà pris. Tous pris : le run s'arrête en
 succès, au relevé comme juste après ta gate (elle peut attendre des heures) ; une partie : seuls les autres sont traités.
 
-Le cron tourne aux deux heures UTC où il est cve.heure au bureau (hiver, été), du lundi au jeudi (pas le vendredi, veille de week-end) : le passage qui ne
-tombe pas à cette heure-là s'arrête (code 3), comme la mémoire du soir ; « maintenant » passe toujours. Le code 3 mène à
-l'étape rien (exit 0) : un matin sans faille finit en succès, pas en échec.
+Le cron tourne à cve.heure, heure du bureau (fuseau posé sur le déclencheur), du lundi au jeudi (pas le vendredi, veille de
+week-end). Le code 3 mène à l'étape rien (exit 0) : un matin sans faille finit en succès, pas en échec.
 
 Composer tourne dans Docker (image composer:<cve.composer>, la version qui a écrit le lock, plugin-api-version) : ni PHP
 ni Composer sur le poste. Sans plugins ni scripts, extensions PHP ignorées (config.platform du dépôt fait foi), aucun
@@ -31,7 +30,7 @@ Réglage cve (pack ou config) :
    "job": "Composer audit" (le nom du job CI qui bloque, cité dans le ticket et la PR),
    "parcours": "les pages principales du site" (la recette sur l'env de branche),
    "verifs": [] (commandes de la CI citées dans la validation de la PR, ex. ["make test"])}
-Codes de sortie (signaux exit_N de Kronn) : 2 réglage absent, 3 rien à faire (aucun avis, autre passage du cron),
+Codes de sortie (signaux exit_N de Kronn) : 2 réglage absent, 3 rien à faire (aucun avis, ou tous déjà pris),
 4 Docker ou Composer en échec, 5 git ou gh en échec.
 """
 import datetime, json, os, re, shutil, subprocess, sys, time
@@ -56,7 +55,6 @@ def reglage():
     r.setdefault("repo", (CFG.get("github") or {}).get("repo") or "")
     r.setdefault("base", "main")
     r.setdefault("dossier", "application")
-    r.setdefault("heure", 9)
     r.setdefault("composer", "2.11")
     r.setdefault("type", "Story")
     r.setdefault("points", 1)
@@ -76,12 +74,6 @@ def tz():
 
 def maintenant():
     return datetime.datetime.now(tz())
-
-
-def autre_passage(local, h):
-    """Le passage du cron qui ne tombe pas à cve.heure (il tourne aux deux heures UTC possibles, à la minute 0) ; un
-    lancement à la main, à une autre minute ou une autre heure, passe toujours."""
-    return local.minute < 15 and local.hour != h and abs(local.hour - h) == 1
 
 
 def run(*args, cwd=None, ok=False, code=5, entree=None):
@@ -349,13 +341,10 @@ def retire_copie(src, copie, d):
     shutil.rmtree(d, ignore_errors=True)
 
 
-def cmd_releve(run_id, force=False):
-    r = reglage()
+def cmd_releve(run_id):
+    r, local = reglage(), maintenant()
     if not r["repo"]:
         fail(2, "Réglage cve absent (dépôt) : rien n'est relevé.")
-    h, local = int(r["heure"]) % 24, maintenant()
-    if not force and autre_passage(local, h):
-        fail(3, f"Pas {h} h au bureau (heure d'été ou d'hiver) : le relevé des failles passe à l'autre passage du cron.")
     src = clone(r["repo"])
     os.makedirs(HOME, exist_ok=True)
     menage(src, run_id)
@@ -552,7 +541,7 @@ def cmd_rien(message, run_id=""):
 def main(argv):
     cmd, args = (argv[1] if len(argv) > 1 else ""), [a.strip() for a in argv[2:]] + ["", "", "", ""]
     if cmd == "releve":
-        return cmd_releve(args[0], "maintenant" in args[1:])
+        return cmd_releve(args[0])
     if cmd == "doublon":
         return cmd_doublon(args[0])
     if cmd == "champs":

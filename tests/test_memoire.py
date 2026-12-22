@@ -137,14 +137,8 @@ class MemoireTest(unittest.TestCase):
         self.assertIn("Nouveaux retours : correction 1.", seul.stdout)
         self.assertNotIn("Titre en anglais", seul.stdout)
         self.assertNotIn("Fiche `ticket`", seul.stdout)
-        # le cron passe aux deux heures UTC possibles : celui qui ne tombe pas à 22 h au bureau s'arrête, une heure réglée
-        # autrement (memoire.heure) et un lancement à la main (une autre minute) passent
-        tot = self.run_("releve", now=NOW - timedelta(hours=1))
-        self.assertEqual(tot.returncode, 3)
-        self.assertIn("Pas 22 h au bureau", tot.stdout)
-        self.assertEqual(self.run_("releve", now=NOW - timedelta(hours=1), heure=21).returncode, 0)
-        shutil.rmtree(os.path.join(self.mem, "journal"))
-        self.assertEqual(self.run_("releve", now=NOW - timedelta(hours=1, minutes=-25)).returncode, 0, "à la main, à 21 h 25")
+        # le cron part à la bonne heure (fuseau du déclencheur) : un passage de rattrapage, à toute heure, travaille aussi
+        self.assertEqual(self.run_("releve", now=NOW - timedelta(hours=1)).returncode, 0)
 
     # ---------- proposition, gate, application ----------
     def test_proposal_is_checked_diffed_and_applied(self):
@@ -287,13 +281,9 @@ class MemoireTest(unittest.TestCase):
     def test_template_runs_at_ten_pm_office_time_with_a_gate(self):
         tpl = templates.load_templates()["memoire"]
         d = templates.render(tpl, FIXTURE)
-        self.assertEqual(d["trigger"], {"type": "Cron", "schedule": "0 20,21 * * 1-5", "timezone": "UTC"})
-        self.assertEqual(assemble.local_hour_utc({"rhythm": {"timezone": "America/New_York"}}, 22), "2,3")
-        # la page ne dit que le passage de l'heure du bureau (34-cron.js, cronLocal) : son heure, par id court du workflow
-        cl = assemble.cron_local({"workflows": {"memoire": "aaaaaaaa-1", "temps_ia": "bbbbbbbb-2"}, "temps_ia": {"heure": 16}})
-        self.assertEqual(cl, {"aaaaaaaa": 22, "bbbbbbbb": 16})
-        self.assertEqual(assemble.cron_local({}), {})
-        self.assertEqual(templates.render(tpl, {**FIXTURE, "memoire": {"heure": 23}})["trigger"]["schedule"], "0 21,22 * * 1-5")
+        self.assertEqual(d["trigger"], {"type": "Cron", "schedule": "0 22 * * 1-5", "timezone": "Europe/Paris"})
+        self.assertEqual(assemble.heure_locale({"temps_ia": {"heure": 16}}, "temps_ia"), "16")
+        self.assertEqual(templates.render(tpl, {**FIXTURE, "memoire": {"heure": 23}})["trigger"]["schedule"], "0 23 * * 1-5")
         self.assertEqual(d["guards"], {"timeout_seconds": 72 * 3600}, "la gate attend le matin, et le lundi après un vendredi soir")
         self.assertEqual(d["concurrency_limit"], 1, "une gate encore ouverte : le soir suivant ne relance pas")
         steps = {s["name"]: s for s in d["steps"]}

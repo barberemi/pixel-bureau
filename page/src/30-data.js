@@ -225,7 +225,7 @@ function planningToday(){
   const crons=(DATA&&DATA.crons)||(SNAP&&SNAP.crons)||[]; const k=DAY0+'|'+crons.length; if(PLAN_CACHE.k===k)return PLAN_CACHE.v;
   const out=[];
   for(const c of crons){if(!c.schedule)continue;const who=chars.find(x=>x.wf&&x.wf.includes(String(c.wf).slice(0,8)));
-    for(let t=DAY0;t<DAY0+864e5;t+=60e3){if(cronMatch(c.schedule,new Date(t)))out.push({t,c,who});}}
+    for(let t=DAY0;t<DAY0+864e5;t+=60e3){if(cronHit(c.schedule,t,c.loc))out.push({t,c,who});}}
   const cnt={};out.forEach(p=>cnt[p.c.wf]=(cnt[p.c.wf]||0)+1);out.forEach(p=>p.hourly=cnt[p.c.wf]>8);
   out.sort((a,b)=>a.t-b.t); PLAN_CACHE={k,v:out}; return out;
 }

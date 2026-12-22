@@ -64,7 +64,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
-- **Un cron à heure locale fixe ne dit que son vrai passage** : la mémoire du soir, les failles Composer et le récap Temps passé IA, programmés aux deux heures UTC de l'hiver et de l'été, s'affichaient avec les deux heures dans les fiches (« Le jeudi à 14h et 15h ») et leur prochain passage pouvait tomber sur la mauvaise ; seul le passage de l'heure du bureau compte.
+- **Un seul passage pour les crons à heure fixe** : les failles Composer, la mémoire du soir et le temps passé IA partaient à deux heures UTC (hiver et été) et la fiche de Hank disait « à 8h et 9h » ; Kronn les lance maintenant une fois, à l'heure du bureau.
+- **Hank se relance depuis sa fiche** : « ↻ Passer maintenant » aussi pour un cron du Bureau incarné par un agent ; un agent nommé qui tourne en cron est « Au quotidien » (hologramme cyan), plus dans « Autres ».
 - **Kiosque : une alerte retirée disparaît au relevé suivant** : une réponse vide (204) du secours, qui veut dire « plus aucune alerte », était prise pour une absence de réponse ; le cron gardait sa dernière liste et l'alerte retirée restait jusqu'à ses 2 h.
 - **Le HUD retrouve trois choses de la page classique** : ⌘K (Ctrl+K) ouvre la palette Chercher, comme / ; en rejeu à un étage, « ⏱ = relevé de 11:00 » à côté de l'heure et dans la barre du temps, plus seulement en mode TV ; dans l'Équipe, « ⚙ Agents » propose ses familles (🧰 Au quotidien, 📺 Pages, 🛰 Autres), chacune seule en avant sur le plan.
 

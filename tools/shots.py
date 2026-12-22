@@ -616,9 +616,9 @@ SHOTS = {
                         "needTeleport=true;setTimeout(()=>{const o=furnAt('boss_desk'),c=document.querySelector('#cv'),r=c.getBoundingClientRect(),k=r.width/c.width,"
                         "x=21*TS+o.dx,y=9*TS+o.dy,d=document.createElement('div');d.id='shotclip';Object.assign(d.style,{position:'absolute',left:(r.left+scrollX+(x-170)*k)+'px',"
                         "top:(r.top+scrollY+(y-110)*k)+'px',width:330*k+'px',height:190*k+'px',pointerEvents:'none'});document.body.appendChild(d);},2000);", "#shotclip", 2),
-    "fiche-angela": (1400, 1200, AT(11) + "CFG.tempsia_wf='a11ce0de';CFG.cron_local={a11ce0de:15};ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.wf=['a11ce0de'];a.runs=[];a.role='Temps passé IA';}"
+    "fiche-angela": (1400, 1200, AT(11) + "CFG.tempsia_wf='a11ce0de';ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.wf=['a11ce0de'];a.runs=[];a.role='Temps passé IA';}"
                      "RELAUNCH=[...RELAUNCH,{wf:'a11ce0de-0000-0000-0000-000000000000',name:'Le Bureau · temps passé IA',bureau:'temps_ia',params:''}];"
-                     "DATA.crons=[...(DATA.crons||[]),{wf:'a11ce0de-0000',name:'Le Bureau · temps passé IA',schedule:'0 13,14 * * 4'}];"
+                     "DATA.crons=[...(DATA.crons||[]),{wf:'a11ce0de-0000',name:'Le Bureau · temps passé IA',schedule:'0 15 * * 4',loc:true}];"
                      "SCENE_DEMO={n:'Le registre',flag:'angela',angela:'angela',s:T-1000,e:T+36e5,hard:performance.now()+1e9,saved:{}};needTeleport=true;"
                      "setTimeout(()=>select('angela'),600);", "#side"),
     # Phyllis (49-phyllis.js) : sa fiche, le modèle ai_time installé, trois tickets terminés à estimer et un déjà fait
@@ -632,6 +632,11 @@ SHOTS = {
                       "{name:'force',label:'Forcer',options:[{value:'non',label:'Non'},{value:'oui',label:'Oui, reposter'}],default:'non'},"
                       "{name:'gate',label:'Validation',options:[{value:'oui',label:'Oui, je relis'},{value:'non',label:'Non, poster directement'}],default:'oui'}]}];"
                       "needTeleport=true;setTimeout(()=>select('phyllis'),600);", "#side"),
+    # cron du Bureau incarné par un agent : son programme à l'heure du bureau et « ↻ Passer maintenant » (55-actions.js)
+    "fiche-hank": (1400, 1200, AT(11) + "ACTIONS.relaunch=true;{const a=chars.find(c=>c.key==='angela');a.name=a.baseName='Hank';a.sprite='hank';a.wf=['cafe1111'];a.runs=[];a.role='Failles Composer';}"
+                   "RELAUNCH=[...RELAUNCH,{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles Composer',bureau:'cve',params:''}];"
+                   "DATA.crons=[...(DATA.crons||[]),{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles Composer',schedule:'0 9 * * 1-4',loc:true}];"
+                   "COLLAPSED['fiche:programme']=false;setTimeout(()=>select('angela'),600);", "#side"),
 }
 # captures qui ne visent aucun personnage de la démo : valables avec n'importe quelle équipe (--team)
 TEAM_SHOTS = ["plan", "qui-fait-quoi", "fil", "recap", "kanban", "mep", "calendrier", "fiche-agent", "scene-retro",

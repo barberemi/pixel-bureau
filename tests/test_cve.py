@@ -57,7 +57,11 @@ class CveTest(unittest.TestCase):
         self.assertNotIn("@@", json.dumps(d, ensure_ascii=False))
         f = d["trigger"]["schedule"].split()
         self.assertEqual((f[0], f[2:]), ("0", ["*", "*", "1-4"]))  # pas le vendredi
-        self.assertEqual(f[1], templates.assemble.local_hour_utc(c, 9))  # 9 h au bureau, été comme hiver
+        self.assertEqual((f[1], d["trigger"]["timezone"]), ("9", "Europe/Paris"))  # 9 h au bureau, un seul passage
+        soir = templates.render(templates.load_templates()["cve"], {**c, "cve": {**c["cve"], "heure": 7}, "rhythm": {**(c.get("rhythm") or {}), "timezone": "America/New_York"}})
+        self.assertEqual((soir["trigger"]["schedule"], soir["trigger"]["timezone"]), ("0 7 * * 1-4", "America/New_York"))
+        back = templates.templatize("cve", "workflow", d, c)["definition"]["trigger"]
+        self.assertEqual((back["schedule"], back["timezone"]), ("0 @@cve.heure@@ * * 1-4", "@@rhythm.timezone@@"))
         st = {s["name"]: s for s in d["steps"]}
         self.assertEqual(list(st)[:2], ["releve", "validation"])  # rien n'est créé avant ta gate
         self.assertEqual([n for n, s in st.items() if s["step_type"]["type"] == "Gate"], ["validation"])
@@ -203,14 +207,7 @@ class CveTest(unittest.TestCase):
         self.assertIn("[GHSA-aaaa-bbbb-cccc](https://github.com/x/y/security/advisories/GHSA-aaaa-bbbb-cccc)", body)
         self.assertIn("`composer update guzzlehttp/guzzle --with-dependencies --no-install` avec Composer 2.11", body)
 
-    def test_cron_passage_and_transition(self):
-        import datetime
-        d = lambda h, m=0: datetime.datetime(2026, 12, 17, h, m)
-        self.assertTrue(self.cve.autre_passage(d(8), 9))  # l'autre heure UTC : s'arrête
-        self.assertTrue(self.cve.autre_passage(d(10), 9))
-        self.assertFalse(self.cve.autre_passage(d(9), 9))
-        self.assertFalse(self.cve.autre_passage(d(8, 30), 9))  # lancé à la main : passe
-        self.assertFalse(self.cve.autre_passage(d(14), 9))
+    def test_transition(self):
         tr = {"transitions": [{"id": "11", "to": {"name": "À faire", "statusCategory": {"key": "new"}}},
                               {"id": "21", "to": {"name": "Bloqué", "statusCategory": {"key": "indeterminate"}}},
                               {"id": "31", "to": {"name": "En cours", "statusCategory": {"key": "indeterminate"}}}]}

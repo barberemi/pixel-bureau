@@ -27,15 +27,13 @@ test('programme en clair : heures UTC du cron dites à l\'heure de Paris, jours 
   assert.equal(txt('0 6 1 1 *'), 'Cron « 0 6 1 1 * » (heure UTC)', 'rien dans les 7 jours : le cron tel quel');
 });
 
-test('cron à heure locale fixe (deux heures UTC, hiver et été) : seul le passage de l\'heure du bureau est dit', () => {
-  const e = JSON.stringify('0 13,14 * * 4'); // temps_ia à 15 h : 14 h UTC l'hiver, 13 h UTC l'été
-  assert.equal(J(`cronText(${e}, ${JAN})`), 'Le jeudi à 14h et 15h', 'sans heure locale : les deux passages');
-  assert.equal(J(`cronText(${e}, ${JAN}, 15)`), 'Le jeudi à 15h', 'hiver');
-  assert.equal(J(`cronText(${e}, ${OCT}, 15)`), 'Le jeudi à 15h', 'été');
-  const nx = J(`cronNext(${e}, ${JAN}, 15)`);
-  assert.equal(new Date(nx).toISOString(), '2026-01-15T14:00:00.000Z', 'jeudi 15h à Paris, pas 14h');
-  assert.equal(J(`(CFG.cron_local={ab12cd34:15},cronLocal('ab12cd34-xxxx'))`), 15);
-  assert.equal(J(`cronLocal('zzzzzzzz')`), null);
+test('cron au fuseau du bureau (loc) : ses heures sont dites telles quelles, été comme hiver', () => {
+  const e = JSON.stringify('0 9 * * 1-4'); // failles Composer
+  assert.equal(J(`cronText(${e}, ${JAN}, true)`), 'Du lundi au jeudi à 9h', 'hiver');
+  assert.equal(J(`cronText(${e}, ${OCT}, true)`), 'Du lundi au jeudi à 9h', 'été');
+  assert.equal(J(`cronText(${e}, ${JAN})`), 'Du lundi au jeudi à 10h', 'sans loc : heures UTC');
+  assert.equal(new Date(J(`cronNext(${e}, ${JAN}, true)`)).toISOString(), '2026-01-15T08:00:00.000Z');
+  assert.equal(new Date(J(`cronNext(${e}, ${OCT}, true)`)).toISOString(), '2026-10-19T07:00:00.000Z');
 });
 
 test('prochain et précédent passage ; « demain », jour de la semaine, « dans … »', () => {
@@ -86,4 +84,19 @@ test('fiche : « ⏰ Son programme » pour chaque cron, « ↻ Passer maintenant
   assert.match(out.html, /Prochain passage demain à 12h \(dans 14 h\)/);
   assert.deepEqual(out.btns, [{t: '↻ Passer maintenant', b: '{"wf_id":"aaaa1111-0000","params":"aaaa1111-0000"}'},
     {t: '↻ Relancer', b: '{"wf_id":"cccc3333-0000","params":"cccc3333-0000"}'}], 'le cron n\'est pas relancé deux fois');
+});
+
+test('fiche de Hank (cron du Bureau incarné) : une seule heure, « ↻ Passer maintenant », rangé au quotidien', () => {
+  run(`DATA.crons=[{wf:'cafe1111-0000',name:'Le Bureau · failles Composer',schedule:'0 9 * * 1-4',loc:true}];T=${JAN};
+    RELAUNCH=[{wf:'cafe1111-0000',name:'Le Bureau · failles Composer',trigger:'cron',bureau:'cve',params:''}];
+    var HK={key:'hk',name:'Hank',role:'Failles Composer',wf:['cafe1111'],runs:[],_st:{st:'idle'}}, S2={kids:[],appendChild(x){this.kids.push(x);}};
+    const mk=document.createElement;document.createElement=t=>{const e=mk(t);e.style.setProperty=()=>{};e.querySelector=()=>null;return e;};
+    programmeBlock(S2,HK);famBlock(S2,HK);`);
+  const out = J(`(() => { const all = []; const walk = n => { if (!n) return; all.push(n); (n.kids || []).forEach(walk); }; S2.kids.forEach(walk);
+    return {btns: all.filter(n => n.tag === 'button' && n.className !== 'grp-b').map(n => n.textContent), html: all.map(n => n.html || '').join('')}; })()`);
+  assert.deepEqual(out.btns, ['↻ Passer maintenant']);
+  assert.match(out.html, /<b>Du lundi au jeudi à 9h<\/b>/);
+  assert.doesNotMatch(out.html, /8h|10h/);
+  assert.match(out.html, /Tourne seul/);
+  assert.equal(J('famKind(HK)'), 'jour', 'hologramme cyan, comme Dwight');
 });

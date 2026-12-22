@@ -5,6 +5,7 @@
   python3 tools/partage.py ai_time <fichier.json>   # estimer le temps gagné par l'IA, seul
   python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une PR hors prod ; de même env, estimate
   python3 tools/partage.py fastly_purge <fichier.json>
+  python3 tools/partage.py cve <fichier.json>       # les failles Composer (cron) : une gate, un ticket, une PR
 
 Kronn sait exporter un workflow avec ceux qu'il lance (GET /workflows/<id>/export), mais chaque script rendu porte
 toute la config de l'installation (roster, comptes de courrier, chemins du poste, ids) : tel quel, le fichier ne se
@@ -26,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import templates  # noqa: E402
 
 # ceux dont les scripts ne lisent que leur règle (REGLES, sinon GARDE) ; un autre modèle : relire ses scripts d'abord
-PARTAGEABLES = ("mep", "ai_time", "deploy", "env", "estimate", "fastly_purge")
+PARTAGEABLES = ("mep", "ai_time", "deploy", "env", "estimate", "fastly_purge", "cve")
 BLOB = re.compile(r'(_CFG = r""")(.*?)(""")', re.S)
 # ce qu'un script de PARTAGEABLES lit dans la config : True = la valeur entière, un dict = ces sous-clés, une liste = pour
 # chaque élément. Tout le reste part : une clé ajoutée à la config n'est jamais partagée sans être écrite ici.
@@ -49,6 +50,8 @@ REGLES = {
     "env": _SOCLE,
     "estimate": _SOCLE,
     "fastly_purge": {"fastly": {"services": True}},
+    "cve": {"cve": True, "github": {"repo": True}, "rhythm": {"timezone": True},
+            "jira": {"site": True, "project": True, "points_fields": True, "sprint_field": True}},
 }
 # la ligne de _cfg.py qui choisit entre la config injectée et un fichier du poste : dans un fichier partagé, la config
 # est toujours injectée, le repli sur un fichier n'est jamais atteint
@@ -244,6 +247,10 @@ def partage(export, regle=GARDE, sans=()):
         plus = lance(w.get("steps") or []) - lance(reste)  # un programme que seule une étape retirée lançait
         if isinstance(w.get("exec_allowlist"), list):
             w["exec_allowlist"] = [x for x in w["exec_allowlist"] if x not in plus]
+        for avant, s in zip(w.get("steps") or [], (w.get("steps") or [])[1:]):  # son arrêt (« OK » : Stop) passe à l'étape
+            if s.get("name") in sans and s.get("on_result") and avant in reste:  # d'avant, sinon le run irait plus loin
+                assert not avant.get("on_result"), f"{avant['name']} : a déjà un branchement, celui de {s['name']} serait perdu"
+                avant["on_result"] = s["on_result"]
         w["steps"] = reste
     for w in [out.get("workflow") or {}] + list(out.get("referenced_workflows") or []):
         w["project_id"] = None  # le projet de l'installation : l'import rattache le workflow au projet choisi

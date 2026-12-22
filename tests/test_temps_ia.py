@@ -79,7 +79,6 @@ class TempsIaTest(unittest.TestCase):
         thursday = "2026-12-24T15:00:00+01:00"
         with mock.patch.object(self.t, "lance_par_cron", return_value=True):
             self.assertEqual(self.call("cible", "run-a2", "2026-12-17T15:00:00+01:00", stdin=json.dumps(issues))[0], 3, "fin de sprint pas cette semaine")
-            self.assertEqual(self.call("cible", "run-a3", "2026-12-24T14:00:00+01:00", stdin=json.dumps(issues))[0], 3, "autre passage du cron")
             code, out = self.call("cible", "run-a4", thursday, stdin=json.dumps(issues))
         self.assertEqual((code, out.strip()), (0, "DM-8107"))
         with mock.patch.object(self.t, "lance_par_cron", return_value=False):  # à la main : à toute heure

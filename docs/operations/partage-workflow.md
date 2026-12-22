@@ -11,7 +11,7 @@ Kronn exporte un workflow avec ceux qu'il lance (`GET /workflows/<id>/export`) [
 ```sh
 python3 tools/partage.py mep <fichier.json>       # la mise en prod, avec le workflow qu'elle lance
 python3 tools/partage.py ai_time <fichier.json>   # estimer le temps gagné par l'IA, seul
-python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une PR hors prod ; de même env, estimate, fastly_purge
+python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une PR hors prod ; de même env, estimate, fastly_purge, cve
 ```
 
 - La config de chaque script est réduite à `GARDE` : les réglages d'équipe que ces scripts lisent (dépôts et déploiements, champs Jira, canal Teams des annonces, fuseau, adresse de Kronn) [src: file: tools/partage.py:34].
@@ -19,7 +19,7 @@ python3 tools/partage.py deploy <fichier.json>    # déployer la branche d'une P
 - Les dépôts d'une autre organisation que le dépôt principal sont retirés [src: file: tools/partage.py:84].
 - `project_id` est vidé : l'import rattache le workflow au projet choisi [src: file: tools/partage.py:246].
 - Le reste de l'export ne change pas : étapes, gates, ids des connexions (Kronn les rebranche à l'import).
-- Une étape qui ne fait que relancer un cron du Bureau (son script est `refresh.py`) est retirée du workflow : chez qui importe, elle ne ferait que dire « pas relancé ». Une étape lue ou visée par une autre n'est jamais retirée. Un programme que seule une étape retirée lançait sort de `exec_allowlist` [src: file: tools/partage.py:148].
+- Une étape qui ne fait que relancer un cron du Bureau (son script est `refresh.py`) est retirée du workflow : chez qui importe, elle ne ferait que dire « pas relancé ». Une étape lue ou visée par une autre n'est jamais retirée. Si elle arrêtait le run (`on_result` : Stop, comme dans `cve`), son arrêt passe à l'étape d'avant. Un programme que seule une étape retirée lançait sort de `exec_allowlist` [src: file: tools/partage.py:148].
 - Chaque script ne garde du socle recopié par le rendu (`_lib.py`) que les fonctions, classes, constantes et imports qu'il appelle (`allege`) ; un nom qui apparaît en chaîne compte comme appelé, tout le reste du script est gardé [src: file: tools/partage.py:176].
 - Un script qui lance un déploiement ou une purge ne lit que ses réglages : il importe `_cfg.py` (la config seule) et non le socle, pour se relire en entier (`templates.SANS_SOCLE` : `deploy.py`, `fastly_purge.py`). Dans le fichier partagé, le repli de `_cfg.py` sur un fichier du poste est retiré aussi : la config y est toujours injectée [src: file: workflows/_cfg.py:1].
 - Il affiche la config gardée, à relire avant de partager.
