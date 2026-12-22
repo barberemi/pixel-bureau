@@ -413,6 +413,8 @@ function stateAt0(c,t){
     const failedNow=s&&s.s==='Failed'&&r.status==='Failed'&&s===r.steps[r.steps.length-1]&&!refusedGate(r);
     const label=(z==='srv'?'Salle serveurs : ':z==='meet'?'En réunion : ':'Travaille sur ')+(s?s.n:'le run');
     if(failedNow)return {st:'error',zone:'wc',label:'En panne : enfermé aux toilettes ('+s.n+')',bubble:'!',run:r,step:s};
+    // un run court est étiré à VIS_MIN sur le plan : une fois vraiment fini, sa validation est passée, il ne t'attend plus
+    if(z==='gate'&&r._e&&t>=r._e)return {st:'work',zone:'desk',label:'Validation passée : de retour à son bureau',bubble:'...',run:r,step:s};
     // 32-familles.js : un agent de page met sa page à jour en salle de réunion, devant l'écran mural
     if(z!=='meet'&&famKind(c)==='page')return {st:'work',zone:'meet',label:"Met sa page à jour devant l'écran"+(s?' : '+s.n:''),bubble:s?s.n:'...',run:r,step:s};
     return {st:z==='desk'?'work':z,zone:z==='desk'?'desk':z,label,bubble:s?s.n:'...',run:r,step:s};
