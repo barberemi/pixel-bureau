@@ -155,6 +155,13 @@ test('un échec du journal s\'ouvre d\'un appui : l\'étape, la durée, Relancer
   assert.ok(b.sheet());
 });
 
+test('le message de l\'appli (envoyé, à remplir, pas envoyé) passe devant la fiche ouverte', () => {
+  const css = require('node:fs').readFileSync(path.join(__dirname, '..', 'poche', 'index.html'), 'utf8');
+  const z = sel => +(css.match(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)')) || [])[1] || 0;
+  assert.ok(z('.sheet') > 0);
+  assert.ok(z('#toast') > z('.sheet') && z('#toast') > z('.sheet-bg'));
+});
+
 test('newer : seulement une version plus récente que celle de l\'APK installé', () => {
   assert.strictEqual(newer({code: 2, nom: '1.1', quoi: 'x'}, 1).nom, '1.1');
   for (const [a, mine] of [[{code: 1}, 1], [{code: '9'}, 1], [null, 1], [{code: 2}, 0]]) assert.ok(!newer(a, mine));

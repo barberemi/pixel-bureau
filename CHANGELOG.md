@@ -66,6 +66,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Bureau de poche, les messages se voient** : « envoyé », « à remplir » et « pas envoyé » s'affichaient derrière la fiche de l'agent, un bouton semblait donc ne rien faire. Ils passent devant, et un envoi raté dit pourquoi (signature, refus de ntfy, réseau).
 - La page ne se fige plus dès que la mémoire du soir a tourné dans la journée : le fil prenait le marchand de sable pour un visiteur et cherchait le titre de sa discussion ; son run a maintenant sa ligne, comme celui d'un agent.
 - **Le marchand de sable se relance depuis la page** : il est rangé avec les agents « Au quotidien », et sa fiche a « ↻ Passer maintenant », même quand la mémoire du soir a planté. Un passage planté ne perd plus tes retours ni les leçons du rejeu : ils ne sont traités qu'une fois la proposition de l'agent rendue.
 - **Bureau de poche, le panneau d'un agent ne bouge plus** : toutes les 15 s, l'appli redessinait tout l'écran et le panneau ouvert rejouait son animation d'ouverture. Elle ne redessine plus que si quelque chose a changé, et le panneau ne monte qu'à l'ouverture.

@@ -184,11 +184,17 @@ function appBox(){
     <div class="opts"><a class="bt" href="${esc(apkUrl)}">INSTALLER</a><a class="bt" href="${esc(appLink(pair))}">RELIER</a><button type="button" class="bt gh" data-noapp>PLUS TARD</button></div></div>`;
 }
 async function send(c,a,what){
-  const cmd=await sign(pair.k,{c,a,exp:Math.floor(Date.now()/1000)+900,n:nonce()});
+  let cmd,code=0;
   try{
+    cmd=await sign(pair.k,{c,a,exp:Math.floor(Date.now()/1000)+900,n:nonce()});
     const r=await post(`${pair.n}/${encodeURIComponent(pair.t+'-rep')}`,canon(cmd));
+    code=r.status;
     if(!r.ok)throw new Error();
-  }catch(e){toast('Pas envoyé : vérifie le réseau.');drawn='';render();return;} // redessiné : le curseur « glisser pour oui » se libère
+  }catch(e){ // la cause est dite : signature impossible, refus de ntfy (429 : trop de messages), réseau ; dans un navigateur, le
+    // refus des pages web par ntfy.sh (403 sans en-tête CORS) se présente comme une panne de réseau
+    toast(!cmd?'Pas envoyé : ce navigateur ne peut pas signer la demande.':code===429?'Pas envoyé : trop de messages, ntfy refuse pour le moment. Réessaie plus tard.'
+      :code?`Pas envoyé : ntfy a répondu ${code}.`:!NATIVE&&pair.n==='https://ntfy.sh'&&navigator.onLine!==false?`Pas envoyé : ntfy.sh refuse les envois depuis une page web. ${DROID?"Passe par l'appli Android":'Décide depuis le Bureau'}.`:'Pas envoyé : vérifie le réseau.');
+    drawn='';render();return;} // redessiné : le curseur « glisser pour oui » se libère
   if(c!=='undo'){sent=[{n:cmd.n,c,run:a.run||a.choice||a.wf,what,at:Date.now()},...sent].slice(0,20);store.set('sent',sent);}
   toast(c==='undo'?'Annulation envoyée.':`${what} : envoyé. Le Mac le fait dans 30 s à 1 min.`,c==='undo'?null:cmd.n);
   render();
@@ -199,7 +205,7 @@ function toast(text,n){
   t.innerHTML=`<span>${esc(text)}</span>`+(n?'<small id="tc">30 S</small><button type="button" id="undo">ANNULER</button>':'');
   if(n)$('#undo').onclick=()=>{t.hidden=true;sent=sent.filter(s=>s.n!==n);store.set('sent',sent);send('undo',{n},'Annuler');};
   clearTimeout(toast.h);clearInterval(toast.c);
-  const end=Date.now()+(n?30000:4000);
+  const end=Date.now()+(n?30000:6000);
   toast.h=setTimeout(()=>{t.hidden=true;clearInterval(toast.c);},end-Date.now());
   if(n)toast.c=setInterval(()=>{const c=$('#tc');if(c)c.textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' S';},1000);
 }
