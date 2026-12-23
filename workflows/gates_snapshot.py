@@ -135,7 +135,11 @@ for wid, (wf, full) in defs.items():
     if any(v.get("required", True) for v in asked):
         launchable.append({"wf": wid, "name": wf["name"], "vars": [field(v) for v in asked]})
 # agents qu'on peut interroger sur leurs runs (page action « bureau-ask ») : tout workflow actif hors Bureau
-askable = [{"wf": wid, "name": wf["name"]} for wid, (wf, full) in defs.items() if not is_bureau(wf)]
+# by = l'action qui a le droit de lire ses runs : Kronn refuse à un agent les workflows d'un autre projet que le sien (un
+# workflow sans projet est lu de partout) ; pas de by : aucun des deux Quick Prompts ne le peut, la fiche n'a pas de bouton
+ASK_BY = {(CFG.get("review") or {}).get("project_id"): "ask_repo", (CFG.get("kronn") or {}).get("project_id"): "ask", None: "ask"}
+askable = [{"wf": wid, "name": wf["name"], **({"by": ASK_BY[pid]} if pid in ASK_BY else {})}
+           for wid, (wf, full) in defs.items() if not is_bureau(wf) for pid in [wf.get("project_id") or None]]
 # le canard : un bouton par projet, et ses discussions
 names = {}
 try:

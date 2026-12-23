@@ -1529,6 +1529,7 @@ print(json.dumps(val))
         self.assertEqual({w["bureau"]: w["wf"] for w in gates["workflows"] if "bureau" in w},
                          {k: v for k, v in FIXTURE["workflows"].items() if any(x["id"] == v for x in FakeKronn().workflows)})
         self.assertEqual([w["wf"] for w in gates["askable"]], [AGENT_WF])
+        self.assertEqual([w.get("by") for w in gates["askable"]], ["ask"])  # sans projet : lu par le « Demander » du Bureau
         self.assertEqual(gates["warnings"], [])
 
     def test_gates_relaunch_skips_workflows_waiting_for_input(self):

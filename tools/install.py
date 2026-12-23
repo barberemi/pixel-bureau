@@ -22,6 +22,7 @@ MIN_VERSION = (0, 15, 2)  # la page assemblée dépasse 1 000 000 octets, la lim
 OFFICE = [("dwight", "Dwight"), ("jim", "Jim"), ("stanley", "Stanley"), ("phyllis", "Phyllis"), ("oscar", "Oscar"),
           ("angela", "Angela"), ("kevin", "Kevin"), ("creed", "Creed"), ("meredith", "Meredith"), ("toby", "Toby"),
           ("erin", "Erin"), ("ryan", "Ryan")]
+ASKS = ("ask", "ask_repo")  # Quick Prompts « interroger un agent » : créés seulement avec un agent IA
 ROLES = {"dev": ("Développement", None), "lead": ("Tech Lead", "lead"), "qa": ("Test", "qa"), "po": ("Product owner", "po"),
          "sm": ("Facilitation", "sm")}  # libellés neutres : le rôle, pas la personne
 DATASETS = ["office", "live", "team", "gates", "payroll", "avatars", "agents", "bosspages", "pagelist", "gitfut", "layout", "actions", "duck", "absences", "mails", "mail_rules", "support", "todos", "atelier", "retours", "redaction", "statuts", "sprintquest", "oeil", "rejeu_resume", "kiosque", "temps_ia"]
@@ -915,7 +916,7 @@ def reuse(ask, k, ids, tpls, with_ask, page_id):
     dont la config est perdue, ou les siens donnés par id. Seuls les éléments sans id dans la config sont proposés.
     Un homonyme qui sert la page d'une AUTRE installation encore présente (même Kronn) n'est jamais repris d'office.
     ids : {clé du modèle: id} (config actuelle). Renvoie (ids complétés, ids à garder tels quels)."""
-    missing = [key for key in tpls if not ids.get(key) and (key != "ask" or with_ask)]
+    missing = [key for key in tpls if not ids.get(key) and (key not in ASKS or with_ask)]
     if not missing:
         return ids, set()
     existing = {"workflow": k.get("/workflows"), "quick_prompt": k.get("/quick-prompts")}
@@ -1089,14 +1090,14 @@ def upsert_all(k, cfg, tpls, enabled, dry):
     for pass_ in (1, 2):
         for key, tpl in tpls.items():
             kind, (sec, field), _ = templates.TEMPLATES[key]
-            if (key == "ask" and not cfg.get("_ai_agent")) or templates.skipped(key, cfg):
-                if sec == "actions" and key not in ("regles", "support_skip", "temps_ia_tri", "cve_repo"):  # sans récap Temps passé IA : pas de tri
+            if (key in ASKS and not cfg.get("_ai_agent")) or templates.skipped(key, cfg):
+                if sec == "actions" and key not in ("regles", "support_skip", "temps_ia_tri", "cve_repo", "ask_repo"):  # sans récap Temps passé IA : pas de tri
                     cfg.setdefault(sec, {})[field] = ""  # sans agent IA / sans Jira : pas de bouton
                 else:  # sans planning Microsoft 365 : pas de cron des absences ; sans courrier : pas de règles ; sans console Support : pas de 🔕
                     (cfg.get(sec) or {}).pop(field, None)
                 continue
             body = templates.render(tpl, cfg)
-            if key == "ask":
+            if key in ASKS:
                 body["agent"] = cfg["_ai_agent"]
             ident = (cfg.get(sec) or {}).get(field)
             if ident and ident in (cfg.get("own") or []):
