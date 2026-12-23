@@ -69,7 +69,7 @@ class ModelsTest(unittest.TestCase):
         self.assertEqual(len(templates.render(TPL["review_child"], cfg(review={"page_id": PAGE}))["steps"]), 18)  # plafond de Kronn : 20
         # jamais une review vide (#2060) : l'avis sait où est sa copie de travail et dit son échec ; la garde de map_event
         # relance l'avis une fois, puis finit sans poster
-        self.assertIn('echo "---STATE:root=$root---"', child["setup"]["exec_args"][1])
+        self.assertIn('echo "---STATE:root=$racine---"', child["setup"]["exec_args"][1])
         self.assertIn('{{state.root ?? "."}}/.kronn/pr-{{state.pr}}/.review-context.json', avis["prompt_template"])
         self.assertIn('statut: \"echec\"', avis["prompt_template"])
         self.assertEqual(avis["output_format"]["schema"]["properties"]["statut"]["enum"], ["ok", "echec"])
