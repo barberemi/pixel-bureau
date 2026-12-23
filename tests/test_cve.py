@@ -342,6 +342,9 @@ class CveTest(unittest.TestCase):
         self.assertEqual(cve.partage_prs(av, {}, [cinq, six]), ({"a/one": [5], "b/two": [6]}, {}))
         self.assertEqual(cve.partage_prs(av, {"b/two": av["b/two"]}, [cinq, six]), ({"a/one": [5]}, {"b/two": [6]}))
         self.assertIn("Les autres PR sont à fermer", cve.remplace_dit({"remplace": {"a/one": [5], "b/two": [6]}}))
+        deux = {"b/two": seul(2) + seul(3)}  # deux avis d'un même paquet, chacun dans sa PR : les deux sont à garder
+        self.assertEqual(cve.partage_prs(deux, deux, [six, {"number": 8, "body": "CVE-2026-3"}]), ({}, {"b/two": [6, 8]}))
+        self.assertIn("ne pas fermer ces autres PR", cve.garder_dit({"garder": {"b/two": [6, 8]}}))
         e = etat(garder={"b/two": [6]})
         for t in (cve.carte_gate(e, r), cve.description(e), cve.corps_pr(e, "DM-1")):
             self.assertIn("#6 (b/two) corrige ce que cette mise à jour ne peut pas corriger : ne pas fermer", t)
@@ -463,7 +466,8 @@ class CveTest(unittest.TestCase):
             self.assertIn("vance/inconnu", out.getvalue())
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 cve.main(["cve.py", "lances"])
-            self.assertIn("frigo, api", out.getvalue())
+            self.assertIn("relevé demandé pour : frigo, api", out.getvalue())
+            self.assertNotIn("un run par dépôt", out.getvalue())  # un lancement a pu être refusé
 
     def test_cargo_wording_follows_the_repo(self):
         cve, e = self.cve, self.cargo_etat()

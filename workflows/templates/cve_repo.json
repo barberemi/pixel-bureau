@@ -44,7 +44,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "L'audit de sécurité sur la base à jour du dépôt (clone du Bureau ; Composer dans Docker, cargo du poste). Aucun avis, ou tous déjà cités par une PR ouverte (workflow partagé) : code 3, fin du run (0 token). Une partie déjà prise : laissée à sa PR. Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
+    "description": "L'audit de sécurité sur la base à jour du dépôt (clone du Bureau ; Composer dans Docker, cargo du poste). Aucun avis, ou tous déjà cités par une PR ouverte (workflow partagé) : code 3, fin du run (0 token). Une partie déjà prise : laissée à sa PR, sauf si le job d'audit est un check requis (bloquant) : des PR partielles se bloqueraient, une seule corrige alors tout ce qui peut l'être et cite celles qu'elle remplace ou qu'il faut garder. Des avis : mise à jour ciblée de tous les paquets visés dans le lock (sans installer), audit refait, puis la carte de ta gate.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
@@ -93,7 +93,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Juste après ta gate (elle peut attendre des heures) : une PR ouverte entre-temps, par toi ou un collègue qui a le même cron, corrige déjà tous les avis du relevé ? Code 3 : vers rien, ni ticket ni PR. 0 token.",
+    "description": "Juste après ta gate (elle peut attendre des heures) : une PR ouverte entre-temps, par toi ou un collègue qui a le même cron, corrige déjà tous les avis du relevé ? Code 3 : vers rien, ni ticket ni PR. PR illisibles, ou lock de la base changé depuis le relevé : échec avant toute écriture. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {

@@ -26,7 +26,7 @@ L'outil de chaque dépôt (cve.repos[].outil) :
   sur le poste ; sans plugins ni scripts, extensions PHP ignorées (config.platform du dépôt fait foi), aucun vendor installé ;
 - cargo : cargo et cargo-audit du poste (~/.cargo/bin), toolchain du dépôt (rust-toolchain.toml). Seules les vulnérabilités
   comptent, comme en CI ; pas les avertissements (paquet non maintenu, version retirée).
-Seul le lock change. Copie de travail : un clone du Bureau (~/.cache/pixel-bureau/cve/repos), jamais ta copie à toi.
+Seul le lock change. Copie de travail : un clone du Bureau (~/.cache/pixel-bureau/cve/clones), jamais ta copie à toi.
 
 Réglage cve (pack ou config) : repos, un objet par dépôt ; toute clé d'un dépôt peut aussi s'écrire à la racine de cve, elle
 vaut alors pour tous. Sans repos : un seul dépôt, décrit à la racine.
@@ -151,7 +151,9 @@ def clone(repo):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         run("gh", "repo", "clone", repo, path)  # complet : Kronn 0.15.4 interdit à git de compléter un clone partiel
     # fetch et push passent par git seul : gh lui prête sa connexion (poste sans credential helper, GH_TOKEN)
-    run("git", "config", "credential.https://github.com.helper", "!gh auth git-credential", cwd=path)
+    # la valeur vide d'abord : elle écarte les helpers du poste, dont un vieux jeton passerait avant gh
+    run("git", "config", "--replace-all", "credential.https://github.com.helper", "", cwd=path)
+    run("git", "config", "--add", "credential.https://github.com.helper", "!gh auth git-credential", cwd=path)
     run("git", "fetch", "--prune", "origin", cwd=path)
     return path
 
@@ -361,8 +363,9 @@ def remplace_dit(e):
 def garder_dit(e):
     """Job requis : l'autre PR corrige un avis que cette mise à jour laisse, la fermer perdrait ce correctif ; "" sans objet."""
     a = autres_pr(e, "garder")
-    return (f"{a} corrige ce que cette mise à jour ne peut pas corriger : ne pas fermer cette autre PR. Le job est requis, "
-            "il ne sera vert qu'avec les deux correctifs réunis dans une même PR.") if a else ""
+    n = len({n for ns in (e.get("garder") or {}).values() for n in ns})
+    return (f"{a} {'corrigent' if n > 1 else 'corrige'} ce que cette mise à jour ne peut pas corriger : ne pas fermer "
+            f"{'ces autres PR' if n > 1 else 'cette autre PR'}. Le job est requis, il ne sera vert qu'avec tous les correctifs réunis dans une même PR.") if a else ""
 
 
 def partage_prs(avis, restants, prs):
@@ -848,8 +851,8 @@ def cmd_rien(message, run_id=""):
 
 
 def cmd_lances():
-    print("Failles de sécurité, un run par dépôt : " + ", ".join(d["repo"].split("/")[-1] for d in depots())
-          + ".\nUn dépôt dont le run d'avant attend encore ta validation n'est pas relancé.")
+    print("Failles de sécurité, relevé demandé pour : " + ", ".join(d["repo"].split("/")[-1] for d in depots())
+          + ".\nUn dépôt dont le run d'avant attend encore ta validation n'est pas relancé : son étape « lance_… » le dit (TRIGGER_REFUSED).")
 
 
 def main(argv):
