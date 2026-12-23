@@ -141,6 +141,15 @@ class StateTest(unittest.TestCase):
         self.assertEqual(cat["dwight"]["w"], [{"id": DWIGHT_WF, "n": "Revue"}])
         self.assertEqual(cat["jim"]["w"][0]["v"], [{"name": "sujet", "label": "Sujet", "req": 1}])
 
+    def test_catalogue_keeps_the_bureau_crons_an_agent_plays(self):
+        """Hank (failles) et Angela (temps passé IA) incarnent un cron du Bureau : lançable, comme sur la page ; un cron
+        sans agent (live, courrier) n'apparaît chez personne."""
+        ags = _poche.agents([{"key": "hank", "name": "Hank", "wf": ["0c89f8c9"]}, {"key": "angela", "name": "Angela", "wf": ["8fe43539"]}], {})
+        gd = {"workflows": [{"wf": "0c89f8c9-x", "name": "Failles", "bureau": "cve"}, {"wf": "8fe43539-x", "name": "Temps IA", "bureau": "temps_ia"},
+                            {"wf": "d1128ffe-x", "name": "Live", "bureau": "live"}]}
+        self.assertEqual([(a["k"], a["w"]) for a in _poche.catalogue(ags, gd)["agents"]],
+                         [("hank", [{"id": "0c89f8c9-x", "n": "Failles"}]), ("angela", [{"id": "8fe43539-x", "n": "Temps IA"}])])
+
     def test_big_catalogue_goes_in_parts_without_cutting_forms(self):
         """Quatorze agents aux formulaires complets (listes de projets…) : plusieurs messages, aucun « trop »."""
         form = [{"name": f"v{i}", "label": "Projet " * 5, "options": [{"value": f"o{j}", "label": "Option " * 4} for j in range(10)]} for i in range(3)]
