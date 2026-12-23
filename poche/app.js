@@ -69,7 +69,7 @@ if(typeof document!=='undefined')(function(){
 const $=s=>document.querySelector(s), app=$('#app');
 const store={get(k){try{return JSON.parse(localStorage.getItem('poche.'+k));}catch(e){return null;}},
   set(k,v){try{localStorage.setItem('poche.'+k,JSON.stringify(v));}catch(e){}}};
-let fullRead=false, pair=store.get('pair'), data=store.get('data')||{}, view={tab:'accueil'}, sent=store.get('sent')||[], timer=null, busyFetch=false;
+let fullRead=false, pair=store.get('pair'), data=store.get('data')||{}, view={tab:'accueil'}, sent=store.get('sent')||[], timer=null, busyFetch=false, drawn='', sheetUp=null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // appairage : #t=<sujet>&k=<secret>[&n=<serveur ntfy>], puis l'ancre est effacée de l'adresse
@@ -126,7 +126,7 @@ async function send(c,a,what){
   try{
     const r=await fetch(`${pair.n}/${encodeURIComponent(pair.t+'-rep')}`,{method:'POST',body:canon(cmd)});
     if(!r.ok)throw new Error();
-  }catch(e){toast('Pas envoyé : vérifie le réseau.');return;}
+  }catch(e){toast('Pas envoyé : vérifie le réseau.');drawn='';render();return;} // redessiné : le curseur « glisser pour oui » se libère
   if(c!=='undo'){sent=[{n:cmd.n,c,run:a.run||a.choice||a.wf,what,at:Date.now()},...sent].slice(0,20);store.set('sent',sent);}
   toast(c==='undo'?'Annulation envoyée.':`${what} : envoyé. Le Mac le fait dans 30 s à 1 min.`,c==='undo'?null:cmd.n);
   render();
@@ -315,7 +315,8 @@ function agentView(k){
   if(!a){view.agent=null;return lancer();}
   return `<header class="top"><button type="button" class="back" data-tab="lancer">‹ AGENTS</button></header>${agentBody(a)}`;
 }
-// la feuille d'un agent : elle monte du bas par-dessus le plateau, au premier appui sur sa tête
+// la feuille d'un agent : elle monte du bas par-dessus le plateau, au premier appui sur sa tête (classe « up » posée par
+// render à l'ouverture seulement : un redessin ne la fait pas remonter)
 function sheet(k){
   const a=agentsList().find(x=>x.k===k);
   if(!a){view.sheet=null;return '';}
@@ -360,14 +361,19 @@ function restore(st){
   if(f){f.focus({preventScroll:true});try{if(st.focus.s!=null)f.setSelectionRange(st.focus.s,st.focus.e);}catch(e){}}
 }
 function render(){
-  const st=pair?keep():null;
-  if(!pair){app.innerHTML=`<main class="scr">${unpaired()}</main>`;return;}
+  if(!pair){drawn='';app.innerHTML=`<main class="scr">${unpaired()}</main>`;return;}
   const body=view.tab==='gates'?gates():view.tab==='journal'?journalView():view.tab==='lancer'?(view.agent?agentView(view.agent):lancer()):accueil();
-  app.innerHTML=`<main class="scr">${body}</main>${nav()}${view.sheet?sheet(view.sheet):''}`;
+  const html=`<main class="scr">${body}</main>${nav()}${view.sheet?sheet(view.sheet):''}`;
+  if(html!==drawn){ // rien de neuf (le cas courant, toutes les 15 s) : l'écran n'est pas touché
+    const st=keep();
+    app.innerHTML=drawn=html;
+    const sh=view.sheet&&view.sheet!==sheetUp&&app.querySelector('.sheet');if(sh)sh.classList.add('up');
+    restore(st);
+  }
+  sheetUp=view.sheet||null;
   document.body.classList.toggle('locked',!!view.sheet);
   const target=view.gate?document.getElementById('gate-'+view.gate):view.q?document.getElementById('q-'+view.q):null;
   if(target){target.scrollIntoView({block:'start'});view.gate=view.q=null;}
-  if(st)restore(st);
 }
 function go(v){view=v;render();window.scrollTo(0,0);}
 app.addEventListener('click',e=>{

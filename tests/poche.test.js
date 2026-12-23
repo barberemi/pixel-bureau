@@ -78,3 +78,39 @@ test('readState : le catalogue recollé n\'est plus un morceau ; un morceau gard
   const old = readState('', {catalogue: {t: 'catalogue', p: 5, of: 6, agents: [{k: 'erin'}]}});
   assert.strictEqual(old.catalogue, null);
 });
+
+// l'appli dans un faux navigateur : #app compte ses redessins, la feuille retient ses classes
+async function bootApp() {
+  const line = (id, v) => JSON.stringify({id, event: 'message', title: v.t, message: JSON.stringify(v)});
+  const net = {text: [line('a', {t: 'catalogue', id: 'c', p: 0, of: 1, agents: [{k: 'hank', n: 'Hank', r: 'Failles', s: 'hank', w: []}]}),
+    line('b', {t: 'etat', agents: [], gates: [], qs: []})].join('\n')};
+  const on = {}, draws = [], node = () => ({hidden: false, innerHTML: '', classList: {toggle() {}}});
+  let tick, sheet = null;
+  const app = {addEventListener: (t, f) => { on[t] = f; }, contains: () => false, querySelectorAll: () => [], querySelector: s => s === '.sheet' ? sheet : null,
+    set innerHTML(h) { draws.push(h); sheet = h.includes('class="sheet"') ? {up: false, scrollTop: 0, classList: {add() { this.o.up = true; }}} : null; if (sheet) sheet.classList.o = sheet; }};
+  const kept = {'poche.pair': JSON.stringify({t: 's', k: 'k', n: 'http://ntfy'})};
+  const ctx = {console, URLSearchParams, URL, Date, JSON, location: {hash: '', pathname: '/', href: 'http://x/'}, history: {replaceState() {}},
+    localStorage: {getItem: k => kept[k] || null, setItem: (k, v) => { kept[k] = v; }}, fetch: async () => ({ok: true, text: async () => net.text}),
+    setInterval: f => { tick = f; }, setTimeout() {}, clearTimeout() {}, clearInterval() {},
+    document: {hidden: false, body: node(), activeElement: null, querySelector: s => s === '#app' ? app : null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {}}};
+  ctx.window = {addEventListener() {}, scrollTo() {}};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(__dirname, '..', 'poche', 'app.js'), 'utf8'), ctx);
+  await new Promise(setImmediate);
+  const press = dataset => on.click({target: {closest: () => ({dataset})}});
+  return {draws, press, sheet: () => sheet, refresh: async v => { if (v) net.text = line('z' + draws.length, v); await tick(); }};
+}
+
+test('le panneau ouvert ne bouge pas au rafraîchissement : rien de neuf, rien de redessiné ; du neuf, sans rejouer l\'ouverture', async () => {
+  const a = await bootApp();
+  a.press({sel: 'hank'});
+  assert.strictEqual(a.sheet().up, true); // il monte à l'ouverture
+  const open = a.sheet(), n = a.draws.length;
+  await a.refresh(); await a.refresh();
+  assert.strictEqual(a.draws.length, n);
+  assert.strictEqual(a.sheet(), open);
+  await a.refresh({t: 'etat', agents: [{k: 'hank', st: 'fail'}], gates: [], qs: []});
+  assert.strictEqual(a.draws.length, n + 1);
+  assert.strictEqual(a.sheet().up, false);
+  a.press({close: ''}); a.press({sel: 'hank'});
+  assert.strictEqual(a.sheet().up, true); // rouvert : il remonte
+});
