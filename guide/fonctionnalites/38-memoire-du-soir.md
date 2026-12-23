@@ -24,6 +24,14 @@ Tant qu'une de ses deux validations attend, le marchand de sable vient la porter
 
 Un clic sur lui ouvre sa fiche avec la validation. Elle est aussi chez le boss, comptée une fois, comme les règles du facteur. À son arrivée, la loupe l'agrandit et le fil le note (onglet Tout), puis « 🧠 2 leçons du rejeu à valider » quand leur validation s'ouvre ; « Comment lire le plan » › 🎬 Scènes le rejoue (« ▶ voir »). La gate décidée, il repart par la porte.
 
+### Le relancer
+
+Il est aussi dans **Équipe › Agents**, « Au quotidien », même quand rien ne t'attend. Sa fiche montre son programme et **↻ Passer maintenant** : un passage en plus, tout de suite. Si son dernier passage du jour a planté, sa tuile dit « En panne ».
+
+![La fiche du marchand de sable après un échec : son programme et « ↻ Passer maintenant »](../img/fiche-marchand.png)
+
+Un passage planté ne perd rien : tes retours, et les leçons du rejeu, reviennent au passage suivant tant que l'agent n'a pas rendu sa proposition. Une proposition que tu rejettes, elle, est décidée : ces retours ne reviennent pas.
+
 ## Ce que tu valides
 
 Une gate « 🧠 Mémoire du soir » s'ouvre sur la page, comme les autres validations. Elle montre :

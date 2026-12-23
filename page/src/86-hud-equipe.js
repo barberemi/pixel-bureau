@@ -51,7 +51,7 @@ function heqBar(counts){
 }
 // la vue Tuiles : renvoie {html, objs} (objs : les objets dont la toile se pose après coup)
 function heqTilesHtml(){
-  const P=chars.filter(c=>c.person), A=chars.filter(c=>!c.person&&!c.visitor&&c.wf&&c.wf.length), V=chars.filter(c=>c.visitor&&!c.guest), B=heqObjects();
+  const P=chars.filter(c=>c.person), A=chars.filter(c=>(!c.person&&!c.visitor||cronGuest(c))&&c.wf&&c.wf.length), V=chars.filter(c=>c.visitor&&!c.guest), B=heqObjects();
   const [fam0,sub]=(HEQ.fam||'').split(':'), A1=sub?A.filter(c=>famKind(c)===sub):A; // « wf:page » : une seule famille d'agents
   const fam=[['team','L\'équipe',P,''],['wf',sub&&AFAM[sub]?AFAM[sub].t:'Les agents',A1,' heq-ag'],['vis','Les visiteurs du jour',V,'']].filter(g=>!fam0||g[0]===fam0);
   const pool=[...fam.flatMap(g=>g[2].map(heqSt)),...(HEQ.fam?[]:B.map(heqObjSt))], counts={all:pool.length};

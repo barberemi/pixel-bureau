@@ -200,3 +200,44 @@ test('les gates en carte de décision (memoire.py, _gate) : le compte, l\'alerte
   assert.equal(J(`sandIsRejeu(${JSON.stringify({message: rej})})`), true, 'reconnue sans le nom de la gate');
   assert.deepEqual(J(`sandCounts(${JSON.stringify({message: rej})})`), {mem: false, rejeu: 2});
 });
+
+// ---------- son cron : dans les agents, relançable même après un échec ----------
+const NIGHT = `Date.parse('${at('22:30')}')`;
+function withCron() {
+  run(`GATES=[];SCENE_DEMO=null;T=${NIGHT};CFG.workflows={...CFG.workflows,memoire:'mem0demo-0000'};byKey.g_marchand.wf=[memWf()];byKey.g_marchand.runs=[];
+    ACTIONS.relaunch=true;RELAUNCH=[{wf:memWf()+'-0000',name:'Le Bureau · mémoire du soir',trigger:'cron',bureau:'memoire',params:''}];
+    DATA.crons=[{wf:memWf()+'-0000',name:'Le Bureau · mémoire du soir',schedule:'0 22 * * 1-5',loc:true}];`);
+}
+const memRun = (status, extra = '') => `{run:'r-mem',wf:memWf()+'-0000',wf_name:'Le Bureau · mémoire du soir',status:'${status}',steps:[],_s:${NIGHT}-6e5,_e:${NIGHT}-3e5,_ve:${NIGHT}-3e5${extra}}`;
+
+test('cron installé : le marchand est rangé avec les agents « au quotidien », sans bureau, et reste un invité', () => {
+  withCron();
+  assert.equal(J('famKind(byKey.g_marchand)'), 'jour');
+  assert.equal(J('byKey.g_marchand.guest && !byKey.g_marchand.seat'), true);
+  assert.equal(J("heqTilesHtml().html.split('data-heq=\"g_marchand\"').length"), 2, 'une seule tuile');
+  assert.equal(J("(FILTER='wf:jour',inFilter(byKey.g_marchand))"), true);
+  run('FILTER=null;CFG.workflows.memoire="";');
+  assert.equal(J('famKind(byKey.g_marchand)'), null, 'cron pas installé : un invité comme les autres');
+  assert.doesNotMatch(J('heqTilesHtml().html'), /g_marchand/);
+  assert.equal(J("cronGuest(byKey.g_gandalf)"), false);
+});
+
+test('dernier passage en échec, aucune gate : pas sur le plan, sa fiche et sa tuile le disent (le bouton : cron.test.js)', () => {
+  withCron();
+  run(`byKey.g_marchand.runs=byKey.g_marchand.top=[${memRun('Failed')}];`);
+  assert.equal(J('stateAt(byKey.g_marchand,T).st'), 'off');
+  assert.match(J('stateAt(byKey.g_marchand,T).label'), /a échoué : à relancer/);
+  assert.deepEqual(J('sceneTag(byKey.g_marchand,{st:"off"})'), ['En panne', 'err']);
+  run(`byKey.g_marchand.runs=byKey.g_marchand.top=[${memRun('Success')}];`);
+  assert.deepEqual(J('sceneTag(byKey.g_marchand,{st:"off"})'), ['Au repos', 'abs']);
+});
+
+test('son run en attente est dans les données et dans les gates : la validation compte une fois', () => {
+  withCron();
+  run(`{const r=${memRun('WaitingApproval')};r._ve=Infinity;r._e=null;const c=byKey.g_marchand;c.runs=c.top=[r];
+    GATES=[{run:'r-mem',wf:memWf()+'-0000',wf_name:SAND_WF,gate:'boss',since:'${at('22:20')}',message:'2 leçons à valider'}];c._st=stateAt(c,T);}`);
+  assert.equal(J('byKey.g_marchand._st.st'), 'gate');
+  assert.equal(J('gateRunsOf(byKey.g_marchand).length'), 1);
+  assert.equal(J('loneGates().length'), 0);
+  run('GATES=[];byKey.g_marchand.runs=[];byKey.g_marchand.top=[];');
+});

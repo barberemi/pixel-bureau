@@ -637,6 +637,11 @@ SHOTS = {
                    "RELAUNCH=[...RELAUNCH,{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles de sécurité',bureau:'cve',params:''}];"
                    "DATA.crons=[...(DATA.crons||[]),{wf:'cafe1111-0000-0000-0000-000000000000',name:'Le Bureau · failles de sécurité',schedule:'0 9 * * 1-4',loc:true}];"
                    "COLLAPSED['fiche:programme']=false;setTimeout(()=>select('angela'),600);", "#side"),
+    # le marchand de sable, un invité rangé avec les agents (cronGuest) : son passage de 22 h a échoué, aucune gate n'attend
+    "fiche-marchand": (1400, 1200, AT(23) + "ACTIONS.relaunch=true;{const W='mem0demo-0000-0000-0000-000000000000',N='Le Bureau · mémoire du soir';CFG.workflows={...CFG.workflows,memoire:W};"
+                       "const c=byKey.g_marchand;c.wf=['mem0demo'];c.runs=c.top=[{run:'demo-mem',wf:W,wf_name:N,status:'Failed',steps:[],_s:T-36e5,_e:T-35e5,_ve:T-35e5}];"
+                       "RELAUNCH=[...RELAUNCH,{wf:W,name:N,bureau:'memoire',params:''}];DATA.crons=[...(DATA.crons||[]),{wf:W,name:N,schedule:'0 22 * * 1-5',loc:true}];}"
+                       "COLLAPSED['fiche:programme']=false;setTimeout(()=>select('g_marchand'),600);", "#side"),
 }
 # captures qui ne visent aucun personnage de la démo : valables avec n'importe quelle équipe (--team)
 TEAM_SHOTS = ["plan", "qui-fait-quoi", "fil", "recap", "kanban", "mep", "calendrier", "fiche-agent", "scene-retro",

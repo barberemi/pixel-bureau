@@ -18,7 +18,8 @@ workflows/templates/memoire.json. Le relevé lit ce que les workflows gardent d�
 - rejeu : les écarts que le juge du rejeu (Palpatine, workflows/rejeu.py) a vus, avec leur leçon, hors jeu témoin ;
   « acceptable » n'est jamais retenu, « ticket_vague » va à la proposition classique (fiche ticket), « choix_agent » et
   « convention » à une seconde proposition (fiche impl), validée à sa propre gate.
-Un fait n'entre qu'une fois au journal (memoire/journal/<date>.jsonl, gardé JOURNAL_JOURS jours). Rien de nouveau : code 3,
+Un fait n'entre qu'une fois au journal (memoire/journal/<date>.jsonl, gardé JOURNAL_JOURS jours), et seulement quand `propose`
+a lu la proposition de l'agent : d'ici là il attend dans attente.json, et revient si le run plante. Rien de nouveau : code 3,
 le run saute à la fin sans agent. La proposition ne change rien : code 3 aussi.
 
 Kronn arrête le run sur un « Rejeter » (statut Failed, plus aucune étape) : un refus de la gate boss empêcherait la gate
@@ -256,6 +257,41 @@ def journal(jours=JOURNAL_JOURS):
     return out
 
 
+def attente():
+    """Les faits relevés que `propose` n'a pas encore traités ({"run", "faits"}) : au journal avec lui, sinon au relevé suivant."""
+    try:
+        a = read_json(mpath("attente.json"))
+    except (OSError, ValueError):
+        a = None
+    a = a if isinstance(a, dict) else {}
+    return {"run": a.get("run"), "faits": [x for x in a.get("faits") or [] if isinstance(x, dict) and x.get("id") and x.get("workflow")]}
+
+
+def seconde(x):
+    """Un fait du rejeu pour la fiche impl : il va à la seconde proposition (gate boss_rejeu)."""
+    return bool(x.get("rejeu")) and x["workflow"] == "impl"
+
+
+def traites(run, rejeu):
+    """Les faits de ce run passent au journal : ceux de la seconde proposition (rejeu) ou les autres. Le fichier du jour est
+    réécrit d'un coup, sans doublon (après « Changements », propose repasse)."""
+    a = attente()
+    if a["run"] != run:
+        return
+    faits, vus = [x for x in a["faits"] if seconde(x) == rejeu], {x.get("id") for x in journal()}
+    neufs = [x for x in faits if x["id"] not in vus]
+    if neufs:
+        path = mpath("journal", now().astimezone(TZ).strftime("%Y-%m-%d") + ".jsonl")
+        try:
+            avant = open(path, encoding="utf-8").read()
+        except OSError:
+            avant = ""
+        write_text(path, avant + ("\n" if avant and not avant.endswith("\n") else "") + "".join(
+            json.dumps(x, ensure_ascii=False) + "\n" for x in sorted(neufs, key=lambda x: str(x.get("at")))))
+    if faits:
+        write_json(mpath("attente.json"), {"run": run, "faits": [x for x in a["faits"] if x not in faits]})
+
+
 def purge():
     lim = (now() - datetime.timedelta(days=JOURNAL_JOURS)).strftime("%Y-%m-%d")
     for f in glob.glob(mpath("journal", "*.jsonl")):
@@ -285,14 +321,16 @@ def bloc(faits, maxi):
 def reportees(run):
     """Les leçons du rejeu d'un run fini avant leur gate (la gate boss rejetée : Kronn arrête le run ; ou coupé, annulé) :
     elles reviennent ce soir. Celles dont la gate s'est ouverte (passage.json) et qui n'ont pas été validées sont jetées :
-    rejetées, ou laissées sans décision jusqu'au bout du délai. Dans tous les cas, a_valider est vidé."""
+    rejetées, ou laissées sans décision jusqu'au bout du délai, et a_valider est vidé. Celles qui reviennent y restent jusqu'à
+    ce que `propose` les remplace : un run mort avant lui ne les perd pas."""
     lec = lecons_lit()
     av = lec["a_valider"]
     if not av or (run and av.get("run") == run):
         return []
     p = passage()
     out = [] if p.get("rejeu") and p.get("run") == av.get("run") else [x for x in av.get("lecons") or [] if isinstance(x, dict) and x.get("lecon")]
-    lecons_ecrit({**lec, "a_valider": None})
+    if not out:
+        lecons_ecrit({**lec, "a_valider": None})
     return out
 
 
@@ -312,20 +350,18 @@ def releve(*args):
             nouveaux += [x for x in src(depuis) if x["id"] not in vus and x["workflow"] in actifs]
         except Exception as e:  # une source illisible n'empêche pas les autres
             erreurs.append(f"{wf} : {e}")
-    nouveaux = list({x["id"]: x for x in nouveaux}.values())
-    if nouveaux:
-        path = mpath("journal", now().astimezone(TZ).strftime("%Y-%m-%d") + ".jsonl")
-        with open(path, "a", encoding="utf-8") as f:
-            for x in sorted(nouveaux, key=lambda x: x["at"]):
-                f.write(json.dumps(x, ensure_ascii=False) + "\n")
+    # ceux d'un run mort avant sa proposition, même si leur source a été purgée depuis
+    nouveaux = [x for x in attente()["faits"] if x["id"] not in vus and x["workflow"] in actifs and (when(x.get("at")) or depuis) >= depuis] + nouveaux
+    nouveaux = sorted({x["id"]: x for x in nouveaux}.values(), key=lambda x: str(x.get("at")))
+    write_json(mpath("attente.json"), {"run": run, "faits": nouveaux})  # au journal quand propose les a traités
     for e in erreurs:
         print("bureau : source illisible, " + e, file=sys.stderr)
     # la seconde proposition : les leçons du rejeu pour la fiche impl (nouvelles, et celles d'un run fini avant leur gate)
-    rejeu = [x["rejeu"] for x in nouveaux if x.get("rejeu") and x["workflow"] == "impl"]
+    rejeu = [x["rejeu"] for x in nouveaux if seconde(x)]
     vues = {(x["ticket"], x["cause"], x["lecon"]) for x in rejeu}
     rejeu += [x for x in reportees(run) if "impl" in actifs and (x.get("ticket"), x.get("cause"), x.get("lecon")) not in vues]
     write_json(mpath("rejeu.json"), {"run": run, "lecons": rejeu})
-    nouveaux = [x for x in nouveaux if not (x.get("rejeu") and x["workflow"] == "impl")]
+    nouveaux = [x for x in nouveaux if not seconde(x)]
     if not nouveaux and not rejeu:
         print("Aucun retour nouveau depuis le dernier relevé : la mémoire reste telle quelle.")
         sys.exit(3)
@@ -422,8 +458,10 @@ def propose(run=""):
     pa = passage()
     deja = bool(run) and pa.get("run") == run and pa.get("rejeu")  # gate boss_rejeu déjà ouverte : la classique est décidée
     rejeu, ravis = rejeu_propose(p, run)
+    if isinstance(p, dict) or rejeu:
+        traites(run, True)  # désormais dans a_valider (lecons.json), ou écartées par l'agent
     if not isinstance(p, dict) and not rejeu:
-        print("La proposition de l'agent est illisible : la mémoire reste telle quelle.")
+        print("La proposition de l'agent est illisible : la mémoire reste telle quelle, les retours reviennent au prochain relevé.")
         sys.exit(3)
     permis = ("equipe",) + memoire_actifs()
     fiches, avis, diffs, lignes, ajout, retrait = {}, [], [], [], 0, 0
@@ -452,6 +490,8 @@ def propose(run=""):
         avis.append(f"{len(mal)} leçon(s) rangée(s) en « à graver » alors qu'elle(s) vise(nt) une fiche de la mémoire ("
                     + ", ".join(dict.fromkeys(court(x.get("cible"), 40) for x in mal)) + ") : approuver ne les écrit nulle part, "
                     "Changements pour que l'agent les mette dans la fiche")
+    if isinstance(p, dict) and not deja:  # la proposition est lue, « rien à changer » compris ; illisible : ils reviennent
+        traites(run, False)
     if not fiches and not promos and not mal:
         fin_ = "L'agent ne propose aucun changement : la mémoire reste telle quelle." + (" " + " ; ".join(avis) if avis else "")
         if rejeu:  # code 4 : directement à la gate des leçons du rejeu

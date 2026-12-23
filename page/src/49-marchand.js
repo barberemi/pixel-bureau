@@ -47,16 +47,25 @@ function sandStops(){
   const d=p=>Math.abs(p[0]-EXIT[0])+Math.abs(p[1]-EXIT[1]);
   return out.length>1&&d(out[out.length-1])<d(out[0])?out.reverse():out;
 }
+// sans gate, il n'est pas sur le plan : sa fiche et sa tuile disent où en est son cron (en échec : à relancer)
+const sandLast=(c,t)=>(c.runs||[]).filter(r=>r._s<=t).sort((a,b)=>b._s-a._s)[0];
+const sandFailed=(c,t)=>{const r=cronGuest(c)&&sandLast(c,t);return !!r&&r.status==='Failed'&&!(r._e>t)&&runOutcome(r)==='ko';}; // une gate rejetée n'est pas une panne
+function sandRest(c,t){
+  const r=cronGuest(c)&&sandLast(c,t);
+  if(sandFailed(c,t))return 'Son dernier passage a échoué : à relancer';
+  if(r&&['Running','Pending'].includes(r.status))return 'Relit les retours du jour';
+  return 'Passe le soir, quand la mémoire a des leçons à te proposer';
+}
 function sandmanState(c,t){
   const demo=SCENE_DEMO&&SCENE_DEMO.flag==='memoire'&&t>=SCENE_DEMO.s; // 46-gallery.js : la scène jouée maintenant
   const g=demo?null:sandGate(t);
-  if(!g&&!demo)return {st:'off',cloud:true,label:'Passe le soir, quand la mémoire a des leçons à te proposer'}; // il repart sur son nuage, l'ours avec lui
+  if(!g&&!demo)return {st:'off',cloud:true,label:sandRest(c,t)}; // il repart sur son nuage, l'ours avec lui
   const s0=demo?SCENE_DEMO.s:ms(g.since)||t, stops=sandStops(), k=demo?{mem:3,rejeu:2}:sandCounts(g), b=sandBubble(k);
   const i=stops.length?Math.floor(Math.max(0,t-s0)/SAND_STOP)%stops.length:0;
   const quoi=[k.mem!==false?sandText(k.mem)+' pour les agents':'',k.rejeu?sandText(k.rejeu)+' du rejeu de Palpatine':''].filter(Boolean).join(' et ');
   const o={st:'gate',zone:stops.length?'visit':'gate',visit:stops[i],cloud:true,hot:b.hot,scrolls:{mem:k.mem!==false,rejeu:!!k.rejeu},
     label:'Te propose '+quoi+' (mémoire du soir) : attend ta validation',bubble:b.bubble};
-  if(g){c.wf=[String(g.wf).slice(0,8)];o.run={run:g.run,wf_name:g.wf_name,_s:ms(g.since)};} // ses gates sont les siennes : leur carte dans sa fiche
+  if(g){c.wf=[String(g.wf).slice(0,8)];o.run=(c.runs||[]).find(r=>r.run===g.run)||{run:g.run,wf_name:g.wf_name,_s:ms(g.since)};} // ses gates sont les siennes : leur carte dans sa fiche
   return o;
 }
 const SAND_PAL={"a": "#2a1c14", "b": "#7a4a2a", "c": "#d9b088", "d": "#ffffff", "e": "#a07850", "f": "#956039", "g": "#7d7aa6", "h": "#e6e4f4", "i": "#fbfaff", "j": "#c3c0dc",

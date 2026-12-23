@@ -65,6 +65,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Le marchand de sable se relance depuis la page** : il est rangé avec les agents « Au quotidien », et sa fiche a « ↻ Passer maintenant », même quand la mémoire du soir a planté. Un passage planté ne perd plus tes retours ni les leçons du rejeu : ils ne sont traités qu'une fois la proposition de l'agent rendue.
 - **Hank et Angela se lancent depuis le Bureau de poche** : leur fiche sur le téléphone disait « Rien à lancer d'ici », parce que le catalogue écartait tous les crons du Bureau. Ceux qu'un agent incarne (failles de sécurité, temps passé IA) y sont, comme sur la page ; les autres (live, courrier, bilans) restent cachés.
 - **Dwight poste de nouveau ses revues** : l'avis cherchait ses fichiers dans un dossier au nom coupé (Kronn arrête la valeur d'un état au premier `---`, présent dans le nom de la copie de travail). Une revue non postée faute de matière finit maintenant en échec, au lieu d'un succès trompeur.
 - **Failles de sécurité, les PR partielles et les avis non notés** : sur un job requis, deux PR qui se partagent les avis ne comptent plus comme « déjà pris », et une PR qui corrige un avis que la mise à jour laisse n'est plus annoncée « à fermer ». Un avis sans note CVSS 3 est dit « non noté » et passe en tête. Composer garde son blocage des paquets malveillants. `git` prend la connexion de `gh`, avant celle du poste. Le compte rendu du cron ne dit plus lancé un relevé refusé. Le ménage des 30 jours épargne les clones.

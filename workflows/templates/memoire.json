@@ -41,7 +41,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "À 22 h, heure du bureau (memoire.heure) : les retours humains depuis le dernier relevé, lus dans ce que gardent les workflows (historique des tickets, retours.md de la chaîne, état des corrections, historique des revues), et les écarts des rejeux finis (hors jeu témoin), au journal ; les leçons du rejeu d'un run arrêté avant leur gate reviennent ; rien de nouveau : code 3, fin sans agent (0 token).",
+    "description": "À 22 h, heure du bureau (memoire.heure) : les retours humains depuis le dernier relevé, lus dans ce que gardent les workflows (historique des tickets, retours.md de la chaîne, état des corrections, historique des revues), et les écarts des rejeux finis (hors jeu témoin), en attente jusqu'à la proposition ; les leçons du rejeu d'un run arrêté avant leur gate reviennent ; rien de nouveau : code 3, fin sans agent (0 token).",
     "exec_command": "python3",
     "exec_args": [
      "-c",

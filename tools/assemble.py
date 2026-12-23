@@ -444,7 +444,7 @@ def defaults(cfg):
 SETTINGS = ("rhythm", "gitfut", "wiki_posters", "microsoft", "agents", "review", "fix", "support", "env", "deploy", "jira", "impl", "mep", "combles", "fastly", "scenes", "enseigne", "branchements", "boutons",
             "rejeu", "traductions", "cve", "kiosque", "temps_ia")
 # crons du Bureau incarnés par un personnage du casting (clé model) : leur id est rangé sous workflows, pas sous models
-CRON_MODELS = ("cve", "temps_ia")  # temps_ia : Angela, le récap Temps passé IA (49-angela.js)
+CRON_MODELS = ("cve", "temps_ia", "memoire")  # temps_ia : Angela (49-angela.js) ; memoire : le marchand de sable, un invité (49-marchand.js)
 AGENT_FIELDS = ("key", "name", "role", "wf", "seat", "sprite")  # ordre des champs d'un agent, comme l'installateur l'écrit
 
 

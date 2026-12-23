@@ -49,6 +49,12 @@ class MemoireTest(unittest.TestCase):
         os.makedirs(self.mem, exist_ok=True)
         Path(self.mem, nom + ".md").write_text(f"# Mémoire · {nom}\n\n" + "".join(f"- {x}\n" for x in lecons))
 
+    RIEN = json.dumps({"fiches": [], "promotions": []})
+
+    def jour(self, d=NOW):
+        p = Path(self.mem, "journal", d.strftime("%Y-%m-%d") + ".jsonl")
+        return p.read_text().splitlines() if p.exists() else []
+
     # ---------- sources ----------
     def ticket(self, run, *retours, essai=False):
         d = Path(self.tmp, ".local/share/pixel-bureau/historique/ticket")
@@ -113,8 +119,9 @@ class MemoireTest(unittest.TestCase):
         self.assertIn("### Fiche `ticket`", out)
         self.assertIn("- [redaction] Un critère d'acceptation par comportement", out)
         self.assertIn("### Fiche `equipe` (commune à tous ; 25 leçons au plus)\n(vide)", out)
-        jour = Path(self.mem, "journal", NOW.strftime("%Y-%m-%d") + ".jsonl").read_text().splitlines()
-        self.assertEqual(len(jour), 5)
+        self.assertEqual(self.jour(), [], "rien au journal avant la proposition")
+        self.run_("propose", stdin=self.RIEN)
+        self.assertEqual(len(self.jour()), 5)
         # le soir suivant, rien de nouveau : code 3, fin sans agent ; un retour de plus repart, les autres en « déjà vus »
         again = self.run_("releve", now=NOW + timedelta(days=1))
         self.assertEqual(again.returncode, 3, again.stdout)
@@ -367,8 +374,10 @@ class MemoireTest(unittest.TestCase):
         self.assertNotIn("Leçon du jeu témoin", out, "le jeu témoin mesure, il n'apprend rien")
         self.assertNotIn("Leçon d'un angle imposé", out, "un angle imposé au Plan mesure une façon de faire, il n'apprend rien")
         self.assertNotIn("autre approche", out, "acceptable : jamais retenu")
-        self.assertEqual(len(Path(self.mem, "journal", NOW.strftime("%Y-%m-%d") + ".jsonl").read_text().splitlines()), 3)
+        self.assertEqual(self.jour(), [])
         self.assertEqual(len(json.loads(Path(self.mem, "rejeu.json").read_text())["lecons"]), 2)
+        self.run_("propose", "run-a", stdin=json.dumps({"fiches": [], "promotions": [], "rejeu": []}))
+        self.assertEqual(len(self.jour()), 3)
         again = self.run_("releve", "run-b", now=NOW + timedelta(days=1))
         self.assertEqual(again.returncode, 3, "un écart n'entre qu'une fois au journal")
         self.assertEqual(self.run_("releve", "run-c", workflows=["ticket"], now=NOW + timedelta(days=1)).returncode, 3)
@@ -465,7 +474,10 @@ class MemoireTest(unittest.TestCase):
         nxt = self.run_("releve", "run-b", now=NOW + timedelta(days=1))
         self.assertEqual(nxt.returncode, 0, nxt.stdout)
         self.assertIn("- ⚡ DM-7 · choix_agent : Lis le ticket lié", nxt.stdout)
-        self.assertIsNone(self.lecons()["a_valider"], "vidé au relevé")
+        self.assertEqual(self.lecons()["a_valider"]["run"], "run-a", "gardées jusqu'à la proposition")
+        # ce run-là plante avant sa proposition : elles reviennent encore, une seule fois
+        nxt = self.run_("releve", "run-b", now=NOW + timedelta(days=1))
+        self.assertEqual(nxt.stdout.count("Lis le ticket lié"), 1, nxt.stdout)
         self.run_("propose", "run-b", stdin=json.dumps({"fiches": [], "promotions": [], "resume": "x"}))
         self.assertEqual(self.lecons()["a_valider"]["run"], "run-b")
         # cette fois leur gate s'ouvre, puis le boss la rejette : elles ne reviennent pas
@@ -473,6 +485,49 @@ class MemoireTest(unittest.TestCase):
         third = self.run_("releve", "run-c", now=NOW + timedelta(days=2))
         self.assertEqual(third.returncode, 3, third.stdout)
         self.assertIsNone(self.lecons()["a_valider"])
+
+    # ---------- un run planté ne perd rien ----------
+    def test_feedback_of_a_run_that_died_comes_back(self):
+        self.ticket("aaaa1111", (3, "Titre en anglais"))
+        self.rejeu("DM-7", "run1", [("x", "choix_agent", "Lis le ticket lié", "")])
+        self.assertEqual(self.run_("releve", "run-a").returncode, 0)
+        # l'agent plante ; la source est purgée entre-temps ; on relance deux fois
+        shutil.rmtree(Path(self.tmp, ".local/share/pixel-bureau/historique"))
+        for run in ("run-b", "run-c"):
+            out = self.run_("releve", run)
+            self.assertEqual(out.returncode, 0, out.stdout)
+            neufs = out.stdout.split("## Retours nouveaux")[1].split("## Retours déjà vus")[0]
+            self.assertEqual(neufs.count("Titre en anglais"), 1)
+            self.assertEqual(out.stdout.count("Lis le ticket lié"), 1)
+        # « rien à changer » est une proposition : traité, une seule ligne par retour même si propose repasse
+        for _ in range(2):
+            self.run_("propose", "run-c", stdin=json.dumps({"fiches": [], "promotions": [], "rejeu": []}))
+        self.assertEqual(len(self.jour()), 2)
+        self.assertEqual(self.run_("releve", "run-d").returncode, 3)
+
+    def test_unreadable_proposal_brings_the_feedback_back(self):
+        self.ticket("aaaa1111", (3, "Titre en anglais"))
+        self.run_("releve", "run-a")
+        self.assertEqual(self.run_("propose", "run-a", stdin="désolé").returncode, 3)
+        self.assertIn("Titre en anglais", self.run_("releve", "run-b").stdout)
+        # avec des leçons du rejeu, le run va à leur gate : elles sont traitées, le retour revient quand même
+        self.rejeu("DM-7", "run1", [("x", "choix_agent", "Lis le ticket lié", "")])
+        self.run_("releve", "run-c")
+        self.assertEqual(self.run_("propose", "run-c", stdin="désolé").returncode, 4)
+        self.assertEqual(self.run_("propose_rejeu", "run-c").returncode, 0)
+        out = self.run_("releve", "run-d").stdout
+        self.assertIn("Titre en anglais", out)
+        self.assertNotIn("Lis le ticket lié", out)
+
+    def test_a_rejected_gate_is_not_a_crash_and_old_journals_count(self):
+        self.ticket("aaaa1111", (3, "Titre en anglais"))
+        self.run_("releve", "run-a")
+        prop = json.dumps({"fiches": [{"nom": "ticket", "contenu": "- Titres en français", "pourquoi": "x"}], "promotions": [], "resume": "x"})
+        self.assertEqual(self.run_("propose", "run-a", stdin=prop).returncode, 0)
+        self.assertEqual(self.run_("releve", "run-b").returncode, 3, "gate rejetée : décidé, il ne revient pas")
+        # un journal d'avant, sans attente.json : ses lignes sont traitées
+        os.remove(Path(self.mem, "attente.json"))
+        self.assertEqual(self.run_("releve", "run-c").returncode, 3)
 
     def test_memoire_script_gets_the_rejeu_folder(self):
         code = templates.script_code("workflows/memoire.py", {**copy.deepcopy(FIXTURE), "rejeu": {"dossier": "/x/rejeu", "temoin": [1]}})

@@ -6,7 +6,7 @@ Chaque soir, les retours humains du jour deviennent des leçons courtes que les 
 
 | Niveau | Où | Qui l'écrit | Taille |
 |---|---|---|---|
-| Journal (faits bruts) | `<memoire.dossier>/journal/<date>.jsonl` | `workflows/memoire.py releve`, 0 token | 60 jours gardés (`JOURNAL_JOURS`) [src: file: workflows/memoire.py:22] |
+| Journal (faits bruts) | `<memoire.dossier>/journal/<date>.jsonl` | `workflows/memoire.py` : `releve` les met en attente, `propose` les y écrit, 0 token | 60 jours gardés (`JOURNAL_JOURS`) [src: file: workflows/memoire.py:22] |
 | Mémoire (leçons) | `<memoire.dossier>/{equipe,ticket,impl,revue,correction}.md` | l'agent `consolide`, après ta gate | 25 leçons pour `equipe`, 40 pour les autres, 400 caractères par leçon [src: file: workflows/memoire.py:25] |
 | Règles du dépôt | `docs/`, skills, consignes du pack | toi, en PR, sur proposition de l'agent (« À graver dans le dépôt ») | stable |
 
@@ -77,6 +77,13 @@ Recopié au rendu dans les scripts qui l'importent (`LIB_IMPORT` de `tools/templ
 | revue | `review.py poste` (contexte, docs, lecture, securite) ; l'avis la lit dans `.review-context.json`, section `---MEMOIRE---` | le poste ; `avis` [src: file: workflows/review.py:304] |
 | correction | `pr_update.py fix_prepare`, fin de la sortie (prompt de l'agent fix, et du poste 💬 retours de la chaîne) | aucun : toute la fiche [src: file: workflows/pr_update.py:560] |
 
+## Un run qui plante ne perd rien
+
+- `releve` range les faits nouveaux dans `<memoire.dossier>/attente.json` (`{run, faits}`), pas au journal. `propose` les passe au journal (`traites`), une fois la proposition de l'agent lue, « rien à changer » compris. Un run mort avant : ils sont relus au relevé suivant, même si leur source a été purgée. Les lignes d'un journal d'avant comptent comme traitées [src: file: workflows/memoire.py:traites].
+- Proposition illisible : les retours reviennent ; les leçons du rejeu, elles, vont à leur gate telles quelles.
+- Leçons du rejeu reportées (`reportees`) : `a_valider` de `lecons.json` reste en place jusqu'à ce que `propose` le remplace.
+- Une gate rejetée n'est pas un plantage : `propose` est passé, les retours sont traités.
+
 ## Le marchand de sable (`page/src/49-marchand.js`)
 
 Invité commun (`team/guests.json`, `on: "memoire"`), planche `sprites/common/marchand/` (recette `marchand` de `sprites/heralds.py` : calques LPC, écharpe dessinée par `echarpe()`) ; son ours et son nuage sont des cartes de pixels dessinées par la page (`SAND_BEAR`, `SAND_CLOUD`) [src: file: page/src/49-marchand.js:1].
@@ -86,6 +93,7 @@ Invité commun (`team/guests.json`, `on: "memoire"`), planche `sprites/common/ma
 - Les parchemins (`scrolls`, dessinés par `drawSandman` à sa gauche, sur le nuage) : `SAND_SCROLL` (cachet violet, la mémoire) tant que la gate boss attend, `SAND_SCROLL_R` (cachet rouge, petit éclair) tant que des leçons du rejeu attendent ; celui d'une gate décidée disparaît.
 - `sandRejeuLessons()` : les leçons du rejeu à valider, lues en direct dans la gate ouverte du marchand (celle du rejeu, ou l'annonce de la gate boss), 0 sinon ; la fiche de Palpatine les montre en priorité, avant `REJEU_SUM.lecons.a_valider` [src: file: page/src/49-marchand.js:sandRejeuLessons].
 - Les gates sont les siennes : `c.wf` et `run` (sa carte dans sa fiche), `sandmanOwns` (tout le workflow) dans `loneGates` (jamais orphelines chez le boss), comme `postmanOwns` du facteur [src: file: page/src/55-actions.js:121].
+- Son cron : `cronGuest` (32-familles.js) le range dans Équipe › Agents, famille « Au quotidien », si `CFG.workflows.memoire` est posé ; sa fiche a « ⏰ Son programme » et « ↻ Passer maintenant », gate ou pas (jamais en mode TV). Il reste un invité : ni bureau, ni place sur le plan sans gate. Ses runs entrent dans les instantanés (`AGENT_CRONS`, `workflows/_lib.py`). Dernier run du jour en échec : « En panne » sur sa tuile (`sandFailed` ; une gate rejetée n'en est pas une).
 - 🧠 : icône pixel de `PIX_ICONS` (46-icones.js), dessinée à la place de l'emoji dans toute toile. Galerie (`SCENE_DEMO.flag = 'memoire'` : 3 leçons et 2 du rejeu, les deux parchemins), loupe (`loupeKind` : `sand`), fil (`feedLifeEvents` : « arrive sur son nuage : 3 leçons à valider, puis 2 leçons du rejeu à valider », puis « 2 leçons du rejeu à valider » à l'ouverture de leur gate), légende du RDC (Invités), capture `marchand` de `tools/shots.py`.
 
 ## Réglage `memoire` (`bureau.config.json`)
