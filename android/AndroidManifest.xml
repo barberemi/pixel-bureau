@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bureau de poche, l'appli Android : une coquille autour de poche/ (GitHub Pages). Compilée par tools/apk.py, qui pose la version. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.barberemi.bureau">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <application android:label="Bureau" android:icon="@mipmap/ic_launcher" android:theme="@style/Nuit"
+      android:allowBackup="false" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <!-- bureau://ouvrir?l=<ancre> : « Relier l'appli » depuis le navigateur -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="bureau" android:host="ouvrir"/>
+      </intent-filter>
+      <!-- les liens des notifications, une fois « Ouvrir les liens compatibles » accepté dans les réglages d'Android -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https" android:host="@string/hote" android:pathPrefix="@string/chemin"/>
+      </intent-filter>
+    </activity>
+    <receiver android:name=".MajRecue" android:exported="false"/>
+  </application>
+</manifest>

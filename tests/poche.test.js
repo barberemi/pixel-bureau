@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const {canon, sign, readState, params, decor, badge, hm, asChips, crons, whenTag, inTxt} = require(path.join(__dirname, '..', 'poche', 'app.js'));
+const {newer, appLink, canon, sign, readState, params, decor, badge, hm, asChips, crons, whenTag, inTxt} = require(path.join(__dirname, '..', 'poche', 'app.js'));
 
 test('canon : clés triées, sans espace, unicode tel quel (comme Python)', () => {
   assert.strictEqual(canon({b: 1, a: {'é': '✅', c: [1, 'x']}}), '{"a":{"c":[1,"x"],"é":"✅"},"b":1}');
@@ -80,7 +80,8 @@ test('readState : le catalogue recollé n\'est plus un morceau ; un morceau gard
 });
 
 // l'appli dans un faux navigateur : #app compte ses redessins, la feuille retient ses classes
-async function bootApp(...more) {
+async function bootApp(...more) { return bootWith({}, ...more); }
+async function bootWith(win, ...more) {
   const line = (id, v) => JSON.stringify({id, event: 'message', title: v.t, message: JSON.stringify(v)});
   const net = {text: [line('a', {t: 'catalogue', id: 'c', p: 0, of: 1, agents: [{k: 'hank', n: 'Hank', r: 'Failles', s: 'hank', w: []}]}),
     line('b', {t: 'etat', agents: [], gates: [], qs: []}), ...more.map((v, i) => line('m' + i, v))].join('\n')};
@@ -90,14 +91,15 @@ async function bootApp(...more) {
     set innerHTML(h) { draws.push(h); sheet = h.includes('class="sheet"') ? {up: false, scrollTop: 0, classList: {add() { this.o.up = true; }}} : null; if (sheet) sheet.classList.o = sheet; }};
   const kept = {'poche.pair': JSON.stringify({t: 's', k: 'k', n: 'http://ntfy'})};
   const ctx = {console, URLSearchParams, URL, Date, JSON, location: {hash: '', pathname: '/', href: 'http://x/'}, history: {replaceState() {}},
-    localStorage: {getItem: k => kept[k] || null, setItem: (k, v) => { kept[k] = v; }}, fetch: async () => ({ok: true, text: async () => net.text}),
+    localStorage: {getItem: k => kept[k] || null, setItem: (k, v) => { kept[k] = v; }}, navigator: {userAgent: 'test'}, fetch: async () => ({ok: true, text: async () => net.text}),
     setInterval: f => { tick = f; }, setTimeout() {}, clearTimeout() {}, clearInterval() {},
     document: {hidden: false, body: node(), activeElement: null, querySelector: s => s === '#app' ? app : null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {}}};
-  ctx.window = {addEventListener() {}, scrollTo() {}};
+  ctx.window = {addEventListener() {}, scrollTo() {}, ...win};
+  if (win.BureauAndroid) ctx.navigator.userAgent = 'Android';
   require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(__dirname, '..', 'poche', 'app.js'), 'utf8'), ctx);
   await new Promise(setImmediate);
   const press = dataset => on.click({target: {closest: () => ({dataset})}});
-  return {draws, press, sheet: () => sheet, refresh: async v => { if (v) net.text = line('z' + draws.length, v); await tick(); }};
+  return {draws, window: ctx.window, press, sheet: () => sheet, refresh: async v => { if (v) net.text = line('z' + draws.length, v); await tick(); }};
 }
 
 test('le panneau ouvert ne bouge pas au rafraîchissement : rien de neuf, rien de redessiné ; du neuf, sans rejouer l\'ouverture', async () => {
@@ -151,4 +153,33 @@ test('un échec du journal s\'ouvre d\'un appui : l\'étape, la durée, Relancer
   const b = await bootApp(cat({v: [{name: 'pr', label: 'PR'}]}), jr);
   b.press({tab: 'journal'}); b.press({ev: h + '|hank'}); b.press({again: 'bbbb0000-1'});
   assert.ok(b.sheet());
+});
+
+test('le message de l\'appli (envoyé, à remplir, pas envoyé) passe devant la fiche ouverte', () => {
+  const css = require('node:fs').readFileSync(path.join(__dirname, '..', 'poche', 'index.html'), 'utf8');
+  const z = sel => +(css.match(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)')) || [])[1] || 0;
+  assert.ok(z('.sheet') > 0);
+  assert.ok(z('#toast') > z('.sheet') && z('#toast') > z('.sheet-bg'));
+});
+
+test('newer : seulement une version plus récente que celle de l\'APK installé', () => {
+  assert.strictEqual(newer({code: 2, nom: '1.1', quoi: 'x'}, 1).nom, '1.1');
+  for (const [a, mine] of [[{code: 1}, 1], [{code: '9'}, 1], [null, 1], [{code: 2}, 0]]) assert.ok(!newer(a, mine));
+});
+
+test('appLink : l\'appairage entier dans un seul paramètre, réservé à notre appli', () => {
+  const l = appLink({t: 'su-jet', k: 'c&é', n: 'https://ntfy.sh'});
+  assert.match(l, /;package=io\.github\.barberemi\.bureau;end$/);
+  const q = new URLSearchParams(decodeURIComponent(l.match(/\?l=([^#]+)#/)[1]));
+  assert.deepStrictEqual([q.get('t'), q.get('k'), q.get('n')], ['su-jet', 'c&é', null]);
+});
+
+test('dans l\'appli Android, la commande part par Android et non par fetch', async () => {
+  const calls = [];
+  const a = await bootWith({BureauAndroid: {version: () => 1, envoyer: (...x) => calls.push(x), installer() {}}},
+    {t: 'catalogue', id: 'd', p: 0, of: 1, agents: [{k: 'hank', n: 'Hank', r: 'x', s: 'hank', w: [{id: 'w1', n: 'Essai'}]}]});
+  assert.strictEqual(typeof a.window.bureauReponse, 'function');
+  a.press({tab: 'gates'});
+  assert.strictEqual(a.window.bureauRetour(), true);  // la touche retour : l'accueil d'abord
+  assert.strictEqual(a.window.bureauRetour(), false); // puis l'appli passe derrière
 });

@@ -82,7 +82,15 @@ function crons(prog,started,now,k){
   });
 }
 
-if(typeof module!=='undefined')module.exports={canon,sign,readState,decor,badge,ago,params,hm,asChips,crons,whenTag,inTxt,hh};
+// une version plus récente de l'appli Android (poche/apk.json, lu à l'ouverture) ? mine : celle de l'APK installé
+function newer(apk,mine){return apk&&Number.isInteger(apk.code)&&mine>0&&apk.code>mine?{code:apk.code,nom:String(apk.nom||apk.code),quoi:String(apk.quoi||'')}:null;}
+// le lien qui relie l'appli Android depuis Chrome : l'appairage d'ici, dans bureau://ouvrir?l=…, réservé à notre appli
+function appLink(p){
+  const l=new URLSearchParams({t:p.t,k:p.k,...(p.n&&p.n!=='https://ntfy.sh'?{n:p.n}:{})}).toString();
+  return `intent://ouvrir?l=${encodeURIComponent(l)}#Intent;scheme=bureau;package=io.github.barberemi.bureau;end`;
+}
+
+if(typeof module!=='undefined')module.exports={newer,appLink,canon,sign,readState,decor,badge,ago,params,hm,asChips,crons,whenTag,inTxt,hh};
 
 // ---------- l'appli ----------
 if(typeof document!=='undefined')(function(){
@@ -141,12 +149,52 @@ async function refresh(){
   busyFetch=false;
   render();
 }
+// l'appli Android (android/) offre window.BureauAndroid. Elle envoie elle-même : ntfy.sh refuse les envois des pages web
+// depuis le 2026-12-16 (403 dès qu'il y a un en-tête Origin). Ailleurs, fetch : un serveur ntfy à soi les accepte.
+const NATIVE=window.BureauAndroid||null, waits={};
+window.bureauReponse=(id,code)=>{const w=waits[id];delete waits[id];if(w)w(code);};
+function post(url,body){
+  if(!NATIVE)return fetch(url,{method:'POST',body});
+  const id=nonce();
+  return new Promise((ok,ko)=>{
+    const late=setTimeout(()=>window.bureauReponse(id,0),25000);
+    waits[id]=code=>{clearTimeout(late);if(code)ok({ok:code>=200&&code<300,status:code});else ko(new Error('réseau'));};
+    NATIVE.envoyer(id,url,body);
+  });
+}
+// « Mettre à jour » : la version publiée, relue au plus toutes les heures ; bureauMaj : ce qu'en dit Android
+const DROID=/Android/.test(navigator.userAgent);
+let apk=null, apkUrl='', apkAt=0, apkTxt='';
+async function checkApk(){
+  if(!DROID||Date.now()-apkAt<36e5)return;
+  apkAt=Date.now();
+  try{const r=await fetch('apk.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(NATIVE)apk=newer(j,NATIVE.version());else if(/^https:\/\/github\.com\//.test(j.url))apkUrl=j.url;}}catch(e){apkAt=0;}
+  render();
+}
+window.bureauMaj=t=>{apkTxt=String(t);render();};
+window.bureauRetour=()=>{ // la touche retour d'Android : ferme la feuille, sinon revient à l'accueil ; false : rien à fermer
+  if(view.sheet){view.sheet=null;render();return true;}
+  if(pair&&view.tab!=='accueil'){go({tab:'accueil'});return true;}
+  return false;
+};
+function appBox(){
+  if(apk)return `<div class="box maj"><b>NOUVELLE VERSION ${esc(apk.nom)}</b><span>${esc(apkTxt||apk.quoi)}</span><button type="button" class="bt" data-maj="${apk.code}">METTRE À JOUR</button></div>`;
+  if(NATIVE||!pair||!apkUrl||pair.n!=='https://ntfy.sh'||store.get('noapp'))return '';
+  return `<div class="box maj"><b>L'APPLI ANDROID</b><span>D'ici, ntfy.sh refuse tes envois. L'appli, elle, peut lancer et décider : installe-la, puis relie-la.</span>
+    <div class="opts"><a class="bt" href="${esc(apkUrl)}">INSTALLER</a><a class="bt" href="${esc(appLink(pair))}">RELIER</a><button type="button" class="bt gh" data-noapp>PLUS TARD</button></div></div>`;
+}
 async function send(c,a,what){
-  const cmd=await sign(pair.k,{c,a,exp:Math.floor(Date.now()/1000)+900,n:nonce()});
+  let cmd,code=0;
   try{
-    const r=await fetch(`${pair.n}/${encodeURIComponent(pair.t+'-rep')}`,{method:'POST',body:canon(cmd)});
+    cmd=await sign(pair.k,{c,a,exp:Math.floor(Date.now()/1000)+900,n:nonce()});
+    const r=await post(`${pair.n}/${encodeURIComponent(pair.t+'-rep')}`,canon(cmd));
+    code=r.status;
     if(!r.ok)throw new Error();
-  }catch(e){toast('Pas envoyé : vérifie le réseau.');drawn='';render();return;} // redessiné : le curseur « glisser pour oui » se libère
+  }catch(e){ // la cause est dite : signature impossible, refus de ntfy (429 : trop de messages), réseau ; dans un navigateur, le
+    // refus des pages web par ntfy.sh (403 sans en-tête CORS) se présente comme une panne de réseau
+    toast(!cmd?'Pas envoyé : ce navigateur ne peut pas signer la demande.':code===429?'Pas envoyé : trop de messages, ntfy refuse pour le moment. Réessaie plus tard.'
+      :code?`Pas envoyé : ntfy a répondu ${code}.`:!NATIVE&&pair.n==='https://ntfy.sh'&&navigator.onLine!==false?`Pas envoyé : ntfy.sh refuse les envois depuis une page web. ${DROID?"Passe par l'appli Android":'Décide depuis le Bureau'}.`:'Pas envoyé : vérifie le réseau.');
+    drawn='';render();return;} // redessiné : le curseur « glisser pour oui » se libère
   if(c!=='undo'){sent=[{n:cmd.n,c,run:a.run||a.choice||a.wf,what,at:Date.now()},...sent].slice(0,20);store.set('sent',sent);}
   toast(c==='undo'?'Annulation envoyée.':`${what} : envoyé. Le Mac le fait dans 30 s à 1 min.`,c==='undo'?null:cmd.n);
   render();
@@ -157,7 +205,7 @@ function toast(text,n){
   t.innerHTML=`<span>${esc(text)}</span>`+(n?'<small id="tc">30 S</small><button type="button" id="undo">ANNULER</button>':'');
   if(n)$('#undo').onclick=()=>{t.hidden=true;sent=sent.filter(s=>s.n!==n);store.set('sent',sent);send('undo',{n},'Annuler');};
   clearTimeout(toast.h);clearInterval(toast.c);
-  const end=Date.now()+(n?30000:4000);
+  const end=Date.now()+(n?30000:6000);
   toast.h=setTimeout(()=>{t.hidden=true;clearInterval(toast.c);},end-Date.now());
   if(n)toast.c=setInterval(()=>{const c=$('#tc');if(c)c.textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+' S';},1000);
 }
@@ -298,7 +346,7 @@ function accueil(){
     return `<button type="button" class="seat ${esc(a.st)}" data-sel="${esc(a.k)}" aria-haspopup="dialog">${b?`<span class="bdg ${esc(a.st)}">${esc(b)}</span>`:''}${avatar(a)}<span class="dk"></span><span class="nm">${esc(a.n)}</span>${cronTag(a)}</button>`;
   }).join('');
   const live=(j&&j.ev||[]).slice(0,3);
-  return signBar()+balrog()+tiles
+  return signBar()+appBox()+balrog()+tiles
     +(minis?`<div class="lab">À TOI DE JOUER <small>${gs.length+qs.length} en attente</small></div><div class="rail">${minis}</div>`:'')
     +`<div class="lab">LE PLATEAU ${plateauNote(ags)}</div>`
     +`<div class="floor">${seats||'<p class="empty">Le Mac n\'a encore rien publié. Le cron « Le Bureau · poche » tourne-t-il ?</p>'}</div>`
@@ -415,7 +463,7 @@ function journalView(){
 function unpaired(){
   return `<header class="top"><h1>BUREAU DE POCHE</h1></header><div class="box pairing">
     <p>Cette appli n'est pas encore reliée à ton Bureau.</p>
-    <p>Sur ton Mac, lance <code>python3 tools/install.py</code> et réponds oui au Bureau de poche : il te donne un lien. Ouvre ce lien sur ton téléphone, ici, une seule fois.</p>
+    <p>Sur ton Mac, lance <code>python3 tools/install.py</code> et réponds oui au Bureau de poche : il te donne un lien. ${NATIVE?'Ouvre ce lien dans le navigateur de ce téléphone, puis touche « Relier » sur son accueil.':'Ouvre ce lien sur ton téléphone, ici, une seule fois.'}</p>
     <p class="hint">Le lien contient la clé qui signe tes décisions : ne le partage pas.</p></div>`;
 }
 // le redessin (toutes les 15 s) ne doit rien perdre de ce qu'on est en train d'écrire ou de choisir : champs des
@@ -468,6 +516,8 @@ app.addEventListener('click',e=>{
     if(w&&w.v){view.sheet=a.k;render();}else if(w)send('launch',{wf:w.id,params:''},'▶ '+w.n);
   }
   else if(d.sel){view.sheet=d.sel;render();const f=document.querySelector('.sheet .x');if(f)f.focus();} // sa feuille, d'un appui
+  else if(d.maj)NATIVE.installer(+d.maj);
+  else if('noapp' in d){store.set('noapp',1);render();}
   else if('close' in d){view.sheet=null;render();}
   else if(d.goto){const [k,...r]=d.goto.split('-'), id=r.join('-');go(k==='gate'?{tab:'gates',gate:id}:{tab:'gates',q:id});}
   else if(d.change){const c=document.getElementById('ch-'+d.change);c.hidden=!c.hidden;if(!c.hidden)c.querySelector('textarea').focus();}
@@ -500,7 +550,7 @@ app.addEventListener('submit',e=>{
 });
 window.addEventListener('hashchange',()=>{readHash();render();refresh();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view.sheet){view.sheet=null;render();}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-readHash();setIcon();render();refresh();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();checkApk();}});
+readHash();setIcon();render();refresh();checkApk();
 timer=setInterval(refresh,15000);
 })();
