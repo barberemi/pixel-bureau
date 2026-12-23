@@ -400,10 +400,14 @@ def poche_icon(cfg):
     """Icône de l'écran d'accueil du Bureau de poche (tools/poche_icone.py), en base64 : l'enseigne (réglage enseigne,
     « LE BUREAU » sans réglage) et le boss, c'est-à-dire la planche fournie du propriétaire (boss_sprite du roster, sinon
     son sprite ou sa clé). Un personnage fait d'une recette seulement (composé par le navigateur) : l'enseigne seule."""
+    return base64.b64encode(poche_icone.icon(assemble.enseigne(cfg).get("text"), boss_sheet(cfg))).decode()
+
+
+def boss_sheet(cfg):
+    """Les octets de la planche fournie du boss (aussi l'icône de l'appli Android, tools/apk.py), None sans planche."""
     me = next((p for p in assemble.roster(cfg) if p.get("key") == cfg.get("owner")), {})
     sheets = assemble.sprites(cfg)
-    sheet = next((b for b in (poche_icone.data_png(sheets.get(n)) for n in (me.get("boss_sprite"), me.get("sprite"), cfg.get("owner")) if n) if b), None)
-    return base64.b64encode(poche_icone.icon(assemble.enseigne(cfg).get("text"), sheet)).decode()
+    return next((b for b in (poche_icone.data_png(sheets.get(n)) for n in (me.get("boss_sprite"), me.get("sprite"), cfg.get("owner")) if n) if b), None)
 
 
 ROLES = ("po", "sm", "qa")

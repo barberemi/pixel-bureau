@@ -44,6 +44,18 @@ Son icône porte l'enseigne de ton équipe (réglage `enseigne` du pack, « LE B
 
 Le lien contient la clé qui signe tes décisions : ne le partage pas. Il reste le même aux relances de l'installateur. Répondre non le retire : le sujet et la clé sont oubliés, l'ancien lien ne sert plus.
 
+## L'appli Android
+
+Depuis le 16 décembre 2026, ntfy.sh refuse les envois faits depuis une page web : ouverte dans le navigateur, l'appli montre tout, mais ne peut plus lancer ni décider. L'appli Android envoie elle-même et n'est pas concernée. (Sur iPhone, ou sans elle : un serveur ntfy à toi accepte encore les pages web, réglage `poche.ntfy`.)
+
+1. Sur le Mac, il faut Android Studio (pour son SDK). `python3 tools/apk.py installer` fabrique l'appli et l'installe sur le téléphone branché ; `python3 tools/apk.py publier` la met sur GitHub Releases, d'où le téléphone la télécharge.
+2. Sur le téléphone, ouvre le Bureau de poche dans Chrome, où il est déjà relié : l'accueil propose **Installer**, puis **Relier**. L'appli demande confirmation et reprend ton appairage.
+3. Pour que les notifications ouvrent l'appli et non Chrome : Réglages, Applications, Bureau, « Ouvrir par défaut », et ajoute l'adresse proposée.
+
+**Les mises à jour.** Les écrans viennent toujours de GitHub Pages : ils changent sans rien réinstaller. Quand la partie Android change (`code` monte dans `poche/apk.json`), l'accueil affiche **Nouvelle version** et **Mettre à jour** ; Android demande de confirmer. La première fois, il demande aussi d'autoriser « Bureau » à installer. L'appairage est gardé.
+
+**La clé de signature** est créée la première fois dans `~/.config/pixel-bureau/` (deux fichiers). Sauvegarde-les hors du Mac : sans eux, il faut désinstaller l'appli et la relier de nouveau. L'icône montre ton boss : `publier` la rend visible de tous.
+
 ## Sécurité
 
 - Le sujet ntfy est un nom long tiré au sort. ntfy.sh ne demande pas de compte : qui connaît le nom peut lire les messages. Ils ne portent que ce que montre l'appli (noms des agents et des workflows, haut des cartes), jamais de code ni de jeton.
