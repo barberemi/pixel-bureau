@@ -102,3 +102,5 @@ Artistes : Eliza Wyatt (DeathsDarling), Lanea Zimmerman (Sharm), Stephen Challen
 ## Personnages
 
 La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*), à Gandalf, au Nazgûl et au Balrog (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a aucun lien avec eux, ni leur approbation, et n'en fait aucun usage commercial.
+
+Les chiffres des textes du Bureau de poche (`poche/index.html`) sont ceux de la police **Silkscreen** (Jason Kottke, SIL Open Font License 1.1), réduite aux dix chiffres et embarquée dans la page.

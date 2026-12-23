@@ -9,6 +9,7 @@ son numéro n n'a jamais servi. Les boutons des notifications portent des comman
 Fonctions pures ici (testées par tests/test_poche.py) ; les appels réseau et le cache sont dans poche.py.
 """
 import hashlib as _hashlib, hmac as _hmac, json as _json, re as _re, secrets as _secrets
+from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
 
 COMMANDS = ("gate", "answer", "launch", "stop", "undo")
 DECISIONS = ("approve", "reject", "request_changes")
@@ -229,8 +230,88 @@ def state(ags, workflows, gates_data, quota_blocked, since="", live=None):
 RUN_SHORT = {"Success": "ok", "Failed": "ko", "WaitingApproval": "wait"}
 
 
+def host(wf_id, wf_name, ags):
+    """La clé du personnage d'un workflow : son agent, sinon son invité (GUESTS : le marchand de sable), None sinon."""
+    a = owner(wf_id, ags)
+    return a["k"] if a else GUESTS.get(str(wf_name or "").strip(), (None,))[0]
+
+
+def failure(r):
+    """Où et après combien de temps un run a échoué : e (l'étape), m (minutes) ; rien de ce qu'on ne sait pas."""
+    bad = next((s for s in reversed(r.get("steps") or []) if s.get("s") == "Failed"), {})
+    out = {"e": str(bad["n"])[:40]} if bad.get("n") else {}
+    try:
+        t0, t1 = (_datetime.fromisoformat(str(r.get(k))[:19]) for k in ("start", "end"))
+        out["m"] = max(0, round((t1 - t0).total_seconds() / 60))
+    except ValueError:
+        pass
+    return out
+
+
+def cron_values(field, lo, hi):
+    """Les valeurs d'un champ cron (« * », « 1-5 », « 7,10 », « 8-59/15 ») ; même lecture que cronField (30-data.js)."""
+    out = set()
+    for part in field.split(","):
+        r, _, st = part.partition("/")
+        a, b = (lo, hi) if r == "*" else map(int, r.split("-")) if "-" in r else (int(r), hi if st else int(r))
+        out.update(range(a, min(b, hi) + 1, int(st or 1)))
+    return out
+
+
+def passages(schedule, tz, start, days):
+    """Les passages d'un cron (secondes), depuis start (minuit, secondes) pendant days jours ; tz : son fuseau."""
+    mi, ho, dom, mon, dow = schedule.split()
+    mi, ho, dom, mon, dow = (sorted(cron_values(f, a, b)) for f, a, b in ((mi, 0, 59), (ho, 0, 23), (dom, 1, 31), (mon, 1, 12), (dow, 0, 7)))
+    end, out = start + days * 86400, []
+    d = _datetime.fromtimestamp(start, tz)
+    for i in range(-1, days + 2):
+        x = d + _timedelta(days=i)
+        wd = x.isoweekday() % 7
+        if x.day in dom and x.month in mon and (wd in dow or (wd == 0 and 7 in dow)):
+            out += [int(_datetime(x.year, x.month, x.day, h, m, tzinfo=tz).timestamp()) for h in ho for m in mi]
+    return [t for t in out if start <= t < end]
+
+
+DENSE = 12  # un cron qui passe plus de fois par jour n'a pas d'heure affichée : il tourne tout le temps
+
+
+def programme(ags, crons, midnight, tz):
+    """Quand partent les crons des agents et du marchand de sable : b, minuit du jour (secondes) ; c, un par cron : le
+    personnage (a), le workflow (w), son nom, les minutes de ses passages depuis b (at). Huit jours, moins s'il le faut pour
+    tenir dans un message : l'appli sait donc l'heure suivante même quand le Mac dort. d : ses jours, lundi 1."""
+    rows = []
+    for c in crons or []:
+        k = host(c.get("wf"), c.get("name"), ags)
+        if not k:
+            continue
+        try:
+            ts = passages(str(c.get("schedule") or ""), tz if c.get("loc") else _timezone.utc, midnight, 8)
+        except ValueError:
+            continue  # expression que la page ne lit pas non plus : pas d'heure plutôt qu'une fausse
+        days = [_datetime.fromtimestamp(t, tz).isoweekday() for t in ts if t < midnight + 7 * 86400]
+        if not ts or max((days.count(d) for d in set(days)), default=0) > DENSE:
+            continue
+        rows.append({"a": k, "w": str(c["wf"])[:8], "n": str(c.get("name") or "")[:50], "d": "".join(map(str, sorted(set(days)))),
+                     "at": [(t - midnight) // 60 for t in ts]})
+    for n in range(8, 0, -1):
+        out = {"t": "programme", "b": midnight, "c": [dict(r, at=[m for m in r["at"] if m < n * 1440]) for r in rows]}
+        if len(canon(out).encode()) <= MAX_BYTES - 30:  # at : la date de publication
+            break
+    return out
+
+
+def starts(workflows, prog):
+    """Le dernier départ de chaque cron du programme (secondes) : l'appli voit ainsi celui qui n'est pas parti."""
+    out = {}
+    for w in workflows:
+        at = str((w.get("last_run") or {}).get("started_at") or "")[:19]
+        if at and str(w.get("id"))[:8] in {c["w"] for c in prog["c"]}:
+            out[str(w["id"])[:8]] = int(_datetime.fromisoformat(at).replace(tzinfo=_timezone.utc).timestamp())
+    return out
+
+
 def journal(ags, runs, since="", me=(), n=15):
-    """Le journal du jour lu par l'appli : les runs des agents commencés depuis since (minuit), sans les sous-runs, et
+    """Le journal du jour lu par l'appli : les runs des agents (et du marchand de sable, programme) commencés depuis since (minuit), sans les sous-runs, et
     tes décisions faites depuis le téléphone (me : [{h, n}]), du plus récent au plus vieux (n au plus) ; avec les
     compteurs du jour (runs, ok, ko, me). runs : lignes des datasets office et live (run_row), le même run une fois."""
     ev, seen = [], set()
@@ -238,11 +319,11 @@ def journal(ags, runs, since="", me=(), n=15):
         if r.get("run") in seen or r.get("parent") or str(r.get("start") or "") < since:
             continue
         seen.add(r.get("run"))
-        a = owner(r.get("wf"), ags)
-        if a:
+        k = host(r.get("wf"), r.get("wf_name"), ags)
+        if k:
             st = r.get("status")
-            ev.append({"h": r.get("start"), "a": a["k"], "n": str(r.get("wf_name") or "")[:50],
-                       "s": RUN_SHORT.get(st) or ("run" if st in ACTIVE else "stop")})
+            ev.append({"h": r.get("start"), "a": k, "n": str(r.get("wf_name") or "")[:50], "w": str(r.get("wf") or "")[:8],
+                       "s": RUN_SHORT.get(st) or ("run" if st in ACTIVE else "stop"), **(failure(r) if st == "Failed" else {})})
     mine = [m for m in me if str(m.get("h") or "") >= since]
     ev += [{"h": m["h"], "a": "boss", "n": str(m.get("n") or "")[:50], "s": "me"} for m in mine]
     ev.sort(key=lambda e: str(e["h"] or ""), reverse=True)

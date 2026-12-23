@@ -10,7 +10,8 @@
    (API decide, comme gate_decide.py), réponse à une question et lancement (les actions « answer » et « relaunch »
    du Bureau, qui revérifient tout), arrêt d'un run d'agent (API cancel) ;
 4. publie l'état (agents avec l'étape en cours, gates, questions) quand il change, le catalogue (agents et leurs
-   workflows) et le journal du jour (runs des agents et tes décisions, au plus toutes les 10 min) ; l'appli
+   workflows), le programme (quand partent les crons des agents) et le journal du jour (runs des agents et tes
+   décisions, au plus toutes les 10 min) ; l'appli
    (poche/index.html) les lit sur <topic>-etat ;
 5. le soir (poche.recap, 21 h par défaut), une notification avec le récap de la journée, une fois.
 ntfy.sh limite à 250 messages par jour : au-delà de 180, l'état n'est plus republié, les notifications gardent la
@@ -19,9 +20,9 @@ Sortie : une ligne JSON (ce qui a été lu, envoyé, exécuté), les échecs sur
 """
 import json, os as _os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
-from _lib import ACTIVE, CFG, get, read_json, refresh, send, write_json
+from _lib import ACTIVE, CFG, TZ, get, read_json, refresh, send, write_json
 from _discussion import conclusion, ecrit, range_copie
-from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, guest, journal, label, owner, parts, state, verify
+from _poche import DECISIONS, EXP_APP, EXP_NOTIF, agents, canon, card, catalogue, command, fit, guest, journal, label, owner, parts, programme, starts, state, verify
 
 P = CFG.get("poche") or {}
 if not (P.get("topic") and P.get("secret")):
@@ -345,6 +346,11 @@ if CFG.get("poche_icon"):  # icône de l'écran d'accueil (tools/templates.py, p
     publish_state({"t": "icone", "png": CFG["poche_icon"], **({"e": CFG["poche_enseigne"]} if CFG.get("poche_enseigne") else {})}, "icone")
 ST = state(AG, WFS, G, bool(quota), TODAY, {r.get("run"): r for r in LIVE})
 ST["busy"] = [{"c": p["c"], "run": p["a"].get("run"), "what": p["what"]} for p in C["pending"]]
+_mid = int(datetime.fromtimestamp(now()).astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+PR = programme(AG, (datasets.get("office") or {}).get("crons"), _mid, TZ)
+if PR["c"] or C.get("programme"):
+    publish_state(PR, "programme")
+    ST["cr"] = starts(WFS, PR)
 publish_state(ST, "etat")
 J = journal(AG, RUNS, TODAY, C["me"])
 if J["ev"] or C.get("journal"):  # rien du jour et jamais publié : pas de message vide

@@ -4,9 +4,9 @@ Le Bureau sur ton téléphone : tes agents à leur bureau, ce qu'ils font, un bo
 
 Rien n'entre sur ton Mac : il publie sur ntfy (un service de notifications gratuit) et va lui-même y chercher tes réponses, chaque minute. Pas de VPN, aucun port ouvert, rien à payer.
 
-| L'accueil | Une gate | La fiche d'un agent |
-|---|---|---|
-| ![L'accueil : l'enseigne, les tuiles du jour, les gates qui t'attendent, le plateau et le direct](../img/poche-plateau.png) | ![Deux gates : le personnage parle, la lettre, glisser pour dire oui](../img/poche-gates.png) | ![La fiche d'un agent : ses workflows, les options en pastilles et Lancer](../img/poche-fiche.png) |
+| L'accueil | Une gate | La fiche d'un agent | Le journal |
+|---|---|---|---|
+| ![L'accueil : l'enseigne, les tuiles du jour, le plateau avec l'heure des prochains passages et le direct](../img/poche-plateau.png) | ![Deux gates : le personnage parle, la lettre, glisser pour dire oui](../img/poche-gates.png) | ![La fiche d'un agent : son programme, ses workflows et Lancer](../img/poche-fiche.png) | ![Le journal : ce qui vient, maintenant, puis la journée, un échec déplié](../img/poche-journal.png) |
 
 ## Ce que tu vois
 
@@ -14,9 +14,10 @@ Quatre onglets en bas : **Accueil**, **Gates**, **Lancer**, **Journal**.
 
 - **Accueil** : l'enseigne de ton équipe avec ta tête, et si le Mac est à jour. Trois tuiles : ce qui t'attend, les runs du jour, les échecs du jour. Puis les gates et questions en cartes qui défilent, le plateau et les trois derniers événements du jour (**En direct**).
 - **Le plateau** : chaque agent à son bureau. Son badge dit ce qu'il fait : **!** une gate l'attend (il sautille), **KO** son dernier run du jour a échoué ; au travail, sa bulle dit le ticket ou la PR de son run, sinon son étape (7/20), comme sur la page. Touche un agent : **sa feuille** monte du bas, avec sa bulle (ce qu'il fait), son run en cours (étapes, **Arrêter**) et **ce qu'il sait faire**, prêt à lancer. Un workflow déjà en cours est marqué « occupé ».
+- **Le prochain passage** : un agent qui part tout seul (un cron) porte son heure sous sa tête, « 14H30 », « DEM. 9H » ou « LUN. 9H ». Quinze minutes après l'heure sans départ, l'étiquette passe en orange, **RETARD**, et une ligne dit l'heure manquée (le Mac dormait, ou Kronn était arrêté). Sa fiche montre **son programme** : ses jours, et ses heures teintées par ce que chacune a donné (vert réussi, rouge en échec, gris arrêté, jaune la prochaine). Un cron qui passe plus de douze fois par jour n'a pas d'heure affichée.
 - **Gates** : chaque gate et chaque question. Le personnage qui la pose parle (l'agent, le facteur pour les règles du courrier, le marchand de sable pour la mémoire du soir, sinon toi), puis la carte en lettre avec son tampon (**Simple**, **À valider**, **À lire**). **Glisse** le curseur jusqu'au bout pour dire oui ; **Non** et **Modifier** (tu écris ce qu'il faut changer) en dessous. Une question à plusieurs réponses se décide depuis le Bureau.
 - **Lancer** : tes agents ; touche-en un pour sa **fiche** (la même que la feuille du plateau) : le run en cours avec son étape et **Arrêter**, puis ses workflows avec **Lancer**. Un champ à six options ou moins se choisit en pastilles ; tes derniers choix sont repris la fois d'après (gardés sur le téléphone). Ce sont les mêmes que « ↻ Relancer » et « ▶ Lancer… » des fiches du Bureau, crons incarnés par un agent compris (Hank, les failles de sécurité ; Angela, le temps passé IA). Jim (remettre une PR à jour) et Nate (corriger les commentaires) s'y lancent aussi : un dépôt suivi, en pastilles, et un numéro de PR. En bas, ses runs du jour.
-- **Journal** : la journée en frise, du plus récent : les runs des agents (sans les sous-étapes) et tes décisions prises du téléphone, avec leurs compteurs. Le Mac le republie au plus toutes les 10 minutes. Le soir, le rendez-vous du marchand de sable.
+- **Journal** : la journée en frise. Au-dessus de la ligne **Maintenant**, ce qui part encore aujourd'hui (agents et marchand de sable) ; en dessous, du plus récent : les runs des agents (sans les sous-étapes), ceux du marchand et tes décisions prises du téléphone. Touche un échec : l'étape qui a lâché, au bout de combien de temps, **Relancer** (ou sa fiche, si le workflow demande une valeur) et la fiche de l'agent. Le Mac le republie au plus toutes les 10 minutes.
 
 Le [Balrog](41-balrog.md) s'affiche en haut de l'accueil, des gates et du journal quand les agents n'ont plus de jetons. Si le Mac n'a rien publié depuis 45 minutes (il dort, ou le cron ne tourne plus), un bandeau orange le dit ; l'appli garde le dernier état connu.
 

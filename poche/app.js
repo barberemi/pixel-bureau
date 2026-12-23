@@ -20,12 +20,12 @@ function nonce(){const a=new Uint8Array(12);crypto.getRandomValues(a);return bto
 // les messages ntfy (une ligne JSON chacun) -> le dernier de chaque sorte (état, catalogue recollé, icône, invités,
 // journal), avec l'id du dernier message lu
 function readState(text,prev){
-  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue&&prev.catalogue.p===undefined?prev.catalogue:null,icone:prev&&prev.icone||null,invites:prev&&prev.invites||null,journal:prev&&prev.journal||null,last:prev&&prev.last||'',...(prev&&prev.parts?{parts:prev.parts}:{})};
+  const out={etat:prev&&prev.etat||null,catalogue:prev&&prev.catalogue&&prev.catalogue.p===undefined?prev.catalogue:null,icone:prev&&prev.icone||null,invites:prev&&prev.invites||null,programme:prev&&prev.programme||null,journal:prev&&prev.journal||null,last:prev&&prev.last||'',...(prev&&prev.parts?{parts:prev.parts}:{})};
   for(const line of String(text||'').split('\n')){
     let m;try{m=JSON.parse(line);}catch(e){continue;}
     if(!m||m.event!=='message')continue;
     out.last=m.id||out.last;
-    if(!['etat','catalogue','icone','invites','journal'].includes(m.title))continue;
+    if(!['etat','catalogue','icone','invites','journal','programme'].includes(m.title))continue;
     try{const v=JSON.parse(m.message);if(!v||v.t!==m.title)continue;
       if(v.t==='catalogue'&&v.id){ // en morceaux (_poche.parts) : recollé quand tous sont là
         const bag=out.parts=out.parts&&out.parts.id===v.id?out.parts:{id:v.id,of:v.of,got:{}};
@@ -62,7 +62,27 @@ function hm(iso){const t=Date.parse(iso||'');return t?new Date(t).toLocaleTimeSt
 const CHIPS_MAX=6;
 function asChips(v){return !!(v&&Array.isArray(v.options)&&v.options.length>0&&v.options.length<=CHIPS_MAX);}
 
-if(typeof module!=='undefined')module.exports={canon,sign,readState,decor,badge,ago,params,hm,asChips};
+// ---------- le programme des crons (_poche.programme) : minutes depuis b, minuit du jour de publication ----------
+const LATE_MS=15*60e3; // un cron part parfois quelques minutes après l'heure : en retard seulement au-delà
+const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime();};
+const DAYS=['DIM.','LUN.','MAR.','MER.','JEU.','VEN.','SAM.'];
+// « 14h30 », « 9h »
+function hh(t){const d=new Date(t),m=d.getMinutes();return d.getHours()+'h'+(m?String(m).padStart(2,'0'):'');}
+// « 14H30 » aujourd'hui, « DEM. 9H » demain, « LUN. 9H » ensuite
+function whenTag(t,now){
+  const n=Math.round((dayStart(t)-dayStart(now))/864e5);
+  return (n<=0?'':n===1?'DEM. ':DAYS[new Date(t).getDay()]+' ')+hh(t).toUpperCase();
+}
+function inTxt(ms){const m=Math.max(1,Math.round(ms/60e3));return m<60?`dans ${m} min`:`dans ${Math.floor(m/60)} h${m%60?' '+String(m%60).padStart(2,'0'):''}`;}
+// les crons d'un personnage (tous sans k) : leurs passages (ms), le suivant (next) et celui du jour qui n'est pas parti (late)
+function crons(prog,started,now,k){
+  return ((prog&&prog.c)||[]).filter(c=>!k||c.a===k).map(c=>{
+    const at=(c.at||[]).map(m=>(prog.b+m*60)*1e3), past=at.filter(t=>t<=now), prev=past[past.length-1], ls=((started||{})[c.w]||0)*1e3;
+    return {...c,at,next:at.find(t=>t>now)||null,late:started&&prev&&prev>=dayStart(now)&&now-prev>LATE_MS&&ls<prev-60e3?prev:null};
+  });
+}
+
+if(typeof module!=='undefined')module.exports={canon,sign,readState,decor,badge,ago,params,hm,asChips,crons,whenTag,inTxt,hh};
 
 // ---------- l'appli ----------
 if(typeof document!=='undefined')(function(){
@@ -204,8 +224,63 @@ function signBar(){
 function balrog(){return (data.etat||{}).quota?`<div class="alert"><svg width="30" height="30" viewBox="0 0 10 10" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff5d5d" d="M4 0h2v1h1v2h1v2h1v3H8v1H7v1H3V9H2V8H1V5h1V3h1V1h1z"/><path fill="#ffd166" d="M4 4h2v1h1v3H3V5h1z"/></svg>
   <div><b>LE BALROG EST LÀ</b>Plus de jetons : les agents attendent.</div></div>`:'';}
 const LIGHT_TAG={vert:['vert','SIMPLE'],orange:['','À VALIDER'],rouge:['rouge','À LIRE']};
-function events(list){
-  return `<div class="line">${list.map(e=>`<div class="ev"><time>${esc(hm(e.h))}</time>${headOf(e.a)}<span>${esc(e.a==='boss'?'Toi':nameOf(e.a))} : ${esc(shortN(e.n))}</span><i class="${esc(e.s)}" title="${esc(EV_TXT[e.s]||'')}"></i></div>`).join('')}</div>`;
+// une ligne du journal ; en échec, elle s'ouvre d'un appui (fold : dans le journal) : l'étape, Relancer, la fiche
+function evLine(e,fold){
+  const id=e.h+'|'+e.a, ko=e.s==='ko', on=fold&&ko&&view.ev===id;
+  const sub=ko?`échec${e.e?` à l'étape ${e.e}`:''}`:e.s==='stop'?'arrêté':'';
+  const row=`<time>${esc(hm(e.h))}</time>${headOf(e.a)}<span>${esc(e.a==='boss'?'Toi':nameOf(e.a))} : ${esc(shortN(e.n))}${sub&&!on?`<small>${esc(sub)}</small>`:''}</span><i class="${esc(e.s)}" title="${esc(EV_TXT[e.s]||'')}"></i>`;
+  if(!fold||!ko)return `<div class="ev">${row}</div>`;
+  const head=`<button type="button" class="ev" data-ev="${esc(id)}" aria-expanded="${on}">${row}</button>`;
+  if(!on)return head;
+  const ag=agentsList().find(x=>x.k===e.a), w=ag&&(ag.w||[]).find(x=>e.w&&String(x.id).startsWith(e.w));
+  const again=!w?'':pending(w.id)?'<span class="bt gh">…</span>':ag.run&&ag.run.wf===w.id?'<span class="bt gh">OCCUPÉ</span>':`<button type="button" class="bt" data-again="${esc(w.id)}">RELANCER</button>`;
+  return `<div class="evko">${head}<p>${esc(sub.charAt(0).toUpperCase()+sub.slice(1))}${e.m?`, après ${e.m} min`:''}.</p>${ag?`<div class="opts">${again}<button type="button" class="bt gh" data-sel="${esc(e.a)}">VOIR ${esc(ag.n.toUpperCase())}</button></div>`:''}</div>`;
+}
+const program=k=>crons(data.programme,(data.etat||{}).cr,Date.now(),k);
+// ce qui part encore aujourd'hui, le plus lointain en haut : la suite de la frise, qui descend vers le passé
+function todayNext(){
+  const now=Date.now(), end=dayStart(now)+864e5;
+  return [].concat(...program().map(c=>c.at.filter(t=>t>now&&t<end).map(t=>({t,a:c.a,n:c.n})))).sort((a,b)=>b.t-a.t);
+}
+function nextLine(p,soon){
+  return `<div class="ev next"><time>${esc(hm(new Date(p.t).toISOString()))}</time>${headOf(p.a)}<span>${esc(nameOf(p.a))} : ${esc(shortN(p.n))}${soon?`<small class="px">${esc(inTxt(p.t-Date.now()))}</small>`:''}</span>${CLOCK}</div>`;
+}
+const CLOCK='<svg class="clk" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M3 0h3v1h2v2h1v3H8v2H6v1H3V8H1V6H0V3h1V1h2zM3 1v1H2v1H1v3h1v1h1v1h3V7h1V6h1V3H7V2H6V1zM4 2h1v2h2v1H4z"/></svg>';
+// l'étiquette sous un agent au repos : son prochain passage, ou « retard » ; rien quand il travaille ou t'attend
+function cronTag(a){
+  if(a.st==='run'||a.st==='wait')return '';
+  const cs=program(a.k), next=cs.map(c=>c.next).filter(Boolean).sort((x,y)=>x-y)[0];
+  if(cs.some(c=>c.late))return '<span class="cr late">RETARD</span>';
+  if(!next)return '';
+  const t=whenTag(next,Date.now());
+  return `<span class="cr">${t.length<6?CLOCK:''}${esc(t)}</span>`;
+}
+// à droite de « Le plateau » : le passage manqué, sinon le prochain du jour
+function plateauNote(ags){
+  const idle=ags.filter(a=>a.st!=='run'&&a.st!=='wait'), end=dayStart(Date.now())+864e5;
+  const all=[].concat(...idle.map(a=>program(a.k).map(c=>({...c,who:a.n}))));
+  const late=all.filter(c=>c.late).sort((x,y)=>y.late-x.late)[0], nx=all.filter(c=>c.next&&c.next<end).sort((x,y)=>x.next-y.next)[0];
+  return late?`<small class="late">${esc(late.who)} devait partir à ${esc(hh(late.late))}</small>`
+    :nx?`<small>${esc(nx.who)} repart ${esc(inTxt(nx.next-Date.now()))}</small>`
+    :`<small>${ags.length} agent${ags.length>1?'s':''} · ${ags.filter(a=>a.st==='run').length} au travail</small>`;
+}
+// la fiche d'un agent cron : ses jours, et les heures du jour (sinon du prochain jour) teintées par ce que chacune a donné
+function programBox(a){
+  const now=Date.now(), today=dayStart(now), evs=(data.journal||{}).ev||[];
+  return program(a.k).map(c=>{
+    const day=c.at.some(t=>dayStart(t)===today)?today:c.next?dayStart(c.next):null;
+    if(day===null)return '';
+    const list=c.at.filter(t=>dayStart(t)===day), dow=new Date(day).getDay()||7;
+    const days='LMMJVSD'.split('').map((l,i)=>`<i class="${i+1===dow?'now':String(c.d||'').includes(i+1)?'on':''}">${l}</i>`).join('');
+    const hours=list.map((t,i)=>{
+      const e=evs.find(x=>x.w===c.w&&Date.parse(x.h)>=t-60e3&&Date.parse(x.h)<(list[i+1]||Infinity)-60e3);
+      return `<i class="${t===c.next?'nx':t===c.late?'late':t<now&&e?esc(e.s):''}">${esc(hh(t).toUpperCase())}</i>`;}).join('');
+    const txt=day===today?"aujourd'hui":new Date(day).toLocaleDateString('fr-FR',{weekday:'long'});
+    return `<div class="lab">SON PROGRAMME <small>${esc(txt)}</small></div><div class="box prog"><b>${esc(shortN(c.n))}</b><div class="days">${days}</div><div class="hours">${hours}</div></div>`;
+  }).join('');
+}
+function events(list,fold){
+  return `<div class="line">${list.map(e=>evLine(e,fold)).join('')}</div>`;
 }
 const EV_TXT={ok:'réussi',ko:'en échec',run:'en cours',wait:'attend ta validation',stop:'arrêté',me:'ta décision'};
 
@@ -220,12 +295,12 @@ function accueil(){
       <p>${esc(g.ver||shortN(g.n))}</p></button>`;}).concat(qs.map(q=>`<button type="button" class="mini" data-goto="q-${esc(q.id)}"><span class="hd"><span><b>QUESTION</b><small>${esc(q.t)}</small></span><span class="tag q">?</span></span><p>${esc(q.q)}</p></button>`)).join('');
   const seats=ags.map((a,i)=>{
     const b=badge(a);
-    return `<button type="button" class="seat ${esc(a.st)}" data-sel="${esc(a.k)}" aria-haspopup="dialog">${b?`<span class="bdg ${esc(a.st)}">${esc(b)}</span>`:''}${avatar(a)}<span class="dk"></span><span class="nm">${esc(a.n)}</span></button>`;
+    return `<button type="button" class="seat ${esc(a.st)}" data-sel="${esc(a.k)}" aria-haspopup="dialog">${b?`<span class="bdg ${esc(a.st)}">${esc(b)}</span>`:''}${avatar(a)}<span class="dk"></span><span class="nm">${esc(a.n)}</span>${cronTag(a)}</button>`;
   }).join('');
   const live=(j&&j.ev||[]).slice(0,3);
   return signBar()+balrog()+tiles
     +(minis?`<div class="lab">À TOI DE JOUER <small>${gs.length+qs.length} en attente</small></div><div class="rail">${minis}</div>`:'')
-    +`<div class="lab">LE PLATEAU <small>${ags.length} agent${ags.length>1?'s':''} · ${ags.filter(a=>a.st==='run').length} au travail</small></div>`
+    +`<div class="lab">LE PLATEAU ${plateauNote(ags)}</div>`
     +`<div class="floor">${seats||'<p class="empty">Le Mac n\'a encore rien publié. Le cron « Le Bureau · poche » tourne-t-il ?</p>'}</div>`
     +(live.length?`<div class="lab">EN DIRECT <small><button type="button" class="back" data-tab="journal">tout voir ›</button></small></div>${events(live)}`:'');
 }
@@ -285,7 +360,10 @@ function say(a){
   const r=a.run||{};
   if(a.st==='run')return `Je travaille sur ${r.tk||shortN(r.n)||'un run'}${r.x&&r.of?` : étape ${r.x} sur ${r.of}${r.sn?`, ${r.sn.charAt(0).toLowerCase()+r.sn.slice(1)}`:''}`:''}.`;
   if(a.st==='wait')return 'Une gate t\'attend : je ne bouge plus sans toi.';
+  const cs=program(a.k), late=cs.map(c=>c.late).find(Boolean), next=cs.map(c=>c.next).filter(Boolean).sort((x,y)=>x-y)[0];
+  if(late)return `Je devais partir à ${hh(late)}, et je ne suis pas parti. Lance-moi si tu en as besoin.`;
   if(a.st==='fail')return 'Mon dernier run du jour a échoué. Relance-moi quand tu veux.';
+  if(next){const n=Math.round((dayStart(next)-dayStart(Date.now()))/864e5);return `Au repos. Je repars tout seul ${n<1?'':n===1?'demain ':new Date(next).toLocaleDateString('fr-FR',{weekday:'long'})+' '}à ${hh(next)}.`;}
   return (a.w||[]).length?'Au repos. Dis-moi quoi lancer.':'Je me lance depuis le Bureau, pas d\'ici.';
 }
 // le corps d'un agent : sa tête, sa bulle, son run en cours, ce qu'il sait faire, sa journée ; dans la feuille (appui
@@ -303,12 +381,12 @@ function agentBody(a){
     if(on)return `<div class="box wf"><div class="row"><b>${esc(shortN(w.n))}</b><span class="px" style="font-size:10px;color:var(--mute)">OCCUPÉ</span></div><small>Il pourra repartir quand ce run sera fini.</small></div>`;
     const fields=(w.v||[]).map(v=>field(w,v,mem[w.id]||{})).join('');
     return `<details class="box wf" ${ws.length<=2?'open':''}><summary><b>${esc(shortN(w.n))}</b></summary><form class="wf launch" data-wf="${esc(w.id)}">${fields}
-      <div class="row"><small>${mem[w.id]?'dernier choix repris':fields?'':'sans paramètre'}</small>${busy?'<span class="bt gh">…</span>':'<button class="bt" type="submit">LANCER</button>'}</div></form></details>`;
+      <div class="row"><small>${mem[w.id]?'dernier choix repris':fields?'':(nx=>nx?'sans attendre '+whenTag(nx,Date.now()).toLowerCase():'sans paramètre')((program(a.k).find(c=>String(w.id).startsWith(c.w))||{}).next)}</small>${busy?'<span class="bt gh">…</span>':'<button class="bt" type="submit">LANCER</button>'}</div></form></details>`;
   }).join('')||'<p class="hint">Rien à lancer d\'ici pour cet agent.</p>';
   const mine=((data.journal||{}).ev||[]).filter(e=>e.a===a.k);
   return `<section class="hero">${avatar(a)}<div><h2>${esc(a.n.toUpperCase())}</h2><p>${esc(a.r)}</p><span class="st ${esc(a.st)}">${esc(d.t.toUpperCase())}</span>${a.last&&a.st!=='run'?`<p>fini ${esc(ago(a.last))}</p>`:''}</div></section>
     <div class="say">${esc(say(a))}${a.st==='wait'?' <button type="button" class="back" data-tab="gates">VOIR LA GATE ›</button>':''}</div>
-    ${cur}<div class="lab">CE QU'IL SAIT FAIRE</div>${wfs}${mine.length?`<div class="lab">AUJOURD'HUI</div>${events(mine)}`:''}`;
+    ${cur}${programBox(a)}<div class="lab">CE QU'IL SAIT FAIRE</div>${wfs}${mine.length?`<div class="lab">AUJOURD'HUI</div>${events(mine)}`:''}`;
 }
 function agentView(k){
   const a=agentsList().find(x=>x.k===k);
@@ -326,11 +404,13 @@ function sheet(k){
 function journalView(){
   const j=data.journal, n=j&&j.n||{}, ev=j&&j.ev||[];
   const day=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'});
-  const tonight=data.invites&&data.invites.x&&data.invites.x.marchand?`<div class="box tonight">${headOf('marchand')}<div><div class="px" style="font-size:11px;color:var(--gold)">CE SOIR</div>Le marchand de sable fera le bilan de la journée.</div></div>`:'';
+  const next=todayNext();
   return top('JOURNAL',day.toUpperCase())
-    +`<section class="recap"><div><b>${j?n.runs:'–'}</b><small>runs</small></div><div class="ok"><b>${j?n.ok:'–'}</b><small>réussis</small></div><div class="ko"><b>${j?n.ko:'–'}</b><small>en échec</small></div><div><b>${j?n.me:'–'}</b><small>tes décisions</small></div></section>`
-    +balrog()+`<div class="lab">LA JOURNÉE <small>${ev.length?'du plus récent':''}</small></div>`
-    +(ev.length?events(ev):'<p class="empty">Rien encore aujourd\'hui. Le journal arrive toutes les 10 min.</p>')+tonight;
+    +`<section class="recap"><div><b>${j?n.runs:'–'}</b><small>runs</small></div><div class="ok"><b>${j?n.ok:'–'}</b><small>réussis</small></div><div class="ko"><b>${j?n.ko:'–'}</b><small>en échec</small></div><div class="nx"><b>${data.programme?next.length:'–'}</b><small>à venir</small></div></section>`
+    +balrog()+(data.programme?`<div class="lab">À VENIR <small>${next.length?`${next.length} passage${next.length>1?'s':''}`:"plus rien aujourd'hui"}</small></div>
+      <div class="line">${next.map((p,i)=>nextLine(p,i===next.length-1)).join('')}</div>
+      <div class="nowl"><time>${esc(hm(new Date().toISOString()))}</time><i></i>MAINTENANT</div>`:'<div class="lab">LA JOURNÉE</div>')
+    +(ev.length?events(ev,true):'<p class="empty">Rien encore aujourd\'hui. Le journal arrive toutes les 10 min.</p>');
 }
 function unpaired(){
   return `<header class="top"><h1>BUREAU DE POCHE</h1></header><div class="box pairing">
@@ -382,6 +462,11 @@ app.addEventListener('click',e=>{
   const d=b.dataset;
   if(d.tab)go({tab:d.tab});
   else if(d.agent)go({tab:'lancer',agent:d.agent});
+  else if(d.ev){view.ev=view.ev===d.ev?null:d.ev;render();}
+  else if(d.again){ // un workflow qui demande une valeur s'ouvre sur sa fiche, avec son formulaire
+    const a=agentsList().find(x=>(x.w||[]).some(w=>w.id===d.again)), w=a&&a.w.find(x=>x.id===d.again);
+    if(w&&w.v){view.sheet=a.k;render();}else if(w)send('launch',{wf:w.id,params:''},'▶ '+w.n);
+  }
   else if(d.sel){view.sheet=d.sel;render();const f=document.querySelector('.sheet .x');if(f)f.focus();} // sa feuille, d'un appui
   else if('close' in d){view.sheet=null;render();}
   else if(d.goto){const [k,...r]=d.goto.split('-'), id=r.join('-');go(k==='gate'?{tab:'gates',gate:id}:{tab:'gates',q:id});}
