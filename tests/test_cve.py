@@ -310,6 +310,25 @@ class CveTest(unittest.TestCase):
         self.assertTrue(carte.startswith("🟠"))
         self.assertNotIn("audit vert après", carte)
 
+    def test_a_cve_shared_by_two_packages_is_taken_for_the_fixed_one_only(self):
+        cve = self.cve
+        x = avis(cve="CVE-2026-9", link="", sources=[])
+        av = {"a/one": [x], "a/one-more": [x]}
+        e = etat(avis=av, versions_avant={"a/one": "1.0", "a/one-more": "1.0"}, ecarts=[["a/one-more", "1.0", "1.1"]], restants={"a/one": [x]})
+        self.assertEqual(cve.corriges(e), {"a/one-more": [x]})
+        self.assertEqual(cve.deja_pris(av, [{"number": 3, "body": cve.corps_pr(e, "DM-1")}])[0], {"a/one-more": [3]})
+
+    def test_required_job_takes_over_the_other_pr(self):
+        cve, r = self.cve, self.cve.reglage("vance/frigo")
+        e = etat(remplace={"c/three": [5]})
+        for t in (cve.carte_gate(e, r), cve.description(e), cve.corps_pr(e, "DM-1")):
+            self.assertIn("Reprend aussi ce que corrige déjà #5 (c/three)", t)
+        bloque = cve.carte_gate(etat(restants={"b/two": [avis()]}), r)
+        self.assertIn("ne pourra pas être mergée tant que ces avis restent", bloque)
+        with mock.patch.object(cve, "run") as run:
+            cve.composer("/x", "2.11", "audit")
+        self.assertIn("COMPOSER_NO_SECURITY_BLOCKING=1", run.call_args[0])  # un paquet bloqué n'empêche pas les autres
+
     def test_pr_body_says_what_the_audit_saw(self):
         cve = self.cve
         self.assertIn("`plugin-api-version` intacts", cve.corps_pr(etat(), "DM-1"))
@@ -352,9 +371,18 @@ class CveTest(unittest.TestCase):
         # une partie seulement : la suite continue
         self.cve.garde("r5", etat(avis=av, copie=tmp, clone=tmp))
         out = io.StringIO()
-        with mock.patch.object(cve, "prs_ouvertes", return_value=prs), contextlib.redirect_stdout(out):
+        self.cve.garde("r5", etat(avis=av, copie=tmp, clone=tmp, sha="abc"))
+        with mock.patch.object(cve, "prs_ouvertes", return_value=prs), mock.patch.object(cve, "run", return_value=mock.Mock(stdout="blob")), \
+                contextlib.redirect_stdout(out):
             cve.cmd_doublon("r5")
         self.assertIn("cités en partie par #9 (@pam)", out.getvalue())
+        # un correctif mergé pendant l'attente : le lock de la base a changé, rien n'est créé
+        vu = lambda *a, **k: mock.Mock(stdout=a[-1])
+        with mock.patch.object(cve, "prs_ouvertes", return_value=[]), mock.patch.object(cve, "run", side_effect=vu), \
+                contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as fin:
+            cve.cmd_doublon("r5")
+        self.assertEqual(fin.exception.code, 5)
+        self.assertIn("a changé sur main depuis le relevé", out.getvalue())
 
     # ---------- plusieurs dépôts, plusieurs outils ----------
     DEUX = {"epic": "Maintenance {annee}", "labels_retires": ["Unspecified"], "repos": [
