@@ -11,7 +11,8 @@ os.environ.setdefault("BUREAU_CONFIG", os.path.join(ROOT, "tests", "fixtures", "
 import _poche  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import poche_icone  # noqa: E402
-from datetime import timezone  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
 from test_scripts import CLOCK, FIXTURE, NOW, FakeKronn, iso, serve  # noqa: E402
 
 SECRET = "s3cr3t-de-test"
@@ -126,6 +127,42 @@ class StateTest(unittest.TestCase):
         self.assertEqual([(e["a"], e["s"]) for e in j["ev"]], [("dwight", "run"), ("boss", "me"), ("dwight", "ko")])
         self.assertEqual(j["n"], {"runs": 2, "ok": 0, "ko": 1, "me": 1})
         self.assertEqual(len(_poche.journal(self.ags(), [dict(runs[0], run=f"x{i}") for i in range(30)], n=15)["ev"]), 15)
+
+    def test_journal_tells_where_a_run_failed_and_shows_the_sandman(self):
+        runs = [{"run": "r1", "wf": DWIGHT_WF, "wf_name": "Revue", "status": "Failed", "start": iso(20), "end": iso(8),
+                 "steps": [{"n": "lire", "s": "Success"}, {"n": "tests", "s": "Failed"}]},
+                {"run": "r2", "wf": "bbbb0000-x", "wf_name": "Le Bureau · mémoire du soir", "status": "Success", "start": iso(5)}]
+        ev = _poche.journal(self.ags(), runs)["ev"]
+        self.assertEqual([e["a"] for e in ev], ["marchand", "dwight"])
+        self.assertEqual((ev[1]["e"], ev[1]["m"], ev[1]["w"]), ("tests", 12, DWIGHT_WF[:8]))
+        self.assertNotIn("e", ev[0])
+
+    def test_programme_of_the_agents_crons(self):
+        paris = ZoneInfo("Europe/Paris")
+        mid = int(datetime(2026, 12, 23, tzinfo=paris).timestamp())  # un mercredi
+        cr = [{"wf": DWIGHT_WF, "name": "Revue", "schedule": "30 7,10 * * 1-5"},  # en UTC : 8 h 30 et 11 h 30 à Paris
+              {"wf": "bbbb0000-x", "name": "Le Bureau · mémoire du soir", "schedule": "0 22 * * 1-5", "loc": True},
+              {"wf": "9d26248e-0001", "name": "Toutes les minutes", "schedule": "*/10 * * * *"},  # trop fréquent : pas d'heure
+              {"wf": "181cf6e5-0001", "name": "Illisible", "schedule": "0 9 * * MON"},
+              {"wf": "cccc0000-x", "name": "Sans personnage", "schedule": "0 9 * * *"}]
+        p = _poche.programme(self.ags(), cr, mid, paris)
+        self.assertEqual([(c["a"], c["d"]) for c in p["c"]], [("dwight", "12345"), ("marchand", "12345")])
+        self.assertEqual(p["c"][0]["at"][:3], [510, 690, 510 + 1440])
+        self.assertEqual(p["c"][1]["at"][0], 22 * 60)
+        self.assertEqual(p["c"][1]["at"][3], 5 * 1440 + 22 * 60)  # après vendredi, lundi
+        many = [dict(cr[0], schedule="0 6-17 * * *", name="x" * 50) for _ in range(20)]
+        self.assertLessEqual(len(_poche.canon(_poche.programme(self.ags(), many, mid, paris)).encode()), _poche.MAX_BYTES)
+
+    def test_cron_fields_read_like_the_page(self):
+        self.assertEqual(_poche.cron_values("8-59/15", 0, 59), {8, 23, 38, 53})
+        self.assertEqual(_poche.cron_values("*/20", 0, 59), {0, 20, 40})
+        self.assertEqual(_poche.cron_values("7,10", 0, 23), {7, 10})
+        sunday = _poche.passages("0 9 * * 7", timezone.utc, 1798156800, 8)  # 7 est aussi dimanche
+        self.assertEqual([datetime.fromtimestamp(t, timezone.utc).isoweekday() for t in sunday], [7])
+
+    def test_starts_of_the_programme_only(self):
+        wfs = [{"id": DWIGHT_WF, "last_run": {"started_at": "2026-12-23T07:43:56.456961Z"}}, {"id": "autre000-1", "last_run": {"started_at": iso(1)}}]
+        self.assertEqual(_poche.starts(wfs, {"c": [{"w": DWIGHT_WF[:8]}]}), {DWIGHT_WF[:8]: 1798011836})
 
     def test_gate_without_agent_goes_to_its_character(self):
         gates = {"gates": [{"run": "r1", "wf": "aaaa0000-x", "wf_name": "Le Bureau · règles du courrier", "message": "📮 Règles ?\nGarder : a"},
@@ -393,6 +430,15 @@ class PocheScriptTest(unittest.TestCase):
         recap = [m for m in self.notifs() if m["title"] == "📒 Ta journée au Bureau"]
         self.assertEqual(len(recap), 1)
         self.assertIn("1 run(s) des agents, dont 1 réussi(s) et 0 en échec", recap[0]["message"])
+
+    def test_programme_is_published_once_with_the_last_starts(self):
+        self.gates()
+        self.kr.datasets.append({"name": "office", "current": {"runs": [], "crons": [{"wf": DWIGHT_WF, "name": "Revue", "schedule": "30 7 * * *"}]}})
+        self.run_poche()
+        self.run_poche()  # rien de neuf : pas republié
+        sent = {t: [json.loads(m["message"]) for m in self.nt.posts if m["title"] == t] for t in ("programme", "etat")}
+        self.assertEqual([[c["a"] for c in p["c"]] for p in sent["programme"]], [["dwight"]])
+        self.assertIn("cr", sent["etat"][0])
 
     def test_heads_ride_with_the_catalogue(self):
         self.gates()

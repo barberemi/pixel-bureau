@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const {canon, sign, readState, params, decor, badge, hm, asChips} = require(path.join(__dirname, '..', 'poche', 'app.js'));
+const {canon, sign, readState, params, decor, badge, hm, asChips, crons, whenTag, inTxt} = require(path.join(__dirname, '..', 'poche', 'app.js'));
 
 test('canon : clés triées, sans espace, unicode tel quel (comme Python)', () => {
   assert.strictEqual(canon({b: 1, a: {'é': '✅', c: [1, 'x']}}), '{"a":{"c":[1,"x"],"é":"✅"},"b":1}');
@@ -80,10 +80,10 @@ test('readState : le catalogue recollé n\'est plus un morceau ; un morceau gard
 });
 
 // l'appli dans un faux navigateur : #app compte ses redessins, la feuille retient ses classes
-async function bootApp() {
+async function bootApp(...more) {
   const line = (id, v) => JSON.stringify({id, event: 'message', title: v.t, message: JSON.stringify(v)});
   const net = {text: [line('a', {t: 'catalogue', id: 'c', p: 0, of: 1, agents: [{k: 'hank', n: 'Hank', r: 'Failles', s: 'hank', w: []}]}),
-    line('b', {t: 'etat', agents: [], gates: [], qs: []})].join('\n')};
+    line('b', {t: 'etat', agents: [], gates: [], qs: []}), ...more.map((v, i) => line('m' + i, v))].join('\n')};
   const on = {}, draws = [], node = () => ({hidden: false, innerHTML: '', classList: {toggle() {}}});
   let tick, sheet = null;
   const app = {addEventListener: (t, f) => { on[t] = f; }, contains: () => false, querySelectorAll: () => [], querySelector: s => s === '.sheet' ? sheet : null,
@@ -113,4 +113,42 @@ test('le panneau ouvert ne bouge pas au rafraîchissement : rien de neuf, rien d
   assert.strictEqual(a.sheet().up, false);
   a.press({close: ''}); a.press({sel: 'hank'});
   assert.strictEqual(a.sheet().up, true); // rouvert : il remonte
+});
+
+const MID = new Date(2026, 11, 23).getTime(), at = (h, m = 0) => MID + (h * 60 + m) * 60e3; // mercredi, heure locale
+const PROG = {t: 'programme', b: MID / 1e3, c: [{a: 'dwight', w: 'aaaa0000', n: 'Relire', d: '12345', at: [510, 870, 1950]}]};
+
+test('crons : le prochain passage, et celui du jour qui n\'est pas parti (15 min de grâce, seulement si on connaît les départs)', () => {
+  const one = (started, now) => crons(PROG, started, now)[0];
+  assert.strictEqual(one({aaaa0000: at(8, 30) / 1e3}, at(14)).next, at(14, 30));
+  assert.strictEqual(one({aaaa0000: at(8, 43) / 1e3}, at(14)).late, null); // parti avec 13 min de retard : parti
+  assert.strictEqual(one({aaaa0000: at(8, 30) / 1e3}, at(14, 40)).late, null); // encore dans la grâce
+  assert.strictEqual(one({aaaa0000: at(8, 30) / 1e3}, at(14, 50)).late, at(14, 30));
+  assert.strictEqual(one({}, at(14, 50)).late, at(14, 30)); // jamais parti
+  assert.strictEqual(one(null, at(14, 50)).late, null); // départs inconnus : on n'accuse personne
+  assert.deepStrictEqual(crons(PROG, {}, at(14), 'hank'), []);
+  assert.deepStrictEqual(crons(null, {}, at(14)), []);
+});
+
+test('whenTag et inTxt : aujourd\'hui, demain, puis le jour', () => {
+  assert.strictEqual(whenTag(at(14, 30), at(14)), '14H30');
+  assert.strictEqual(whenTag(at(33), at(14)), 'DEM. 9H');
+  assert.strictEqual(whenTag(at(5 * 24 + 9), at(14)), 'LUN. 9H');
+  assert.strictEqual(inTxt(25 * 60e3), 'dans 25 min');
+  assert.strictEqual(inTxt(125 * 60e3), 'dans 2 h 05');
+});
+
+test('un échec du journal s\'ouvre d\'un appui : l\'étape, la durée, Relancer ; une valeur demandée ouvre la fiche', async () => {
+  const h = new Date().toISOString();
+  const cat = v => ({t: 'catalogue', id: 'd', p: 0, of: 1, at: 9, agents: [{k: 'hank', n: 'Hank', r: '', s: 'hank', w: [{id: 'bbbb0000-1', n: 'Failles', ...v}]}]});
+  const jr = {t: 'journal', ev: [{h, a: 'hank', n: 'Failles', s: 'ko', w: 'bbbb0000', e: 'releve', m: 12}], n: {runs: 1, ok: 0, ko: 1, me: 0}};
+  const a = await bootApp(cat({}), jr);
+  a.press({tab: 'journal'});
+  assert.ok(!a.draws.at(-1).includes('RELANCER'));
+  a.press({ev: h + '|hank'});
+  assert.match(a.draws.at(-1), /Échec à l&#39;étape releve, après 12 min\./);
+  assert.match(a.draws.at(-1), /data-again="bbbb0000-1"/);
+  const b = await bootApp(cat({v: [{name: 'pr', label: 'PR'}]}), jr);
+  b.press({tab: 'journal'}); b.press({ev: h + '|hank'}); b.press({again: 'bbbb0000-1'});
+  assert.ok(b.sheet());
 });
