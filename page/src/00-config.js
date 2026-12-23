@@ -35,6 +35,9 @@ const GUESTS = (ROSTER_DEF.guests||[]).map(({person,...g})=>({...g,wf:[],seat:nu
 const OWNER = __OWNER__;          // bureau.config.json : clé du roster de qui a installé la page (le boss)
 // partie « page » de bureau.config.json (tools/assemble.py) ; chaque valeur a un défaut : une config vide ne casse rien
 const CFG = __CONFIG__;
+// le cron de la mémoire du soir, incarné par un invité (le marchand de sable, 49-marchand.js) : ses runs sont les siens
+const memWf=()=>String((CFG.workflows||{}).memoire||'').slice(0,8);
+if(memWf()&&!(CFG.agents||[]).some(a=>(a.wf||[]).includes(memWf())))for(const g of GUESTS)if(g.on==='memoire')g.wf=[memWf()];
 // runs pas encore finis ; WaitingQuota (Kronn 0.15.1) : étape Agent en attente du quota, reprise ensuite
 const RUN_ACTIVE=['Running','Pending','WaitingApproval','WaitingQuota'];
 const RHYTHM = {timezone:'Europe/Paris',location:[48.857,2.352],daily:'09:40',daily_minutes:15,office_hours:[8,20],mep_freeze:['Fri','Sat','Sun'],weekend:['Sat','Sun'],

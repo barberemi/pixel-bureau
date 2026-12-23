@@ -180,9 +180,9 @@ def is_bureau(wf):
 
 
 # crons du Bureau incarnés par un personnage qui travaille au RDC (Angela, le récap Temps passé IA ; Hank, les failles
-# de sécurité) : leurs runs vont dans les instantanés comme ceux d'un agent (sans run du jour, il n'est pas au bureau ; à sa
+# de sécurité), ou par un invité (le marchand de sable, la mémoire du soir : 49-marchand.js) : leurs runs vont dans les instantanés comme ceux d'un agent (sans run du jour, il n'est pas au bureau ; à sa
 # gate, il va au bureau du boss) ; ils restent hors des listes d'agents. Les mêmes que assemble.CRON_MODELS (test).
-AGENT_CRONS = ("temps_ia", "cve")
+AGENT_CRONS = ("temps_ia", "cve", "memoire")
 AGENT_CRON_IDS = {(CFG.get("workflows") or {}).get(k) for k in AGENT_CRONS} - {None, ""}
 # boutons des fiches incarnés par un personnage du casting (Jim remet une PR à jour, Nate, agent des retours, corrige ses
 # commentaires ; Hank relève les failles d'un dépôt, un run par dépôt lancé par son cron) : leurs runs vont aussi dans les instantanés, sinon la page ne les voit jamais travailler (au travail,

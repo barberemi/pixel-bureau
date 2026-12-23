@@ -100,3 +100,17 @@ test('fiche de Hank (cron du Bureau incarné) : une seule heure, « ↻ Passer m
   assert.match(out.html, /Tourne seul/);
   assert.equal(J('famKind(HK)'), 'jour', 'hologramme cyan, comme Dwight');
 });
+
+test('fiche du marchand de sable (invité qui incarne la mémoire du soir) : « ↻ Passer maintenant » après un échec, une seule fois, jamais en TV', () => {
+  const btns = tv => J(`(() => { const all = []; const walk = n => { if (!n) return; all.push(n); (n.kids || []).forEach(walk); };
+    const tv0 = TV; TV = ${tv}; const S3 = {kids: [], appendChild(x) { this.kids.push(x); }};
+    if (cronGuest(MS) && !TV) { programmeBlock(S3, MS); relaunchBlock(S3, MS); } TV = tv0; S3.kids.forEach(walk);
+    return all.filter(n => n.tag === 'button' && n.className !== 'grp-b').map(n => n.textContent); })()`);
+  run(`CFG.workflows={...CFG.workflows,memoire:'feed1111-0000'};T=${JAN};
+    DATA.crons=[{wf:'feed1111-0000',name:'Le Bureau · mémoire du soir',schedule:'0 22 * * 1-5',loc:true}];
+    RELAUNCH=[{wf:'feed1111-0000',name:'Le Bureau · mémoire du soir',trigger:'cron',bureau:'memoire',params:''}];
+    var MSR={run:'r',wf:'feed1111-0000',wf_name:'Le Bureau · mémoire du soir',status:'Failed',steps:[],_s:T-6e5,_e:T-5e5};
+    var MS={key:'g_marchand',name:'Le marchand de sable',role:'Mémoire du soir',guest:true,visitor:true,on:'memoire',wf:['feed1111'],runs:[MSR],top:[MSR],_st:{st:'off'}};`);
+  assert.deepEqual(btns(false), ['↻ Passer maintenant']);
+  assert.deepEqual(btns(true), []);
+});

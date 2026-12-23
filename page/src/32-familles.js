@@ -26,7 +26,11 @@ function agentPage(c){
   for(const w of c.wf){const p=pageFeed(w);if(p&&(c.temp||p.cron))return p;}
   return null;
 }
+// invité qui incarne un cron du Bureau (le marchand de sable) : rangé avec les agents, sa fiche relance son cron ; sur le
+// plan il reste un invité, sans bureau (49-marchand.js)
+const cronGuest=c=>!!(c&&c.guest&&c.on==='memoire'&&memWf()&&(c.wf||[]).includes(memWf()));
 function famKind(c){
+  if(cronGuest(c))return 'jour';
   if(!c||c.person||c.visitor||c.guest||c.boss)return null;
   if(AFAM[c.family])return c.family;
   return agentPage(c)?'page':c.temp?'autre':'jour';

@@ -25,7 +25,7 @@ function labelText(c){
   return agentIcon(c)+' '+(mode==='office'||!job?String(c.name||'').slice(0,24):mode==='metier'?job:String(c.name||'').slice(0,14)+' · '+job)+(n&&' · '+n);
 }
 let FILTER=null; // null = tout le monde ; sinon une famille mise en avant (« wf:page » : une famille d'agents, 32-familles.js)
-const inFilter=c=>!FILTER||(FILTER.startsWith('wf:')?famKind(c)===FILTER.slice(3):famOf(c)===FILTER);
+const inFilter=c=>!FILTER||(FILTER.startsWith('wf:')?famKind(c)===FILTER.slice(3):(cronGuest(c)?'wf':famOf(c))===FILTER);
 // workflows en hologramme : teinte cyan, lignes de balayage qui défilent, scintillement rare ; sur le sol beige,
 // un contour sombre de 1 px et un halo cyan (silhouette décalée) le détachent du décor
 const HOLO=document.createElement('canvas');HOLO.width=64;HOLO.height=64;const hctx=HOLO.getContext('2d');

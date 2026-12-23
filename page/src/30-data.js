@@ -279,6 +279,7 @@ function setData(d,live){
     r._ve=RUN_ACTIVE.includes(r.status)?Infinity:Math.max(realEnd||r._s,r._s+VIS_MIN);
     const p8=(r.wf||'').slice(0,8);
     let c=chars.find(x=>x.wf&&x.wf.includes(p8));
+    if(!c&&p8&&p8===memWf())continue; // la mémoire du soir sans marchand de sable : pas d'intérimaire
     if(!c){ // 32-familles.js : un workflow qui publie dans une page a l'intérimaire de la page, au nom de la page
       const pg=pageFeed(p8), key=pg?'page_'+pg.id.slice(0,8):'temp_'+p8;
       c=byKey[key];

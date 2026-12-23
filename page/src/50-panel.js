@@ -215,8 +215,8 @@ function drawSide(side){
         side.appendChild(s2);
       }
       whoSearch(side);} // 51-scene.js
-    const groups=[["L'équipe",chars.filter(c=>c.person),'team'],['Les agents',chars.filter(c=>!c.person&&!c.visitor),'wf'],['Les visiteurs du jour',chars.filter(c=>c.visitor&&!c.guest),'vis'],
-      ['Et aussi',chars.filter(c=>c.guest&&c.present),'misc']].filter(g=>!FILTER||g[2]===FILTER.split(':')[0]).map(([t,l,k])=>[t,l.filter(c=>inFilter(c)&&whoMatch(c)),k]); // misc : invités du moment + le canard, vue « Tous » seulement
+    const groups=[["L'équipe",chars.filter(c=>c.person),'team'],['Les agents',chars.filter(c=>!c.person&&!c.visitor||cronGuest(c)),'wf'],['Les visiteurs du jour',chars.filter(c=>c.visitor&&!c.guest),'vis'],
+      ['Et aussi',chars.filter(c=>c.guest&&c.present&&!cronGuest(c)),'misc']].filter(g=>!FILTER||g[2]===FILTER.split(':')[0]).map(([t,l,k])=>[t,l.filter(c=>inFilter(c)&&whoMatch(c)),k]); // misc : invités du moment + le canard, vue « Tous » seulement
     for(const [title,list,fk] of groups){
     if(!list.length&&(fk!=='misc'||WHO_Q.trim()))continue;
     const extra=fk==='misc'&&!WHO_Q.trim()?[balRow(),nazRow()].filter(Boolean):[]; // 69-balrog.js, 69-nazgul.js : sortis de leur trou, sans être des personnages
@@ -254,7 +254,7 @@ function drawSide(side){
       b.appendChild(t);
       const s=document.createElement('div');
       s.className='s';
-      const nx=famOf(c)==='wf'&&cronTag(c); // agent cron au repos : son prochain passage sous son état
+      const nx=(famOf(c)==='wf'||cronGuest(c))&&cronTag(c); // agent cron au repos : son prochain passage sous son état
       s.innerHTML=`<span class="dot" style="background:${ST_CSS[st.st]||'var(--idle)'}"></span>${esc(shortSt(st))}${nx?`<small class="nx">${esc(nx)}</small>`:''}`;
       b.appendChild(s);b.title=c.name+' · '+c.role+(nx?' · '+nx:'');box.appendChild(b);
       whoTile(b,c.name+trophy,sceneTag(c,st),c.boss?'trone':null); // 51-scene.js : la ligne devient une tuile de plateau
@@ -331,6 +331,7 @@ function drawSide(side){
   musicCard(side,c);
   passionCards(side,c); // 38-passions.js : Smash, dramas, GitFut
   if(c.person){renderPerson(side,c);return;}
+  if(cronGuest(c)&&!TV){programmeBlock(side,c);relaunchBlock(side,c);} // le marchand de sable : son cron et « ↻ Passer maintenant », même après un run en échec
   if(c.guest)return; // invité de passage : son état suffit
   if(c.visitor){renderVisitor(side,c);return;}
   const dur=(c.top||c.runs).filter(r=>r._s<=T).reduce((a,r)=>a+((r._e||T)-r._s),0);

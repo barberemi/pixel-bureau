@@ -23,6 +23,7 @@ function sceneTag(c,st){
   if(c.boss)return bossTag(st);
   if(st.abs)return ['Absent','abs'];
   if(st.tt&&!WHO_ATTN.includes(st.st))return ['🏠 Télétravail','tele']; // la maison passe en icône pixel (46-icones.js)
+  if(st.st==='off'&&cronGuest(c))return sandFailed(c,T)?SCENE_TAG.error:['Au repos','abs']; // 49-marchand.js
   return SCENE_TAG[st.st]||['Dispo',''];
 }
 const sceneTagHtml=t=>t&&t[0]?`<span class="sctag${t[1]?' '+t[1]:''}">${esc(t[0])}</span>`:'';
