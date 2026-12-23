@@ -134,8 +134,9 @@ def field(v):
 
 def catalogue(ags, gates_data):
     """Les agents et ce qu'on peut lancer pour chacun : les workflows que la page relance sans saisie (gates.workflows)
-    et ceux qui demandent une valeur (gates.launchable, un champ par variable) ; relaunch.py revérifie au lancement."""
-    plain = {w["wf"]: w for w in gates_data.get("workflows") or [] if not w.get("bureau")}
+    et ceux qui demandent une valeur (gates.launchable, un champ par variable) ; relaunch.py revérifie au lancement.
+    Un cron du Bureau incarné par un agent (Hank, Angela) en est, comme sur la page ; sans agent, il n'est chez personne."""
+    plain = {w["wf"]: w for w in gates_data.get("workflows") or []}
     asked = {w["wf"]: w for w in gates_data.get("launchable") or []}
     out = []
     for a in ags:
