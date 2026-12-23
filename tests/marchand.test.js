@@ -241,3 +241,15 @@ test('son run en attente est dans les données et dans les gates : la validation
   assert.equal(J('loneGates().length'), 0);
   run('GATES=[];byKey.g_marchand.runs=[];byKey.g_marchand.top=[];');
 });
+
+test('son run du jour passe dans le fil comme celui d\'un agent, sans planter la page (il n\'a pas de discussion)', () => {
+  withCron();
+  for (const [st, mot] of [['Success', /termine/], ['Failed', /se plante/]]) {
+    run(`byKey.g_marchand.runs=byKey.g_marchand.top=[${memRun(st)}];renderFeed();`);
+    const ev = J("FEED_EV.filter(e=>e.c&&e.c.key==='g_marchand').map(e=>({agent:e.agent,kind:e.kind,txt:e.txt}))");
+    assert.ok(ev.length, 'il est dans le fil');
+    assert.ok(ev.every(e => e.agent && !/arrive pour/.test(e.txt)));
+    assert.ok(ev.some(e => mot.test(e.txt)), st);
+  }
+  run('byKey.g_marchand.runs=[];byKey.g_marchand.top=[];');
+});

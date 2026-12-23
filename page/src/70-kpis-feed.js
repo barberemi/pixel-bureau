@@ -340,12 +340,13 @@ function renderFeed(){
       txt:d.up?`<span style="color:var(--ok)">✅</span> ${refWho(c)} rétabli <small>après ${plural(d.n,'échec','échecs')} d'affilée</small>`
         :`🚨 ${refWho(c)} en panne <small>${d.n} échecs d'affilée sur <b>${esc(d.wf)}</b></small>`});}
   for(const c of chars)for(const r of (c.top||c.runs)){
-    const g=c.visitor?null:c.key+'|'+(r.wf||''), done=r._e&&r._e<=T;
+    // un invité qui a des runs (le marchand de sable et son cron, 49-marchand.js) : une ligne d'agent, il n'a pas de discussion
+    const vis=c.visitor&&!c.guest, g=vis?null:c.key+'|'+(r.wf||''), done=r._e&&r._e<=T;
     if(r._s<=T)ev.push({
       t:r._s,
       c,
-      agent:!c.visitor,grp:g,kind:'start',done,ty:'agents',
-      txt:c.visitor?`<span style="color:#d97757">●</span> ${refWho(c)} arrive pour « ${esc(clean(c.disc.title).replace(/\s+/g,' ').slice(0,70))} »`:`${refWho(c)} lance <b>${esc(clean(r.wf_name))}</b>`
+      agent:!vis,grp:g,kind:'start',done,ty:'agents',
+      txt:vis?`<span style="color:#d97757">●</span> ${refWho(c)} arrive pour « ${esc(clean(c.disc.title).replace(/\s+/g,' ').slice(0,70))} »`:`${refWho(c)} lance <b>${esc(clean(r.wf_name))}</b>`
     });
     if(done){
       // arrêté à une gate : ta décision, pas un plantage ; la gate de fin de la MEP refusée : un succès (runOutcome)
@@ -353,7 +354,7 @@ function renderFeed(){
       ev.push({
         t:r._e,
         c,
-        agent:!c.visitor,grp:g,kind:o==='refused'?'refused':ko?'ko':'ok',wf:clean(r.wf_name),ty:'agents',
+        agent:!vis,grp:g,kind:o==='refused'?'refused':ko?'ko':'ok',wf:clean(r.wf_name),ty:'agents',
         txt:o==='refused'?`<span style="color:var(--muted)">⏹</span> ${refWho(c)} s'arrête sur <b>${esc(fs.n)}</b> <small>tu as refusé · ${esc(clean(r.wf_name))}</small>`:ko?`<span style="color:var(--err)">✗</span> ${refWho(c)} se plante${fs?' sur <b>'+esc(fs.n)+'</b>':''} <small>${esc((fs&&fs.err||'').slice(0,90))}</small>`:`<span style="color:var(--ok)">✓</span> ${refWho(c)} termine <b>${esc(clean(r.wf_name))}</b> <small>${esc(fmtDur(r._e-r._s))}${r.tok?' · '+fmtTok(r.tok)+' tokens':''}</small>`
       });
     }

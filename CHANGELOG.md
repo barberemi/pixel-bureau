@@ -65,6 +65,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- La page ne se fige plus dès que la mémoire du soir a tourné dans la journée : le fil prenait le marchand de sable pour un visiteur et cherchait le titre de sa discussion ; son run a maintenant sa ligne, comme celui d'un agent.
 - **Le marchand de sable se relance depuis la page** : il est rangé avec les agents « Au quotidien », et sa fiche a « ↻ Passer maintenant », même quand la mémoire du soir a planté. Un passage planté ne perd plus tes retours ni les leçons du rejeu : ils ne sont traités qu'une fois la proposition de l'agent rendue.
 - **Bureau de poche, le panneau d'un agent ne bouge plus** : toutes les 15 s, l'appli redessinait tout l'écran et le panneau ouvert rejouait son animation d'ouverture. Elle ne redessine plus que si quelque chose a changé, et le panneau ne monte qu'à l'ouverture.
 - **Hank et Angela se lancent depuis le Bureau de poche** : leur fiche sur le téléphone disait « Rien à lancer d'ici », parce que le catalogue écartait tous les crons du Bureau. Ceux qu'un agent incarne (failles de sécurité, temps passé IA) y sont, comme sur la page ; les autres (live, courrier, bilans) restent cachés.
