@@ -327,7 +327,44 @@ class CveTest(unittest.TestCase):
         self.assertIn("ne pourra pas être mergée tant que ces avis restent", bloque)
         with mock.patch.object(cve, "run") as run:
             cve.composer("/x", "2.11", "audit")
-        self.assertIn("COMPOSER_NO_SECURITY_BLOCKING=1", run.call_args[0])  # un paquet bloqué n'empêche pas les autres
+        self.assertIn("COMPOSER_POLICY_ADVISORIES_BLOCK=0", run.call_args[0])  # un paquet bloqué n'empêche pas les autres
+        self.assertNotIn("COMPOSER_NO_SECURITY_BLOCKING=1", run.call_args[0])  # elle lèverait aussi le blocage des paquets malveillants
+
+    def test_required_job_closes_only_what_it_replaces(self):
+        """Job requis : pris seulement si une même PR couvre tout ; une PR qui corrige un avis restant est à garder."""
+        cve, r = self.cve, self.cve.reglage("vance/frigo")
+        seul = lambda n: [avis(cve=f"CVE-2026-{n}", advisoryId=f"PKSA-{n}", link="", sources=[])]
+        av = {"a/one": seul(1), "b/two": seul(2)}
+        cinq, six = {"number": 5, "body": "CVE-2026-1"}, {"number": 6, "body": "CVE-2026-2"}
+        for prs, requis, libre in (([cinq, six], False, True), ([cinq], False, False), ([{"number": 7, "body": "CVE-2026-1 CVE-2026-2"}], True, True)):
+            pris = cve.deja_pris(av, prs)[0]
+            self.assertEqual((cve.tout_pris(pris, av, r), cve.tout_pris(pris, av, {**r, "bloquant": False})), (requis, libre))
+        self.assertEqual(cve.partage_prs(av, {}, [cinq, six]), ({"a/one": [5], "b/two": [6]}, {}))
+        self.assertEqual(cve.partage_prs(av, {"b/two": av["b/two"]}, [cinq, six]), ({"a/one": [5]}, {"b/two": [6]}))
+        self.assertIn("Les autres PR sont à fermer", cve.remplace_dit({"remplace": {"a/one": [5], "b/two": [6]}}))
+        e = etat(garder={"b/two": [6]})
+        for t in (cve.carte_gate(e, r), cve.description(e), cve.corps_pr(e, "DM-1")):
+            self.assertIn("#6 (b/two) corrige ce que cette mise à jour ne peut pas corriger : ne pas fermer", t)
+            self.assertNotIn("à fermer.", t)
+
+    def test_an_unrated_advisory_is_said_and_listed_first(self):
+        cve = self.cve
+        self.assertEqual(cve.severite("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"), "")
+        av = {"a/one": [avis(severity="low")], "b/two": [avis(severity="")]}
+        self.assertEqual(cve.pire_dit(av), "le plus grave noté : low, 1 avis non noté")
+        self.assertEqual(cve.pire_dit({"b/two": [avis(severity=""), avis(severity=None)]}), "2 avis non notés")
+        self.assertEqual(cve.pire_dit({"a/one": [avis(severity="low"), avis(severity="High")]}), "le plus grave : high")
+        self.assertEqual([x[0] for x in cve.lignes_avis(etat(avis=av))], ["b/two", "a/one"])
+
+    def test_old_audits_are_cleaned_but_never_the_clones(self):
+        cve = self.cve
+        with tempfile.TemporaryDirectory() as home, mock.patch.object(cve, "HOME", home), mock.patch.object(cve, "run"):
+            for nom, jours in (("clones", 90), ("vieux", 31), ("recent", 29)):
+                os.makedirs(os.path.join(home, nom))
+                t = cve.time.time() - jours * 86400
+                os.utime(os.path.join(home, nom), (t, t))
+            cve.menage(home, "r1")
+            self.assertEqual(sorted(os.listdir(home)), ["clones", "recent"])
 
     def test_pr_body_says_what_the_audit_saw(self):
         cve = self.cve
@@ -360,7 +397,8 @@ class CveTest(unittest.TestCase):
         # après la gate : tout pris pendant l'attente -> code 3, et l'étape rien affiche pourquoi
         tmp = tempfile.mkdtemp()
         self.cve.garde("r4", etat(avis=av, copie=os.path.join(tmp, "copie"), clone=tmp))
-        with mock.patch.object(cve, "prs_ouvertes", return_value=tout), mock.patch.object(cve, "run"), \
+        with mock.patch.dict(cve.CFG, {"cve": {**REGLAGE, "bloquant": False}}), \
+                mock.patch.object(cve, "prs_ouvertes", return_value=tout), mock.patch.object(cve, "run"), \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as fin:
             cve.cmd_doublon("r4")
         self.assertEqual(fin.exception.code, 3)
