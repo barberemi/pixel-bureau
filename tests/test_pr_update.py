@@ -96,7 +96,7 @@ class PrUpdateTest(unittest.TestCase):
         """AI-10 : un hook post-checkout écrit dans le .git partagé (par un agent, dans un dossier de travail) ne tourne pas
         quand le script recrée un dossier de travail (git worktree add) ; le même hook tourne bien pour un git ordinaire."""
         self.assertEqual(self.step("prepare").returncode, 0)
-        clone = os.path.join(self.tmp, ".cache", "pixel-bureau", "pr", "repos", REPO.replace("/", "__"))
+        clone = os.path.join(self.tmp, ".cache", "pixel-bureau", "pr", "clones", REPO.replace("/", "__"))
         mark = os.path.join(self.tmp, "hook-a-tourne")
         hook = os.path.join(clone, ".git", "hooks", "post-checkout")
         os.makedirs(os.path.dirname(hook), exist_ok=True)

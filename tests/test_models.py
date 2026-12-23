@@ -709,7 +709,7 @@ exit 0
         git("add", "-A", cwd=seed)
         git("commit", "-q", "-m", "init", cwd=seed)
         git("push", "-q", "origin", "HEAD:main", cwd=seed)
-        clone = os.path.join(tmp, ".cache", "pixel-bureau", "traductions", "repos", "vance__frigo")
+        clone = os.path.join(tmp, ".cache", "pixel-bureau", "traductions", "clones", "vance__frigo")
         git("clone", "-q", bare, clone, cwd=tmp)
         c = cfg(traductions={"url": "https://tools.{env}.frigo.test/frigo/news/translation", "envs": ["stg", "prd"], "repo": "vance/frigo",
                              "dossier": "app/translations", "downloads": dl},

@@ -84,10 +84,10 @@ def url_tools(r, env):
 
 
 def clone(repo):
-    path = os.path.join(HOME, "repos", repo.replace("/", "__"))
+    path = os.path.join(HOME, "clones", repo.replace("/", "__"))
     if not os.path.isdir(os.path.join(path, ".git")):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        run("gh", "repo", "clone", repo, path, "--", "--filter=blob:none")
+        run("gh", "repo", "clone", repo, path)  # complet : Kronn 0.15.4 interdit à git de compléter un clone partiel
     run("git", "fetch", "--prune", "origin", cwd=path)
     return path
 
