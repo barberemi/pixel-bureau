@@ -59,7 +59,7 @@
     "step_type": {
      "type": "Exec"
     },
-    "description": "Le compte rendu : les dépôts relevés ce matin. 0 token.",
+    "description": "Le compte rendu : les dépôts dont le relevé a été demandé ; un lancement refusé se lit sur son étape. 0 token.",
     "agent": "ClaudeCode",
     "prompt_template": "",
     "mode": {
