@@ -14,17 +14,24 @@ Le panneau est un objet **facultatif** du plan : le rectangle `objects.departs` 
 
 ## La fenêtre
 
-![Le tableau des départs : DEV, STG et PRD de chaque projet](../img/departs.png)
+![Les tuiles des projets, et la fiche du projet choisi](../img/departs.png)
 
-Une ligne par dépôt suivi (`github.repo` puis `github.deploys`, dans cet ordre), une colonne par env :
+Une **tuile** par dépôt suivi (`github.repo` puis `github.deploys`), le dernier qui a bougé en premier :
 
-- **en vert**, la branche d'un ticket : sa clé, liée au ticket dans Jira, et sa PR à côté quand le Bureau la connaît ; une branche sans ticket est liée à la branche sur GitHub ;
-- **en gris**, une version (ou une image de test), liée à sa release sur GitHub ;
-- **en jaune**, la version en prod ;
-- sous chaque valeur, qui l'a déployée (son avatar s'il est dans l'équipe) ; une case vide quand rien n'y est déployé ou que l'env n'existe pas pour ce dépôt.
-- **« ouvrir ↗ »** dans la case, quand l'adresse de l'env est connue : un clic ouvre l'env lui-même, même si on ne sait pas ce qui y tourne.
+- le logo du projet, son nom et sa version en prod ;
+- en étiquette, **l'âge de la prod** : « 12 j en prod », en jours du calendrier, ou « En prod ce jour » ;
+- un carré par env : **jaune**, il a bougé aujourd'hui ; **vert**, il est plus récent que la prod ; **gris**, rien de neuf ; **gris foncé**, rien de déployé.
 
-Les adresses se donnent une fois, dans la config locale (`bureau.config.json`) : une clé `urls` à côté du dépôt principal (`github.urls`) ou d'un dépôt suivi (`github.deploys[].urls`), avec `dev`, `stg` et `prd`, en `https://` ou `http://` (envs internes). Un env sans adresse garde sa case sans lien. Un projet qui n'a pas tous les envs le dit avec la clé `envs` (par exemple `["stg", "prd"]` sans DEV) : la case de l'env absent reste vide (« pas de DEV » au survol), même si un vieux déploiement le nomme encore, et le mode TV n'en a pas la ligne. Ces adresses servent aussi au Mur Kanban : sur la carte d'un ticket, la pastille 🧪 DEV ou 🎭 STG d'une branche déployée mène à l'env, et dans la fiche, la marque de l'env de sa PR aussi.
+Un clic sur une tuile ouvre sa **fiche**, à droite (au-dessus sur un petit écran) :
+
+- la version en prod dans la bulle, liée à sa release sur GitHub, sa date et qui l'a déployée ;
+- pour STG et DEV, ce qui y tourne : la clé du ticket, liée à Jira, et sa PR à côté quand le Bureau la connaît ; une branche sans ticket est liée à la branche sur GitHub, une version à sa release ;
+- qui l'a déployé (son avatar s'il est dans l'équipe) et quand : l'heure si c'est aujourd'hui, sinon le jour ;
+- **« DEV ↗ », « STG ↗ », « PRD ↗ »** quand l'adresse de l'env est connue : un clic ouvre l'env lui-même, même si on ne sait pas ce qui y tourne.
+
+Le **logo** est celui des cartes Teams de mise en prod : la clé `mep.logo` du dépôt, un PNG du pack d'équipe (48 px, 20 Ko au plus). Il donne aussi sa couleur au décor de la fiche. Sans logo, la tuile porte les initiales du projet. Il est posé dans la page à la publication : après un changement de logo, republier la page.
+
+Les adresses se donnent une fois, dans la config locale (`bureau.config.json`) : une clé `urls` à côté du dépôt principal (`github.urls`) ou d'un dépôt suivi (`github.deploys[].urls`), avec `dev`, `stg` et `prd`, en `https://` ou `http://` (envs internes). Un env sans adresse n'a pas de bouton. Un projet qui n'a pas tous les envs le dit avec la clé `envs` (par exemple `["stg", "prd"]` sans DEV) : l'env absent n'a pas de carré sur la tuile et la fiche dit « pas de DEV », même si un vieux déploiement le nomme encore, et le mode TV n'en a pas la ligne. Ces adresses servent aussi au Mur Kanban : sur la carte d'un ticket, la pastille 🧪 DEV ou 🎭 STG d'une branche déployée mène à l'env, et dans la fiche, la marque de l'env de sa PR aussi.
 
 ```json
 "github": {"repo": "acme/site", "urls": {"dev": "https://www.dev.acme.com/", "stg": "https://www.stg.acme.com/"},
@@ -49,4 +56,4 @@ Le cron live (chaque minute) relit déjà les workflows de déploiement de GitHu
 
 ## Couleurs
 
-Le panneau et la fenêtre ont leurs propres couleurs, des variables `--dep-*` de la feuille de style (fond, bandeau, en-têtes, nom, version, version en prod, branche, qui et quand). Le thème d'un pack les surcharge (par exemple un bandeau à la couleur de l'équipe et les versions en prod en jaune).
+Le panneau au mur a ses propres couleurs, des variables `--dep-*` de la feuille de style (fond, bandeau, nom, version en prod, quand). Le thème d'un pack les surcharge (par exemple un bandeau à la couleur de l'équipe et les versions en prod en jaune). La fenêtre suit le thème de la page, comme celle de l'équipe.

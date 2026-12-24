@@ -26,7 +26,7 @@ test('2.5 : deux familles, en jetons dans le CSS et en constantes dans le plan',
   }
 });
 
-test('2.4 : départs, la police pixel en 16 px pour les noms seulement, le reste en monospace', () => {
+test('2.4 : départs, les noms en police des étiquettes, le reste en monospace', () => {
   assert.match(css, /\.dep\{[^}]*font-family:var\(--font-mono\)/);
-  assert.match(css, /\.dep \.dep-n\{[^}]*font:400 16px\/1\.3 'BureauPixel'/);
+  assert.match(css, /\.dep \.dep-n\{[^}]*font:400 12px\/1\.3 'BureauLabel'/);
 });

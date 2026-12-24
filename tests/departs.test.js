@@ -30,15 +30,58 @@ test('panneau : l\'heure du départ le jour même, sinon le jour (JJ/MM), à l\'
   assert.equal(withDeparts(`depWhen(null, T)`), '');
 });
 
-test('fenêtre : une ligne par dépôt, version -> release, branche d\'un ticket -> Jira, autre branche -> GitHub, case vide sans déploiement', () => {
-  const html = withDeparts(`(() => { const b = document.createElement('div'); departsFill(b); return b.innerHTML; })()`);
-  assert.equal((html.match(/<tr><td class="dep-n">/g) || []).length, 3);
-  assert.match(html, /href="https:\/\/github\.com\/dunder-mifflin\/site-web\/releases\/tag\/17\.2\.0"/);
-  assert.match(html, /class="dep-prd"[^>]*>17\.2\.0</); // PRD mise en avant
-  assert.match(html, /\/browse\/DM-7"[^>]*>DM-7</);
-  assert.match(html, /href="https:\/\/github\.com\/dunder-mifflin\/api\/tree\/ci\/outillage"/);
-  assert.equal((html.match(/<td><\/td>/g) || []).length, 4); // intranet sans DEV ni STG, api sans DEV ni PRD
-  assert.doesNotMatch(html, /dep-none|>·</);
+// le HTML de la fenêtre, sel : le dépôt choisi (sa fiche est à droite)
+const win = (sel, code = 'b.innerHTML') => withDeparts(`(() => { const s0 = DEP_SEL; DEP_SEL = ${JSON.stringify(sel || null)}; const b = document.createElement('div');
+  try { departsFill(b); return ${code}; } finally { DEP_SEL = s0; } })()`);
+const fiche = r => J(`depFiche(${JSON.stringify(r)}, Date.parse('${NOW}'))`);
+
+test('fenêtre : une tuile par dépôt, le dernier qui a bougé en premier, choisi d\'office ; la fiche suit le dépôt choisi', () => {
+  const html = win();
+  assert.deepEqual([...html.matchAll(/data-dep="([^"]+)"/g)].map(m => m[1].split('/')[1]), ['intranet', 'site-web', 'api']);
+  assert.match(html, /data-dep="dunder-mifflin\/intranet" aria-pressed="true"/);
+  assert.match(html, /<article class="dep-f" aria-label="intranet">/);
+  assert.match(win('dunder-mifflin/api'), /<article class="dep-f" aria-label="api">/);
+  assert.match(win('disparu/ailleurs'), /<article class="dep-f" aria-label="intranet">/); // dépôt retiré : la première
+});
+
+test('fiche : version -> release, branche d\'un ticket -> Jira, autre branche -> GitHub, « rien de déployé »', () => {
+  const site = fiche(DEPARTS[0]);
+  assert.match(site, /class="dep-v" href="https:\/\/github\.com\/dunder-mifflin\/site-web\/releases\/tag\/17\.2\.0"/);
+  assert.match(site, /\/browse\/DM-7"[^>]*>DM-7</);
+  assert.match(fiche(DEPARTS[2]), /href="https:\/\/github\.com\/dunder-mifflin\/api\/tree\/ci\/outillage"/);
+  assert.match(fiche(DEPARTS[2]), /Pas de prod/);
+  assert.equal((fiche(DEPARTS[1]).match(/rien de déployé/g) || []).length, 2);
+});
+
+test('étiquette : l\'âge de la prod en jours du calendrier, à l\'heure du bureau ; aucune sans prod', () => {
+  const age = (r, t = NOW) => J(`depAge(${JSON.stringify(r)}, Date.parse('${t}'))`);
+  assert.equal(age(DEPARTS[1]), 0);
+  assert.equal(age(DEPARTS[0]), 1); // la veille à 11 h
+  assert.equal(age({prd: {ref: '1', end: '2026-10-27T22:30:00Z'}}), 1);
+  assert.equal(age({prd: {ref: '1', end: '2026-10-27T23:30:00Z'}}), 0); // 0h30 à Paris : le jour même
+  assert.equal(age({prd: {ref: '1', end: '2026-10-24T12:00:00Z'}}), 4); // passage à l'heure d'hiver au milieu
+  assert.equal(age(DEPARTS[2]), null);
+  const html = win();
+  assert.match(html, />En prod ce jour</);
+  assert.match(html, />1 j en prod</);
+  assert.doesNotMatch(J(`depTag(${JSON.stringify(DEPARTS[2])}, Date.parse('${NOW}'))`), /sctag/);
+});
+
+test('carrés : bougé aujourd\'hui, plus récent que la prod, rien de neuf, vide', () => {
+  const st = (r, e) => J(`depState(${JSON.stringify(r)}, '${e}', Date.parse('${NOW}'))[0]`);
+  const o = (ref, h) => ({ref, tag: true, end: at(h)});
+  assert.equal(st(DEPARTS[0], 'dev'), 'jour');
+  assert.equal(st({stg: o('2', 48), prd: o('1', 72)}, 'stg'), 'neuf');
+  assert.equal(st({stg: o('1', 48), prd: o('1', 72)}, 'stg'), 'calme'); // la même version
+  assert.equal(st({stg: o('2', 96), prd: o('1', 72)}, 'stg'), 'calme'); // plus ancien que la prod
+  assert.equal(st(DEPARTS[1], 'stg'), 'vide');
+});
+
+test('logo : celui du pack (CFG.logos, PNG en data:), sinon les initiales', () => {
+  const logo = (l, u) => J(`(() => { const c0 = CFG.logos; CFG.logos = {'a/b': ${JSON.stringify(u || '')}}; try { return depLogo({repo: 'a/b', label: '${l}'}); } finally { CFG.logos = c0; } })()`);
+  assert.match(logo('api', 'data:image/png;base64,iVBORw0K'), /<img class="dep-logo" src="data:image\/png;base64,iVBORw0K"/);
+  assert.match(logo('site-web'), />SW</);
+  assert.match(logo('api', 'https://x/"onerror='), />AP</);
 });
 
 test('fenêtre : sans données publiées, le dit', () => {
@@ -60,20 +103,19 @@ test('clé de ticket : en majuscules seulement (« ci/tpl-bluegreen-17.5.0 » n\
   assert.deepEqual(J(`['feat/DM-7399-audio', 'ci/tpl-bluegreen-17.5.0', 'dev_DM-7712-2'].map(depKey)`), ['DM-7399', null, 'DM-7712']);
 });
 
-test('fenêtre : « ouvrir ↗ » dans chaque case dont l\'env a une adresse, même sans déploiement relu ; http(s) seulement', () => {
-  const html = J(`(() => { const l0 = LIVE; LIVE = {runs: [], departs: ${JSON.stringify([
-    {...DEPARTS[0], urls: {dev: 'https://dev.example', prd: 'https://www.example'}},
-    {...DEPARTS[1], urls: {dev: 'http://intra.dev.example.internal/', stg: 'javascript:alert(1)'}}])}};
-    const b = document.createElement('div'); try { departsFill(b); return b.innerHTML; } finally { LIVE = l0; } })()`);
+test('fiche : « ENV ↗ » pour chaque env qui a une adresse, même sans déploiement relu ; http(s) seulement', () => {
+  const html = fiche({...DEPARTS[0], urls: {dev: 'https://dev.example', prd: 'https://www.example'}}) +
+    fiche({...DEPARTS[1], urls: {dev: 'http://intra.dev.example.internal/', stg: 'javascript:alert(1)'}});
   const go = [...html.matchAll(/class="dep-go" href="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(go, ['https://dev.example', 'https://www.example', 'http://intra.dev.example.internal/']);
 });
 
-test('fenêtre et mode TV : un env que le projet n\'a pas (réglage envs) : case vide comme sans déploiement, sans lien ni ligne', () => {
+test('fenêtre et mode TV : un env que le projet n\'a pas (réglage envs) : ni carré, ni lien, ni ligne', () => {
   const d = JSON.stringify([{...DEPARTS[0], envs: ['stg', 'prd'], urls: {dev: 'https://dev.example'}}]);
   const html = J(`(() => { const l0 = LIVE; LIVE = {runs: [], departs: ${d}}; const b = document.createElement('div');
     try { departsFill(b); return b.innerHTML; } finally { LIVE = l0; } })()`);
-  assert.match(html, /<td class="dep-off" title="pas de DEV"><\/td>/);
+  assert.match(html, /pas de DEV/);
+  assert.equal((html.match(/<i class="[a-z]+" title="(DEV|STG|PRD)/g) || []).length, 2);
   assert.doesNotMatch(html, /dev\.example|DM-7/);
   const tv = J(`(() => { const l0 = LIVE; LIVE = {runs: [], departs: ${d}}; try { return tvDeparts(); } finally { LIVE = l0; } })()`);
   assert.equal((tv.match(/class="tve-l"/g) || []).length, 2);
