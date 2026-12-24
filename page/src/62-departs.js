@@ -1,7 +1,7 @@
 // ---------- tableau des départs : ce qui tourne sur DEV, STG et PRD de chaque projet ----------
 // Panneau d'aéroport au mur (rectangle objects.departs du plan, facultatif) : les mises en prod, la plus récente en haut,
-// DEP_ROWS par page, le changement de page en lettres qui défilent ; clic : la fenêtre « Tableau des départs » (DEV, STG
-// et PRD de chaque dépôt suivi, LIVE.departs du cron live) ; mode TV : bloc « Les envs » au bout de « Qui fait quoi ».
+// DEP_ROWS par page, le changement de page en lettres qui défilent ; clic : la fenêtre « Tableau des départs » (une tuile
+// par dépôt suivi, sa fiche DEV, STG et PRD ; LIVE.departs du cron live) ; mode TV : bloc « Les envs » au bout de « Qui fait quoi ».
 // Couleurs : variables --dep-* (styles.css, surchargées par le thème d'un pack), lues aussi par le dessin du panneau.
 let DEPR=null, DEP_PIN=null, DEP_PAL=null, DEP_SKIN=null; // DEP_PIN : page du panneau figée (captures)
 const DEP_ROWS=3, DEP_PAGE_MS=5000, DEP_FLIP_MS=380;
@@ -42,28 +42,97 @@ const DEPARTS_BOARD={y:-1,draw:now=>{
   if(!L.length)txt('AUCUN DÉPART',P.when,x+4,y+22);
   for(let p=0;n>1&&p<n;p++)R(ctx,x+w/2-n*3+p*6,y+h-3,3,2,p===pg?P.band:P.row);
 }};
-// ---------- la fenêtre : un dépôt par ligne, DEV, STG et PRD ; « ouvrir ↗ » mène à l'env quand son adresse est connue ----------
+// ---------- la fenêtre : une tuile par dépôt (comme « L'équipe »), la fiche du dépôt choisi à droite (comme celle d'une
+// personne) ; « ↗ » mène à l'env quand son adresse est connue ----------
+const DEP_ENVS=['dev','stg','prd'], DEP_ICO={dev:'🧪',stg:'🎭',prd:'🚀'};
+let DEP_SEL=null; // le dépôt de la fiche, gardé d'une lecture des données à l'autre
 const depA=(cls,url,t,tip='')=>`<a class="${cls}" ${hrefOf(url)} target="_blank" rel="noopener" title="${esc(tip)}">${esc(t)}</a>`;
 const depWho=o=>{const c=o.by?byChar(o.by):null;return {c,n:c?c.name:o.by||''};};
-// un env que le dépôt n'a pas (réglage envs) : case vide, sans lien (« pas de DEV » au survol), comme un env sans déploiement
+// un env que le dépôt n'a pas (réglage envs) : ni carré, ni lien, « pas de DEV » dans la fiche
 const depHas=(r,env)=>!Array.isArray(r.envs)||r.envs.includes(env);
-function depCell(r,env){
-  if(!depHas(r,env))return '<td class="dep-off" title="pas de '+env.toUpperCase()+'"></td>';
-  const u=r.urls&&envHref(r.urls[env]), go=u?`<a class="dep-go" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">ouvrir ↗</a>`:'';
-  const o=r[env];if(!o||!o.ref)return go?`<td><div class="dep-top"><span class="dep-l"></span>${go}</div></td>`:'<td></td>';
-  const gh='https://github.com/'+r.repo, k=!o.tag&&depKey(o.ref), t=k&&ticketOf(k), w=depWho(o),
+const depOn=(r,env)=>depHas(r,env)&&r[env]&&r[env].ref?r[env]:null;
+const depLast=r=>Math.max(0,...DEP_ENVS.map(e=>{const o=depOn(r,e);return o&&ms(o.end)||0;}));
+// jours du calendrier (heure du bureau) depuis la mise en prod ; null si elle est inconnue
+function depAge(r,t){
+  const o=depOn(r,'prd');if(!o||!o.end)return null;
+  return Math.max(0,Math.round((Date.parse(parisDay(t))-Date.parse(parisDay(ms(o.end))))/864e5));
+}
+function depTag(r,t){
+  const j=depAge(r,t);
+  return j==null?'':`<span class="sctag dep-age">${j?j+' j en prod':'En prod ce jour'}</span>`;
+}
+// l'état d'un env, en couleur et en mots (infobulle, lecteur d'écran) : jour, bougé aujourd'hui ; neuf, déployé après la
+// prod et différent d'elle ; vide ; calme
+function depState(r,env,t){
+  const o=depOn(r,env), p=depOn(r,'prd');
+  if(!o)return ['vide','rien de déployé'];
+  if(o.end&&parisDay(ms(o.end))===parisDay(t))return ['jour',"a bougé aujourd'hui"];
+  if(env!=='prd'&&p&&o.ref!==p.ref&&ms(o.end)>ms(p.end))return ['neuf','plus récent que la prod'];
+  return ['calme','rien de neuf'];
+}
+// le logo du projet (mep.logo du pack, posé dans la page à l'assemblage : CFG.logos), sinon ses initiales
+const depInit=r=>{const w=depName(r).split(/[^\p{L}\p{N}]+/u).filter(Boolean);return (w.length>1?w[0][0]+w[1][0]:(w[0]||'?').slice(0,2)).toUpperCase();};
+function depLogo(r){
+  const u=(CFG.logos||{})[r.repo];
+  return /^data:image\/png;base64,[\w+/=]+$/.test(u||'')?`<img class="dep-logo" src="${u}" alt="">`:`<span class="dep-logo dep-ini" aria-hidden="true">${esc(depInit(r))}</span>`;
+}
+function depTile(r,on,t){
+  return `<button type="button" class="dep-t" data-dep="${esc(r.repo)}" aria-pressed="${!!on}">${depTag(r,t)}<span class="dep-pf">${depLogo(r)}</span><span class="dep-n">${esc(depName(r))}</span>`+
+    `<span class="dep-chip dep-prd">${esc((depOn(r,'prd')||{}).ref||'pas de prod')}</span><span class="dep-sq">`+
+    DEP_ENVS.filter(e=>depHas(r,e)).map(e=>{const [k,tip]=depState(r,e,t);return `<i class="${k}" title="${e.toUpperCase()} : ${tip}">${e.toUpperCase()}<span class="sr-only"> ${tip}</span></i>`;}).join('')+'</span></button>';
+}
+// ce qui tourne sur un env : version -> release, branche d'un ticket -> Jira (sa PR à côté), autre branche -> GitHub
+function depVal(r,env,o){
+  const gh='https://github.com/'+r.repo, k=!o.tag&&depKey(o.ref), tk=k&&ticketOf(k),
     pr=!o.tag&&TEAM&&[...TEAM.people.flatMap(p=>p.prs||[]),...(TEAM.other_prs||[])].find(x=>x.head===o.ref&&prRepo(x)===r.repo);
-  const v=o.tag?depA(env==='prd'?'dep-prd':'',gh+'/releases/tag/'+encodeURIComponent(o.ref),o.ref)
-    :k&&JIRA_BROWSE!=='/browse/'?depA('dep-br',JIRA_BROWSE+k,k,t?t.summary:o.ref):depA('dep-br',gh+'/tree/'+o.ref,o.ref);
-  return `<td><div class="dep-top"><div class="dep-l">${v}${pr?depA('dep-pr',pr.url,'PR #'+pr.n,pr.title):''}</div>${go}</div><div class="dep-who">${w.c?`<span data-pt="${esc(w.c.key)}"></span>`:''}${esc(w.n)}</div></td>`;
+  const v=o.tag?depA('dep-chip'+(env==='prd'?' dep-prd':''),gh+'/releases/tag/'+encodeURIComponent(o.ref),o.ref,o.ref)
+    :k&&JIRA_BROWSE!=='/browse/'?depA('dep-chip dep-br',JIRA_BROWSE+k,k,tk?tk.summary:o.ref):depA('dep-chip dep-br',gh+'/tree/'+o.ref,o.ref,o.ref);
+  return v+(pr?depA('dep-pr',pr.url,'PR #'+pr.n,pr.title):'');
+}
+function depSlot(r,env,t){
+  const E=env.toUpperCase(), o=depOn(r,env), w=o&&depWho(o), d=o&&depWhen(o.end,t);
+  return `<div class="dep-slot"><span class="dep-env">${DEP_ICO[env]} ${E}</span>`+(o?depVal(r,env,o)+
+    `<div class="dep-who">${w.c?`<span data-pt="${esc(w.c.key)}" data-s="24"></span>`:''}${esc(w.n)}${d?`<time${depState(r,env,t)[0]==='jour'?' class="jour"':''}>${d}</time>`:''}</div>`
+    :`<span class="dep-none">${depHas(r,env)?'rien de déployé':'pas de '+E}</span>`)+'</div>';
+}
+function depFiche(r,t){
+  const p=depOn(r,'prd'), w=p&&depWho(p), d=p&&depWhen(p.end,t),
+    go=DEP_ENVS.map(e=>{const u=depHas(r,e)&&r.urls&&envHref(r.urls[e]);return u?`<a class="dep-go" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}" aria-label="Ouvrir ${e.toUpperCase()} de ${esc(depName(r))}">${e.toUpperCase()} ↗</a>`:'';}).join('');
+  return `<article class="dep-f" aria-label="${esc(depName(r))}">${depTag(r,t)}<div class="dep-scene"><h3 class="dep-lab">${esc(depName(r))}</h3>${depLogo(r)}`+
+    `<div class="dep-say">${p?depVal(r,'prd',p).replace('dep-chip dep-prd','dep-v'):'<b>Pas de prod</b>'}${p?`<small>en prod${d?' · '+d:''}${w.n?' · '+esc(w.n):''}</small>`:''}</div>${w&&w.c?`<span data-pt="${esc(w.c.key)}" data-s="72"></span>`:''}</div>`+
+    `<div class="dep-slots">${depSlot(r,'stg',t)}${depSlot(r,'dev',t)}</div>${go?`<div class="dep-acts">${go}</div>`:''}</article>`;
+}
+// la couleur du décor : celle du logo, prise près de son bord du haut ; sans logo, le mur nu
+function depTint(img){
+  const go=()=>{try{
+    const k=document.createElement('canvas');k.width=k.height=1;const g=k.getContext('2d');
+    g.drawImage(img,img.naturalWidth/2,img.naturalHeight*.14,1,1,0,0,1,1);const [r,v,b,a]=g.getImageData(0,0,1,1).data;
+    if(a>200)img.parentElement.style.setProperty('--pc',`rgb(${r},${v},${b})`);
+  }catch(e){}};
+  if(img.complete&&img.naturalWidth)go();else img.addEventListener('load',go,{once:true});
 }
 function departsFill(box){
-  const L=depRows();
+  const L=depRows().slice().sort((a,b)=>depLast(b)-depLast(a)); // le dernier qui a bougé d'abord ; à égalité, l'ordre des réglages
   if(!L.length){box.innerHTML='<div class="empty">Pas encore de déploiement relu.</div>';return;}
-  box.innerHTML=`<div class="dep"><table><tr><th>PROJET</th><th>🧪 DEV</th><th>🎭 STG</th><th>🚀 PRD</th></tr>`+
-    L.map(r=>`<tr><td class="dep-n">${esc(depName(r))}</td>${depCell(r,'dev')}${depCell(r,'stg')}${depCell(r,'prd')}</tr>`).join('')+
-    `</table><p class="dep-key"><b class="dep-br">■</b> ticket (Jira, PR) · <b>■</b> version (release GitHub) · <b class="dep-prd">■</b> en prod</p></div>`;
-  for(const e of box.querySelectorAll('[data-pt]'))if(byKey[e.dataset.pt])e.replaceWith(portrait(byKey[e.dataset.pt],24));
+  const act=document.activeElement, back=act&&box.contains(act)&&act.dataset?act.dataset.dep:null; // le focus survit à une relecture
+  const cur=L.find(r=>r.repo===DEP_SEL)||L[0];
+  box.innerHTML=`<div class="dep"><div class="dep-duo"><div class="dep-grid">${L.map(r=>depTile(r,r===cur,T)).join('')}</div><div class="dep-side" aria-live="polite">${depFiche(cur,T)}</div></div>`+
+    `<p class="dep-key"><span><i class="jour"></i> a bougé aujourd'hui</span><span><i class="neuf"></i> plus récent que la prod</span><span><i class="calme"></i> rien de neuf</span><span><i class="vide"></i> rien de déployé</span></p></div>`;
+  const dress=()=>{
+    for(const e of box.querySelectorAll('.dep-side [data-pt]')){const c=byKey[e.dataset.pt];if(c)e.replaceWith(portrait(c,+e.dataset.s));}
+    const s=box.querySelector('.dep-scene');if(s)sceneBg(s);
+    for(const i of box.querySelectorAll('.dep-side img.dep-logo'))depTint(i);
+  };
+  for(const i of box.querySelectorAll('.dep-pf img.dep-logo'))depTint(i);
+  dress();
+  for(const b of box.querySelectorAll('.dep-t'))b.onclick=()=>{
+    const r=L.find(x=>x.repo===b.dataset.dep);if(!r)return;
+    DEP_SEL=r.repo;
+    for(const x of box.querySelectorAll('.dep-t'))x.setAttribute('aria-pressed',String(x===b));
+    const s=box.querySelector('.dep-side');s.innerHTML=depFiche(r,T);dress();
+    if(s.scrollIntoView)s.scrollIntoView({block:'nearest'}); // petit écran : la fiche est au-dessus des tuiles
+  };
+  if(back){const b=[...box.querySelectorAll('.dep-t')].find(x=>x.dataset.dep===back);if(b)b.focus();}
 }
 const openDeparts=()=>openWide('departs','Tableau des départs',departsFill);
 // ---------- mode TV : « Les envs », au bout de la colonne qui défile ----------

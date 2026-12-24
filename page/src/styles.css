@@ -980,23 +980,47 @@ body.tv #tvkpi{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px
 .wc .wp{position:relative}
 .famb2{position:absolute;right:0;bottom:0;width:12px;height:12px;background:var(--f);font-size:8px;line-height:12px;text-align:center;font-style:normal}
 .lg-holo{display:inline-flex;gap:10px;align-items:center}.lg-holo span{display:inline-flex;gap:4px;align-items:center}
-/* ---------- tableau des départs (62-departs.js) : panneau d'aéroport, mêmes couleurs que son dessin sur le plan ---------- */
-:root{--dep-frame:#2a2c31;--dep-bg:#111214;--dep-row:#1b1d22;--dep-row2:#16181c;--dep-band:#ffd23f;--dep-band-ink:#111111;--dep-head:transparent;
-  --dep-head-ink:#9a9da6;--dep-name:#ffffff;--dep-ver:#c9ccd3;--dep-prd:#ffd23f;--dep-branch:#7fe08f;--dep-when:#9a9da6}
-.dep{background:var(--dep-bg);border:3px solid var(--dep-frame);padding:12px 14px;font-family:var(--font-mono);color:var(--dep-ver)}
-.dep table{width:100%;table-layout:fixed;border-spacing:0 4px}.dep th:first-child{width:19%}
-.dep th{text-align:left;font-weight:400;font-size:var(--fs-sec);padding:7px 10px;background:var(--dep-head);color:var(--dep-head-ink)}
-.dep td{background:var(--dep-row);padding:7px 10px;vertical-align:top;overflow:hidden}
-.dep .dep-n{color:var(--dep-name);vertical-align:middle;text-transform:uppercase;font:400 16px/1.3 'BureauPixel',monospace;overflow-wrap:anywhere}
-.dep-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dep a{color:inherit;text-decoration:none}.dep a:hover{text-decoration:underline 2px;text-underline-offset:4px}
-.dep .dep-prd,.tve-l .dep-prd{color:var(--dep-prd)}.dep .dep-br{color:var(--dep-branch)}.dep-pr,.dep-who,.dep-key,.dep-none{color:var(--dep-when)}
-.dep-pr{font-size:var(--fs-meta);margin-left:6px}
-.dep-top{display:flex;align-items:baseline;gap:6px}.dep-top .dep-l{flex:1;min-width:0}
-.dep a.dep-go{flex:none;font:var(--fs-meta) var(--font-ui);color:var(--dep-name);border:1px solid var(--dep-frame);padding:0 5px;white-space:nowrap}
-.dep a.dep-go:hover{border-color:var(--dep-branch);text-decoration:none}
-.dep-who{display:flex;align-items:center;gap:7px;margin-top:5px;font:var(--fs-sec) var(--font-ui);white-space:nowrap}
-.dep-who canvas{width:24px;height:24px;image-rendering:pixelated}.dep-key{margin:6px 0 0;font-size:var(--fs-meta)}
+/* ---------- tableau des départs (62-departs.js) : --dep-*, les couleurs du panneau d'aéroport au mur ; la fenêtre, en tuiles, suit le thème ---------- */
+:root{--dep-frame:#2a2c31;--dep-bg:#111214;--dep-row:#1b1d22;--dep-row2:#16181c;--dep-band:#ffd23f;--dep-band-ink:#111111;
+  --dep-name:#ffffff;--dep-prd:#ffd23f;--dep-when:#9a9da6}
+.dep{font-family:var(--font-mono);color:var(--ink)}
+.dep a{color:inherit;text-decoration:none}.dep a:hover{text-decoration:underline 2px;text-underline-offset:3px}
+.dep-duo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:26px;align-items:start;padding:14px 10px 0 8px}
+.dep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:26px 18px}
+.dep-side{position:sticky;top:14px;min-width:0}
+/* une tuile : le gabarit de celles de l'équipe (hud-equipe.css) ; l'âge de la prod en étiquette, à gauche */
+.dep-t,:root[data-skin] body:not(.tv) button.dep-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;margin:0;padding:16px 8px 12px;font:inherit;color:var(--ink);background:linear-gradient(var(--hud-2),var(--hud-3));border:3px solid #000;box-shadow:3px 3px 0 #000,var(--hud-ring);cursor:pointer}
+:root[data-skin] body:not(.tv) button.dep-t:hover{background:var(--hud-hi)}
+:root[data-skin] body:not(.tv) button.dep-t[aria-pressed=true]{background:var(--hud-hi);box-shadow:3px 3px 0 #000,inset 0 0 0 3px var(--env-gold)}
+.dep .dep-age{left:-8px;right:auto;top:-13px;font:400 10px/1.2 'BureauLabel',var(--font-mono);padding:3px 5px;transform:rotate(-3deg)}
+.dep-pf{--pc:var(--idle-deep);display:grid;place-items:center;width:68px;height:68px;border:3px solid #000;box-shadow:2px 2px 0 #000;background:color-mix(in srgb,var(--pc) 40%,#000)}
+.dep-logo{width:48px;height:48px;image-rendering:pixelated}
+.dep-ini{display:grid;place-items:center;background:var(--idle-deep);color:#fff;font:400 16px/1 'BureauPixel',monospace}
+.dep .dep-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 12px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px}
+.dep-chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#000;color:var(--paper);padding:3px 6px;font-size:var(--fs-sec);line-height:1.3;font-weight:700}
+.dep .dep-chip.dep-prd{color:var(--env-gold)}.dep .dep-chip.dep-br{color:var(--env-green)}.tve-l .dep-prd{color:var(--dep-prd)}
+.dep-sq{display:flex;gap:4px}.dep-sq i{font:400 10px/1.2 'BureauLabel',var(--font-mono);border:2px solid #000;padding:2px 4px;color:#000}
+.dep i.calme,.dep-key i{background:var(--sc-idle)}.dep i.jour{background:var(--env-gold)}.dep i.neuf{background:var(--env-green)}.dep i.vide{background:var(--idle-deep);color:#fff}
+/* la fiche : la scène d'une personne (51-scene.js), le logo à la place du portrait, la version en prod dans la bulle */
+.dep-f{position:relative;background:var(--chip);border:3px solid #000;box-shadow:4px 4px 0 #000}
+.dep-scene{--pc:transparent;position:relative;height:126px;border-bottom:3px solid #000;background-color:var(--sc-wall);image-rendering:pixelated;overflow:hidden}
+.dep-scene::before{content:'';position:absolute;inset:0;background:var(--pc);opacity:.5}
+.dep-lab{position:absolute;left:8px;top:15px;max-width:calc(100% - 16px);margin:0;padding:3px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#000b;color:var(--paper);font:400 12px/1.3 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px}
+.dep-scene .dep-logo{position:absolute;left:14px;bottom:11px;filter:drop-shadow(3px 3px 0 #000)}
+.dep-scene canvas{position:absolute;right:4px;bottom:0;width:72px;height:72px;image-rendering:pixelated}
+.dep-say{position:absolute;left:78px;bottom:12px;z-index:1;max-width:calc(100% - 156px);background:#fff;color:#000;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:4px 8px}
+.dep-say::before{content:'';position:absolute;left:-11px;top:50%;margin-top:-6px;border:6px solid transparent;border-right-color:#000;border-left:0}
+.dep-say .dep-v,.dep-say b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:var(--fs-name);line-height:1.25}
+.dep-say small{display:block;font:var(--fs-sec)/1.3 var(--font-ui)}
+.dep-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
+.dep-slot{display:grid;gap:6px;align-content:start;justify-items:start;min-width:0;min-height:88px;padding:8px;background:var(--panel);border:2px solid #000;box-shadow:2px 2px 0 #000}
+.dep-env{font:400 var(--fs-meta)/1.3 'BureauLabel',var(--font-mono);color:var(--muted)}.dep-pr{font-size:var(--fs-sec);color:var(--accent)}
+.dep-who{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;max-width:100%;font:var(--fs-sec) var(--font-ui);color:var(--muted);overflow-wrap:anywhere}
+.dep-who canvas{width:24px;height:24px;image-rendering:pixelated}.dep-who time.jour{background:var(--env-gold);color:#000;padding:0 5px}
+.dep .dep-none{font:var(--fs-sec) var(--font-ui);color:var(--muted)}.dep-acts{display:flex;flex-wrap:wrap;gap:10px;padding:0 12px 14px}
+.dep a.dep-go{font:var(--fs-sec)/1.3 var(--font-ui);color:var(--ink);background:var(--panel);border:2px solid #000;box-shadow:2px 2px 0 #000;padding:4px 8px}.dep a.dep-go:hover{background:var(--hud-hi);text-decoration:none}
+.dep-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:22px 8px 0;font:var(--fs-sec) var(--font-ui);color:var(--muted)}.dep-key i{display:inline-block;width:10px;height:10px;border:2px solid #000;vertical-align:-1px;box-sizing:border-box}
+@media (max-width:900px){.dep-duo{grid-template-columns:minmax(0,1fr)}.dep-side{position:static;order:-1}.dep-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:24px 14px}}
 #tvwho .tve{background:var(--tv-card);padding:8px 12px;color:var(--tv-ink)}
 .tve-l{display:grid;grid-template-columns:34px 1fr auto;gap:8px;line-height:22px;color:var(--tv-muted)}.tve-l em{font-style:normal;font-weight:700;color:var(--tv-ink)}
 .tve-l .dep-br{color:var(--tv-ok)}.tve-l .dep-none{color:inherit}.tve-l img{width:18px;vertical-align:middle;margin-right:4px}

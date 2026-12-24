@@ -20,9 +20,9 @@
   --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h10v2H8v2H6v2H4V4H2V2H0z' fill='%230b2350'/%3E%3C/svg%3E");
 }
 
-/* tableau des départs (panneau du plan et fenêtre) : bleu nuit, bandeau bleu vif, versions en prod en jaune */
+/* tableau des départs (panneau du plan) : bleu nuit, bandeau bleu vif, versions en prod en jaune */
 :root[data-skin="newsroom"]{--dep-frame:#0a2240;--dep-bg:#0b1f36;--dep-row:#10294a;--dep-row2:#0d2440;--dep-band:#0172f0;--dep-band-ink:#ffffff;
-  --dep-head:#0a2240;--dep-head-ink:#ffffff;--dep-name:#ffffff;--dep-ver:#b8cbe3;--dep-prd:#ffc83d;--dep-branch:#6fe0a0;--dep-when:#8fa9cc}
+  --dep-name:#ffffff;--dep-prd:#ffc83d;--dep-when:#8fa9cc}
 
 /* ---------- mode TV : « Newsroom nuit » ----------
    L'écran mural reste sombre (plus reposant sur un grand écran allumé toute la journée) : fond marine, cartes bleu nuit,
