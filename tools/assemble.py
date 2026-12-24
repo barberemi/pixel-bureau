@@ -202,6 +202,9 @@ def version():
     return Path(p("VERSION")).read_text().strip()
 
 
+LOGO_MAX = 20_000  # octets : un logo de 48 px en fait 2 000 (tools/teams_logo.py)
+
+
 def mep_projects(cfg):
     """Projets qu'on peut mettre en prod (#58) : le dépôt principal (github) et ceux de github.deploys qui ont une clé mep,
     comme projects() de workflows/mep.py ; [(dépôt, nom court)]."""
@@ -213,11 +216,31 @@ def mep_projects(cfg):
     return out
 
 
+def logos(cfg):
+    """{dépôt: PNG en data:} des logos de projet (mep.logo, chemin relatif au pack), pour les tuiles du tableau des départs ;
+    un logo absent, hors du pack, trop lourd ou qui n'est pas un PNG est ignoré : la page pose les initiales."""
+    g, base, out = (cfg or {}).get("github") or {}, team_dir(cfg), {}
+    for d in [g] + list(g.get("deploys") or []):
+        rel = d.get("mep").get("logo") if isinstance(d.get("mep"), dict) else None
+        if not (base and rel and d.get("repo")):
+            continue
+        root = os.path.realpath(base)
+        path = os.path.realpath(os.path.join(root, rel))
+        if not path.startswith(root + os.sep) or not os.path.isfile(path) or os.path.getsize(path) > LOGO_MAX:
+            continue
+        with open(path, "rb") as f:
+            png = f.read()
+        if png.startswith(b"\x89PNG"):
+            out[d["repo"]] = "data:image/png;base64," + base64.b64encode(png).decode()
+    return out
+
+
 def page_config(cfg):
     """La partie de bureau.config.json utile à la page (pas d'ids de workflows ni de connexions)."""
     return {
         "kronn_ui": (cfg.get("kronn") or {}).get("ui"),
         "mep_repos": [r for r, _ in mep_projects(cfg)],  # « 🚀 Mise en prod » sur les PR de ces dépôts (#58)
+        "logos": logos(cfg),  # tuiles du tableau des départs (62-departs.js)
         "jira_site": (cfg.get("jira") or {}).get("site"),
         # statuts Jira des scènes d'équipe : ticket à tester, validé, réouvert
         "jira_flow": {**JIRA_FLOW, **{k: v for k, v in ((cfg.get("jira") or {}).get("flow") or {}).items() if v}},

@@ -18,7 +18,7 @@ function toneOf(label){
   return '';
 }
 // pas des actions : titres repliables, liens d'action, lignes de L'immeuble, ⏪ du fil, filtres, cartes et personnes
-const TONE_SKIP='h2 button,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.in-chip,.feedtypes button,.seg button,.sidefold-btn,.back';
+const TONE_SKIP='h2 button,.dep-t,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.in-chip,.feedtypes button,.seg button,.sidefold-btn,.back';
 function toneButton(b){
   if(b.dataset.tone&&!b.dataset.toneAuto)return; // posé à la main
   if(b.matches&&b.matches(TONE_SKIP)){if(b.dataset.toneAuto){delete b.dataset.tone;delete b.dataset.toneAuto;}return;}
@@ -33,7 +33,7 @@ function toneButton(b){
 // (pixel.css), sans émoji ni pictogramme (☀ 🛠 ⚙ ✍ compris) ; un bouton fait d'une seule icône (×, ⏪) la garde. Les flèches
 // et signes de sens restent (PX_KEEP : ← ↗ ↩ ▶ ; ▸ ✓ ⟩ ne sont pas des pictogrammes). Cartes, lignes, personnes et titres
 // repliables gardent leur texte normal.
-const PX_SKIP='h2 button,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.mt-a,.mv button'; // .mv : ◀ / ▶ du ticket, style fixe (styles.css)
+const PX_SKIP='h2 button,.dep-t,.grp-b,.lk-btn,.im-fl,.rv,.who,.wc,.mt-a,.mv button'; // .mv : ◀ / ▶ du ticket, style fixe (styles.css)
 const PX_MAX=26;
 const EMOJI=/(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator})\p{Emoji_Modifier}?\uFE0F?(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\p{Emoji_Modifier}?\uFE0F?)*/gu;
 const PX_KEEP=new Set([...'↔↕↖↗↘↙↩↪▶◀']);

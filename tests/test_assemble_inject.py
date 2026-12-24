@@ -63,6 +63,23 @@ class InjectTest(unittest.TestCase):
             smoke.static_checks(html, cfg)  # le script se parse, aucun marqueur restant
         self.assertEqual(smoke.fails, [])
 
+    def test_project_logos_from_the_pack(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+        logos = Path(self.pack, "logos")
+        logos.mkdir(exist_ok=True)
+        (logos / "ok.png").write_bytes(png)
+        (logos / "texte.png").write_text("<svg>")
+        (logos / "lourd.png").write_bytes(png + b"0" * assemble.LOGO_MAX)
+        (Path(self.pack).parent / "dehors.png").write_bytes(png)
+        dep = lambda n, logo: {"repo": "acme/" + n, "mep": {"logo": logo}}
+        cfg = {**self.cfg, "github": {"repo": "acme/site", "deploys": [
+            dep("ok", "logos/ok.png"), dep("texte", "logos/texte.png"), dep("lourd", "logos/lourd.png"),
+            dep("dehors", "../dehors.png"), dep("absent", "logos/absent.png"), {"repo": "acme/sans"}]}}
+        out = assemble.logos(cfg)
+        self.assertEqual(list(out), ["acme/ok"])
+        self.assertTrue(out["acme/ok"].startswith("data:image/png;base64,iVBOR"))
+        self.assertEqual(assemble.logos({}), {})
+
     def test_a_marker_in_the_data_is_not_replaced(self):
         self.edit("roster.json", lambda r: r["people"][1].update(name="Lynn __CONFIG__", person="__ROSTER__ __VERSION__"))
         html = assemble.build(demo=False, cfg=self.cfg)
