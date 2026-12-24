@@ -45,7 +45,7 @@ function renderTv(side){
     released:['Release publiée','meet'],
     staging:['Staging en cours','meet'],
     staged:['Validée sur staging','meet'],
-    prod:['Prod en cours','wait'],
+    prod:['Prod en cours','meet'],
     done:['En prod','work'],
     failed:['Échec','err']
   };

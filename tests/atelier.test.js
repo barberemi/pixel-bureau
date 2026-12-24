@@ -48,8 +48,11 @@ test('panneau : un bouton par bureau, la file, et la fiche du ticket choisi avec
   const fiche = J('atelierFicheHtml(atRooms()[0], 0)');
   assert.match(fiche, /DM-a/);
   assert.match(fiche, /bloquant/);
-  assert.match(fiche, /tour <b>2\/3<\/b>/);
-  assert.equal((fiche.match(/<tr/g) || []).length, J('AT_POSTES.length'));
+  assert.match(fiche, /tour 2\/3/);
+  assert.equal((fiche.match(/<i class="(ok|run|wait|ko|todo)"/g) || []).length, J('AT_POSTES.length'), 'un carré par poste');
+  assert.match(fiche, /<i class="ko" title="Sécurité : bloquant">/);
+  assert.match(fiche, /po-card"><span class="sctag err">bloquant/);
+  assert.doesNotMatch(fiche, /at-box bloq/, 'la carte du poste le dit déjà');
 });
 
 test('panne : sa cause en une ligne, son type et le conseil qui va avec, le lien vers l\'étape en échec', () => {
@@ -573,7 +576,7 @@ test('une gate du 1er : le boss à la porte et son étiquette mènent à la déc
     var __ds = renderSide; renderSide = () => {}; var __hit = atHitAt; atHitAt = () => ({kind: 'gate', i: 0}); atelierClick({}); atHitAt = __hit; renderSide = __ds;`);
   assert.equal(J2('ATSEL'), 'n', 'le clic ouvre la fiche du bureau');
   assert.equal(J2('sel'), null);
-  assert.ok(J2(`atelierFicheHtml(atSlots()[0], 0)`).indexOf('class="at-gate"') < J2(`atelierFicheHtml(atSlots()[0], 0)`).indexOf('class="at-t"'),
+  assert.ok(J2(`atelierFicheHtml(atSlots()[0], 0)`).indexOf('class="at-gate"') < J2(`atelierFicheHtml(atSlots()[0], 0)`).indexOf('class="po-l"'),
     'la décision avant la liste des postes');
 });
 

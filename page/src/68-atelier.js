@@ -1234,25 +1234,41 @@ function atelierListHtml(rooms,q,pn){pn=pn||[];
       <span class="at-title">${esc(x.title||'')}</span>${atBar(x)}<span class="mut">${esc(String(x.repo||'').split('/').pop())}${x.tour?' · tour '+esc(x.tour):''} · ${Math.round((x.tok||0)/1e3)} k jetons${x.lot?' · '+esc(x.lot):''}</span></button>`).join('')
     :'<div class="note">Aucun ticket sur la chaîne. Lance-le depuis la fiche d\'un ticket (▶ Implémenter) : plan seulement, complet ou essai.</div>')+
     `<h2 class="at-h">⏳ File d'attente <span class="cnt">${q.length}</span></h2>`+
-    (q.length?q.map(x=>`<div class="at-q"><b class="mono">${esc(x.ticket||'…')}</b> <span class="mut">attend un bureau libre depuis ${esc(hm(ms(x.since)))}</span></div>`).join(''):'<div class="mut">Personne n\'attend.</div>')+
-    (pn.length?`<h2 class="at-h">🧯 En panne <span class="cnt">${pn.length}</span></h2>`+pn.map(x=>`<div class="at-q at-panne"><b class="mono">${esc(x.ticket||'…')}</b> <span class="mut">${esc(String(x.repo||'').split('/').pop())}</span> · arrêté à <b>${esc(atStepName(x.poste))}</b>${x.url?` <a href="${esc(x.url)}" target="_blank" rel="noopener" title="L'étape en échec dans Kronn">↗</a>`:''}${x.cause?`<br><span class="at-cause">${esc(atCauseTxt(x))}</span>`:''}<br><span class="mut">${esc(x.title||'')}</span></div>`).join('')+
+    (q.length?q.map(x=>`<div class="ap-row"><span class="ap-k">${esc(x.ticket||'…')}</span><span class="ap-t">attend un bureau libre</span><span class="ap-k">${esc(hm(ms(x.since)))}</span></div>`).join(''):'<div class="mut">Personne n\'attend.</div>')+
+    (pn.length?`<h2 class="at-h">🧯 En panne <span class="cnt">${pn.length}</span></h2>`+pn.map(x=>`<div class="ap-card"><span class="sctag err">en panne</span><div class="ap-l"><span class="ap-k">${esc(x.ticket||'…')}</span><span class="ap-c">${esc(String(x.repo||'').split('/').pop())}</span></div><div class="ap-t">Arrêté à <b>${esc(atStepName(x.poste))}</b>${x.url?` <a href="${esc(x.url)}" target="_blank" rel="noopener" title="L'étape en échec dans Kronn">↗</a>`:''}${x.cause?`<br><span class="at-cause">${esc(atCauseTxt(x))}</span>`:''}<br><span class="mut">${esc(x.title||'')}</span></div></div>`).join('')+
       '<div class="note">Relance le ticket (▶ Implémenter) : la chaîne reprend où elle s\'est arrêtée, avec le dossier et la branche du run en panne.</div>':'')+
     '<div class="note at-scope">Cet étage implémente, ouvre la PR et traite sa revue et ses retours. La CI, l\'env de branche et les mises en prod restent au RDC.</div>';
 }
+// les postes du bureau pour sa fiche (postesHtml, 51-scene.js) ; le poste en cours dit sa dernière action
+const atDoing=a=>a?(a.stale?'rien depuis '+Math.floor(a.age/60e3)+' min':a.ico+' '+a.txt+' · '+a.n+' actions, la dernière '+atAgo(a.age)):'';
+function atPosteRows(r){
+  const st=r.states||{}, doing=atDoing(atAct(r));
+  return AT_POSTES.map(p=>{const s=st[p.k]||'';return {...p,s,tag:s?AT_ST[s][1]:'',t:s==='run'&&r.poste===p.k?doing:s==='bloq'&&r.back?'bloquant : retour au code':''};});
+}
+// « En ce moment » : seulement ce qu'aucune carte de poste ne dit (l'orchestrateur, les contrôles en parallèle)
+function atNowHtml(r){
+  if(r.gate)return '';
+  const s=r.states||{}, a=atAct(r), st=r.poste?atStepName(r.poste):AT_ORCH[r.etape]?'🧠 '+AT_STEP[r.etape]:'';
+  if(r.etape==='controles'&&atFait(r)){const ks=AT_CTRL.filter(c=>s[c]);
+    return `<div class="at-box run">En ce moment : <b>👥 Contrôles</b> · ${plural(ks.length,'poste lancé','postes lancés')} en parallèle, ${plural(ks.filter(c=>s[c]!=='run').length,'rapport rendu','rapports rendus')}</div>`;}
+  if(!(a||st)||(r.poste&&s[r.poste]==='run'&&Object.values(s).filter(x=>x==='run').length<=PO_RUN_MAX))return '';
+  return `<div class="at-box run">En ce moment : <b>${esc(st||'…')}</b>${a?' · '+esc(atDoing(a)):''}</div>`;
+}
 function atelierFicheHtml(r,i){
-  return `<button class="at-back">‹ L'atelier</button><h2 class="at-h">🎫 ${esc(r.ticket||'…')} <span class="cnt">bureau ${i+1}</span></h2>
-    <div class="at-title big">${esc(r.title||'')}</div>
-    <div class="mut">${esc(r.repo||'')}${r.tour?' · tour <b>'+esc(r.tour)+'</b>':''} · ${Math.round((r.tok||0)/1e3)} k jetons${r.since?' · depuis '+esc(hm(ms(r.since))):''}</div>${atBar(r)}
-    ${(()=>{const a=atAct(r), st=r.poste?atStepName(r.poste):AT_ORCH[r.etape]?'🧠 '+AT_STEP[r.etape]:'';
-      if(!r.gate&&r.etape==='controles'&&atFait(r)){const s=r.states||{}, ks=AT_CTRL.filter(c=>s[c]);
-        return `<div class="at-box run">En ce moment : <b>👥 Contrôles</b> · ${plural(ks.length,'poste lancé','postes lancés')} en parallèle, ${plural(ks.filter(c=>s[c]!=='run').length,'rapport rendu','rapports rendus')}</div>`;}
-      return !r.gate&&(a||st)?`<div class="at-box run">En ce moment : <b>${esc(st||'…')}</b>${a?(a.stale?' · rien depuis '+Math.floor(a.age/60e3)+' min':' · '+esc(a.ico+' '+a.txt)+' · '+a.n+' actions, la dernière '+atAgo(a.age)):''}</div>`:'';})()}
-    ${r.gate?`<div class="at-gate"></div>${r.url?`<a class="at-link" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Lire en entier dans Kronn</a>`:''}`:''}
-    ${r.reprise?`<div class="at-box rep">↻ Repris ${esc(r.reprise.poste==='controles'?'aux contrôles':r.reprise.poste==='livraison'?'à la PR':'au '+atStepName(r.reprise.poste))} après : <b>${esc(atStepName(r.reprise.panne))}</b> en panne${r.reprise.cause?' ('+esc(atCauseTxt(r.reprise))+')':''}.${r.reprise.url?` <a href="${esc(r.reprise.url)}" target="_blank" rel="noopener">↗ le run d'avant</a>`:''}</div>`:''}
-    <table class="at-t">${AT_POSTES.map(p=>{const s=(r.states||{})[p.k];return `<tr${r.poste===p.k?' class="cur"':''}><td>${p.i} ${esc(p.n)}</td><td>${s?`<span class="dot" style="background:${AT_ST[s][0]}"></span>${AT_ST[s][1]}`:'<span class="mut">à venir</span>'}</td></tr>`;}).join('')}</table>`+
-    (r.note?`<div class="at-box${r.back?' bloq':''}">${esc(r.note)}${r.lot?' · '+esc(r.lot):''}</div>`:r.lot?`<div class="at-box run">${esc(r.lot)}</div>`:'')+
+  const rows=atPosteRows(r), cap=[r.tour?'tour '+r.tour:'',r.lot||'',Math.round((r.tok||0)/1e3)+' k jetons',r.since?'depuis '+hm(ms(r.since)):''].filter(Boolean).join(' · ');
+  const gate=r.gate?`<div class="at-gate"></div>${r.url?`<a class="at-link" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Lire en entier dans Kronn</a>`:''}`:'';
+  const note=r.note&&!r.gate&&!(r.back&&rows.some(x=>x.s==='bloq'))?`<div class="at-box${r.back?' bloq':''}">${esc(r.note)}</div>`:'';
+  return `<button class="at-back">‹ L'atelier</button>
+    <div class="ap-l po-head"><span class="ap-k">${esc(r.ticket||'…')}</span><span class="ap-k">Bureau ${i+1}</span>${r.repo?`<span class="ap-c">${esc(r.repo)}</span>`:''}</div>
+    <div class="at-title big po-title">${esc(r.title||'')}</div>${postesHtml(rows,{gate:!!r.gate,cap,mid:gate+atNowHtml(r)+note})}
+    ${r.reprise?`<div class="at-box rep">↻ Repris ${esc(r.reprise.poste==='controles'?'aux contrôles':r.reprise.poste==='livraison'?'à la PR':'au '+atStepName(r.reprise.poste))} après : <b>${esc(atStepName(r.reprise.panne))}</b> en panne${r.reprise.cause?' ('+esc(atCauseTxt(r.reprise))+')':''}.${r.reprise.url?` <a href="${esc(r.reprise.url)}" target="_blank" rel="noopener">↗ le run d'avant</a>`:''}</div>`:''}`+
     (r.url?`<a class="at-link" href="${esc(r.url)}" target="_blank" rel="noopener">↗ Le run dans Kronn</a>`:'')+
     (r.etape==='controles'&&atFait(r)?faitSousHtml(atFait(r),atCtrlPostes(),r.states,null):'');
+}
+function atRoomScene(box,r,i){
+  const a=atAct(r);
+  roomScene(box,'Bureau '+(i+1)+' · Atelier',atPosteRows(r),{gate:!!r.gate,ask:r.gate==='gate_plan'?"Mon plan est prêt. Je t'attends.":'',back:r.back,
+    say:a&&!a.stale?a.txt:!r.poste&&AT_ORCH[r.etape]?AT_STEP[r.etape]:'',sub:a&&!r.gate?(a.stale?'rien depuis '+Math.floor(a.age/60e3)+' min':atAgo(a.age)):''});
 }
 // les bureaux dont une gate t'attend : comptés et décidés aussi depuis la fiche du boss (50-panel.js, gateTotal)
 const atGateRooms=()=>typeof atelierOn==='function'&&atelierOn()?atSlots().map((r,i)=>r&&r.gate?{r,i}:null).filter(Boolean):[];
@@ -1291,7 +1307,7 @@ function drawAtelierSide(side){
   }
   const i=slots.findIndex(x=>x&&x.run===ATSEL), r=i>=0?slots[i]:null;
   if(r){
-    box.innerHTML=atelierFicheHtml(r,i);
+    box.innerHTML=atelierFicheHtml(r,i);atRoomScene(box,r,i);
     back();
     const g=atGate(r), slot=box.querySelector('.at-gate');if(g)gateCard(slot||box,g,null);
     return;

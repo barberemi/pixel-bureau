@@ -1069,10 +1069,7 @@ body:not(.tv) .cv-wrap.rejeu{outline:4px solid var(--warn);outline-offset:-4px}
 .atelier .at-bar i.avis,.atelier .at-bar i.wait{background:var(--warn)}.atelier .at-bar i.rep{background:color-mix(in srgb,var(--ok) 55%,var(--chip))}.atelier .at-bar i.skip{background:repeating-linear-gradient(45deg,var(--chip) 0 3px,transparent 3px 6px)}
 .atelier .at-tag.wait{background:var(--warn);color:var(--on-warn)}.atelier .at-tag.bloq{background:var(--err);color:var(--on-accent)}.atelier .at-tag.run{background:var(--info);color:var(--on-accent)}
 .atelier .at-q{font:var(--fs-panel) var(--font-ui);padding:3px 0}.atelier .at-scope{margin-top:12px}
-.atelier .at-panne{border-left:4px solid var(--err);background:var(--chip);padding:6px 10px;margin:0 0 8px;line-height:1.45}
 .atelier .at-back{font:600 var(--fs-panel) var(--font-ui);padding:5px 10px;border:3px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;margin:0 0 8px}
-.atelier .at-t{width:100%;border-collapse:collapse;font:var(--fs-panel) var(--font-ui);margin:6px 0}.atelier .at-t td{padding:4px;border-bottom:1px solid var(--rule)}
-.atelier .at-t tr.cur td{font-weight:700}.atelier .at-t .dot{display:inline-block;width:9px;height:9px;margin-right:6px}
 .atelier .at-box{border-left:4px solid var(--warn);background:var(--chip);padding:8px 10px;margin:8px 0;font:var(--fs-panel)/1.45 var(--font-ui);overflow-wrap:anywhere}
 .atelier .at-box.bloq{border-color:var(--err)}.atelier .at-box.rep{border-color:var(--ok)}.atelier .at-cause{font-size:var(--fs-sec)}.atelier .at-box.run{border-color:var(--info)}
 .atelier .at-link{display:inline-block;margin:4px 0 8px;font:600 var(--fs-panel) var(--font-ui)}
@@ -1249,11 +1246,11 @@ button.emp-r{cursor:pointer}button.emp-r:hover,button.emp-r:focus-visible{outlin
 .sctag{position:absolute;right:-10px;top:-18px;z-index:4;font:400 11px/1.2 'BureauLabel',var(--font-mono);letter-spacing:.5px;text-transform:uppercase;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:4px 8px;color:#000;background:var(--sc-idle);transform:rotate(3deg);white-space:nowrap}
 .sctag.work{background:var(--env-green)}.sctag.wait{background:var(--env-gold)}.sctag.err{background:var(--env-red);color:#000}.sctag.meet{background:var(--env-blue)}.sctag.abs{background:var(--idle-deep);color:#fff}
 .sctag img{width:12px;height:12px;vertical-align:-1px}
-/* les étapes du run en carrés : vert fait, jaune en cours ou t'attend, gris à venir, rouge échec */
+/* les étapes du run en carrés : vert fait, bleu en cours, jaune t'attend, gris à venir, rouge échec */
 .scsteps{margin:-6px 8px 16px 0;display:grid;gap:6px}
 .scsteps .sq{display:flex;gap:5px;flex-wrap:wrap}
 .scsteps .sq i{width:22px;height:22px;border:3px solid #000;box-shadow:2px 2px 0 #000;background:var(--env-green);box-sizing:border-box}
-.scsteps .sq i.run{background:var(--env-gold)}.scsteps .sq i.ko{background:var(--env-red)}.scsteps .sq i.todo{background:var(--idle-deep);opacity:.55}
+.scsteps .sq i.run{background:var(--env-blue)}.scsteps .sq i.wait{background:var(--env-gold)}.scsteps .sq i.ko{background:var(--env-red)}.scsteps .sq i.todo{background:var(--idle-deep);opacity:.55}
 .scsteps .cap,.runsl .c{font:400 10px/1.4 'BureauLabel',var(--font-mono);letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
 .scsteps .cap b{color:var(--ink);font-weight:400}
 /* en panne : la ligne d'état en bandeau rouge */
@@ -1262,7 +1259,7 @@ button.emp-r{cursor:pointer}button.emp-r:hover,button.emp-r:focus-visible{outlin
 #side .st-row.alarm .al-e{margin-top:6px;font-size:var(--fs-sec);color:var(--sc-alarm-ink);overflow-wrap:anywhere}
 /* stats d'un agent en une ligne, ses derniers runs en carrés */
 .runsl{margin:0 8px 16px 0;display:grid;gap:6px}.runsl .l{font-weight:600}.runsl .ok{color:var(--ok)}.runsl .ko{color:var(--err)}
-.runsl .q{display:flex;gap:3px;flex-wrap:wrap}.runsl .q i{width:12px;height:12px;border:2px solid #000;background:var(--env-green);box-sizing:border-box}.runsl .q i.ko{background:var(--env-red)}.runsl .q i.run{background:var(--env-gold)}
+.runsl .q{display:flex;gap:3px;flex-wrap:wrap}.runsl .q i{width:12px;height:12px;border:2px solid #000;background:var(--env-green);box-sizing:border-box}.runsl .q i.ko{background:var(--env-red)}.runsl .q i.run{background:var(--env-blue)}.runsl .q i.wait{background:var(--env-gold)}
 /* bouton hachuré à la place d'un texte d'attente ; le gros bouton du Kanban */
 #side .waitbtn{display:block;margin:6px 0 4px}
 #side .tk-go.big{display:block;width:calc(100% - 8px);margin:4px 8px 16px 0;padding:12px 10px}
@@ -1304,7 +1301,7 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 .ap-t{min-width:0;line-height:1.3;overflow-wrap:anywhere}.ap-t small{display:block;color:var(--muted);font-size:var(--fs-sec)}
 .ap-av{width:28px;height:28px;border:2px solid #000;background:var(--panel);image-rendering:pixelated;box-sizing:border-box;flex:none}
 .ap-sq{display:flex;gap:4px;flex-wrap:wrap}.ap-sq i{width:14px;height:14px;border:2px solid #000;background:var(--env-green);box-sizing:border-box}
-.ap-sq i.run{background:var(--env-gold)}.ap-sq i.ko{background:var(--env-red)}.ap-sq i.todo{background:var(--idle-deep);opacity:.55}
+.ap-sq i.run{background:var(--env-blue)}.ap-sq i.ko{background:var(--env-red)}.ap-sq i.todo{background:var(--idle-deep);opacity:.55}
 .ap-cap{font:400 9px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);overflow-wrap:anywhere}.ap-cap a{color:inherit}
 .ap-band{border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 10px;margin:20px 14px 12px 0;background:var(--sc-band);color:#fff;font:400 11px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:1px;text-shadow:2px 2px 0 #000}
 /* une discussion en carte de l'appli (canard, « À lire ») : le lien vers Kronn en bouton */
@@ -1329,12 +1326,12 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 #side .atelier .at-h{border:3px solid #000;box-shadow:3px 3px 0 #000;padding:7px 10px;margin:20px 14px 12px 0;background:var(--sc-band);color:#fff}
 #side .atelier>.at-room{position:relative;border:3px solid #000;box-shadow:3px 3px 0 #000;background:var(--chip);margin:14px 14px 16px 0;padding:12px;width:calc(100% - 14px);box-sizing:border-box;min-width:0}
 #side .atelier>.at-room .at-tag{position:absolute;right:-8px;top:-12px;border:2px solid #000;box-shadow:2px 2px 0 #000;transform:rotate(3deg);background:var(--sc-idle);color:#000;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#side .atelier>.at-room .at-tag.wait{background:var(--env-gold)}#side .atelier>.at-room .at-tag.run{background:var(--env-green)}#side .atelier>.at-room .at-tag.err,#side .atelier>.at-room .at-tag.ko{background:var(--env-red);color:#fff}
+#side .atelier>.at-room .at-tag.wait{background:var(--env-gold)}#side .atelier>.at-room .at-tag.run{background:var(--env-blue)}#side .atelier>.at-room .at-tag.bloq,#side .atelier>.at-room .at-tag.err,#side .atelier>.at-room .at-tag.ko{background:var(--env-red);color:#fff}
 #side .atelier>.at-room .at-top b.mono{font:400 11px/1.2 'BureauLabel',var(--font-mono);background:#000;color:var(--paper);padding:2px 6px}
 #side .atelier>.at-room .at-bar{display:flex;flex-wrap:wrap;gap:4px;height:auto;background:none}
 #side .atelier>.at-room .at-bar i{flex:none;width:14px;height:14px;border:2px solid #000;background:var(--idle-deep);opacity:.55;box-sizing:border-box}
-#side .atelier>.at-room .at-bar i.ok{background:var(--env-green);opacity:1}#side .atelier>.at-room .at-bar i.wait,#side .atelier>.at-room .at-bar i.run{background:var(--env-gold);opacity:1}
-#side .atelier>.at-room .at-bar i.ko,#side .atelier>.at-room .at-bar i.err{background:var(--env-red);opacity:1}
+#side .atelier>.at-room .at-bar i.ok,#side .atelier>.at-room .at-bar i.rep{background:var(--env-green);opacity:1}#side .atelier>.at-room .at-bar i.wait,#side .atelier>.at-room .at-bar i.avis{background:var(--env-gold);opacity:1}#side .atelier>.at-room .at-bar i.run{background:var(--env-blue);opacity:1}
+#side .atelier>.at-room .at-bar i.bloq,#side .atelier>.at-room .at-bar i.ko,#side .atelier>.at-room .at-bar i.err{background:var(--env-red);opacity:1}
 #side .atelier>.rd-tk{border:2px solid #000;box-shadow:2px 2px 0 #000;background:var(--chip);margin:0 14px 8px 0;width:calc(100% - 14px);box-sizing:border-box}
 /* fiches de la PO, de la facilitatrice et du testeur (60-fiches.js) : « Cette semaine dans Jira » en bandeaux et lignes de
    l'appli, le sprint en carte ; les tickets à tester sous la ligne d'état en étiquettes noires */
@@ -1389,3 +1386,17 @@ button.ap-row{cursor:pointer}button.ap-row:hover,button.ap-row:focus-visible{out
 .la .la-next{position:absolute;right:-8px;top:-12px;font:400 9px/1.2 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;background:var(--warn);color:#000;border:2px solid #000;box-shadow:2px 2px 0 #000;padding:2px 6px;transform:rotate(3deg)}
 .la-h{font:400 10px/1.2 'BureauLabel',var(--font-mono);letter-spacing:.5px;margin:16px 0 4px}
 .kmodal .la-next{display:none}
+
+/* les postes d'un bureau d'étage (postesHtml, 51-scene.js) */
+#side .atelier .scsteps{margin:4px 14px 14px 0}#side .atelier .scsteps .sq{flex-wrap:nowrap}#side .atelier .scsteps .sq i{flex:0 1 22px}
+#side .atelier button.po-card{margin:14px 14px 16px 0}
+.po-head{margin:0 14px 6px 0}#side .atelier .po-title{margin:0 14px 12px 0}
+#side .po-card{width:calc(100% - 14px);box-sizing:border-box;text-align:left;font:inherit}
+.po-h{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center}
+.po-i{display:grid;place-items:center;width:38px;height:38px;background:var(--panel);border:2px solid #000;font-size:20px;box-sizing:border-box}
+.po-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 14px 12px 0}
+.po-t{width:100%;font:400 10px/1.4 'BureauLabel',var(--font-mono);text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+#side .po-c{font:600 var(--fs-sec)/1.3 var(--font-ui);margin:0;padding:4px 8px;min-height:0;border:2px solid #000;box-shadow:2px 2px 0 #000;background:var(--chip);color:var(--muted)}
+#side .po-c.ok{color:var(--ink);background:color-mix(in srgb,var(--env-green) 28%,var(--chip))}
+#side button.po-c{cursor:pointer}
+#side .po-c.run{color:#000;background:var(--env-blue)}

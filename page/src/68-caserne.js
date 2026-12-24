@@ -557,11 +557,10 @@ function csFait(x){
   if(kid)return kid.fait;
   const d=DEMO&&x.t.run&&x.t.run.fait;return d&&d.k&&Math.abs(T-ms(d.k.at))<=180e3?d:null;
 }
+const CS_PO={ok:'ok',run:'run',err:'err',gate:'wait'}, csPosteRows=st=>CS_POSTES.map(p=>({...p,s:CS_PO[st[p.k]]||'',tag:st[p.k]?CS_ST[st[p.k]][1]:''})); // postesHtml, 51-scene.js
 function csFicheHtml(x,b){
   const st=x.st||{}, f=x.s.k==='run'&&csFait(x), cur=csCur(st);
-  return `<button class="at-back">‹ La caserne</button><h2 class="at-h">🚒 Baie ${b+1} <span class="cnt">${esc(spWho(x.t.from))}</span></h2>
-    <div class="at-title big">${esc(csTitle(x.t))}</div>${csBar(st)}
-    <table class="at-t">${CS_POSTES.map(p=>{const s=st[p.k];return `<tr${csCur(st)===p?' class="cur"':''}><td>${p.i} ${esc(p.n)}</td><td>${s?`<span class="dot" style="background:${{ok:'var(--ok)',run:'var(--info)',err:'var(--err)',gate:'var(--warn)'}[s]}"></span>${CS_ST[s][1]}`:'<span class="mut">à venir</span>'}</td></tr>`;}).join('')}</table>`+
+  return `<button class="at-back">‹ La caserne</button><div class="at-title big po-title">${esc(csTitle(x.t))}</div>${postesHtml(csPosteRows(st),{cap:'baie '+(b+1)+' · demandé par '+spWho(x.t.from)})}`+
     (f?faitHtml({...f,d:f.d&&{...f.d,phrases:[]}},{phrases:false,title:'Ce qu\'il fait'+(cur?' · '+cur.i+' '+cur.n:''),base:'Kronn'})+
       '<div class="note">Actions seulement : la demande vient d\'un canal ouvert, ce que dit l\'agent n\'est pas affiché.</div>':'');
 }
@@ -573,7 +572,7 @@ function drawCaserneSide(side){
   if(sel!=null){drawSide(side);return;}
   const box=document.createElement('div');box.className='atelier caserne';side.appendChild(box);
   const slots=csSlots(performance.now()), b=CS_SEL!=null?slots.findIndex(x=>x&&!x.dep&&x.t.id===CS_SEL):-1;
-  if(b>=0){box.innerHTML=csFicheHtml(slots[b],b);box.querySelector('.at-back').addEventListener('click',()=>{CS_SEL=null;CS_PICK=null;renderSide(true);});box.appendChild(spCard(slots[b].t));return;}
+  if(b>=0){box.innerHTML=csFicheHtml(slots[b],b);roomScene(box,'Baie '+(b+1)+' · Caserne',csPosteRows(slots[b].st||{}),{gate:slots[b].s.k==='gate',ask:"Ma réponse est prête. Je t'attends."});box.querySelector('.at-back').addEventListener('click',()=>{CS_SEL=null;CS_PICK=null;renderSide(true);});box.appendChild(spCard(slots[b].t));return;}
   box.innerHTML=caserneListHtml(slots);
   box.querySelectorAll('.at-room').forEach(x=>x.addEventListener('click',()=>{CS_SEL=x.dataset.id;CS_PICK=null;renderSide(true);}));
   const calls=csCalls();

@@ -132,7 +132,7 @@ function stepsStrip(side,c){
     const s=r.steps[i];
     if(!s||i>ci)return `<i class="todo" title="${esc((s||t).n)} : à venir"></i>`;
     if(s.s==='Failed'){return `<i class="ko" title="${esc(s.n)} : échec"></i>`;}
-    if(i===ci&&live)return `<i class="run" title="${esc(s.n)} : ${s.s==='WaitingApproval'?"t'attend":'en cours'}"></i>`;
+    if(i===ci&&live){const w=s.s==='WaitingApproval';return `<i class="${w?'wait':'run'}" title="${esc(s.n)} : ${w?"t'attend":'en cours'}"></i>`;}
     if(s.s==='Success'||live)done++;
     return s.s==='Success'||live?`<i class="ok" title="${esc(s.n)} : fait"></i>`:`<i class="todo" title="${esc(s.n)} : ${esc(STATUS_TXT[s.s]||s.s||'à venir')}"></i>`;
   }).join('');
@@ -146,7 +146,7 @@ function runsLine(side,c){
   const ok=done.filter(r=>r.status==='Success').length, ko=done.filter(r=>r.status==='Failed').length, tok=done.reduce((a,r)=>a+(r.tok||0),0);
   const last=done.slice(-30), d=document.createElement('div');d.className='runsl';
   d.innerHTML=`<div class="l">${plural(done.length,'run','runs')} · <span class="ok">${ok} ✓</span> · <span class="${ko?'ko':''}">${ko} ✗</span> · ${fmtTok(tok)} jetons</div>`+
-    (last.length?`<div class="q">${last.map(r=>`<i class="${r.status==='Failed'?'ko':r._e&&r._e<=T?'':'run'}" title="${hm(r._s)} · ${esc(STATUS_TXT[r.status]||r.status)}"></i>`).join('')}</div>`+
+    (last.length?`<div class="q">${last.map(r=>`<i class="${r.status==='Failed'?'ko':r._e&&r._e<=T?'':r.status==='WaitingApproval'?'wait':'run'}" title="${hm(r._s)} · ${esc(STATUS_TXT[r.status]||r.status)}"></i>`).join('')}</div>`+
     `<div class="c">${last.length>1?'les '+last.length+' derniers runs, du plus ancien au plus récent':'son seul run du jour'}</div>`:'');
   side.appendChild(d);
 }
@@ -199,9 +199,43 @@ const FLOOR_SCENE={1:['impl',"1er · Atelier d'implémentation"],'-1':['support'
 function floorScene(nx){
   const fs=FLOOR_SCENE[FLOOR], at=fs&&nx.querySelector(':scope>.atelier');
   if(!at||at.querySelector('.at-back,.rd-back')||!at.firstElementChild||!at.firstElementChild.matches('h2.at-h'))return;
-  const c=chars.find(x=>x.metier===fs[0]), rooms=[...at.querySelectorAll(':scope>.at-room')], wait=rooms.filter(r=>r.querySelector('.at-tag.wait')).length;
+  const rooms=[...at.querySelectorAll(':scope>.at-room')], wait=rooms.filter(r=>r.querySelector('.at-tag.wait')).length;
   const tmp=document.createElement('div');
-  const sc=sceneBanner(tmp,{fig:c?portrait(c,96):null,name:fs[1],say:rooms.length?plural(rooms.length,'bureau occupé','bureaux occupés'):'Personne au travail',
+  const sc=sceneBanner(tmp,{fig:floorFig(),name:fs[1],say:rooms.length?plural(rooms.length,'bureau occupé','bureaux occupés'):'Personne au travail',
     sub:wait?plural(wait,"t'attend","t'attendent"):'',tag:wait?[wait+' pour toi','wait']:rooms.length?['Au travail','work']:['Calme','']});
   at.classList.add('listed');at.before(sc);
+}
+
+// ---------- la fiche d'un bureau d'étage : la scène, un carré par poste, une carte par poste qui compte, le reste en pastilles ----------
+// rows : [{i,n,d,s,tag,t,attr}] ; s : ok, rep, run, wait, bloq, err, avis, skip ou '' (à venir) ; tag : l'état en clair ; t : ce qu'il
+// fait (sinon d, son rôle) ; attr : attributs qui rendent le poste cliquable
+const PO_SQ={ok:'ok',rep:'ok',run:'run',wait:'wait',avis:'wait',bloq:'ko',err:'ko'}, PO_TAG={bloq:'err',err:'err',wait:'wait',avis:'wait',run:'meet'};
+const PO_RUN_MAX=2; // au-delà (les contrôles en parallèle), les postes en cours passent en pastilles
+// o.gate : la carte de décision est déjà là, le poste qui t'attend n'a pas la sienne ; o.mid : ce qui suit les carrés ; o.cap : leur légende
+function postesHtml(rows,o){
+  o=o||{};
+  const of=(...k)=>rows.filter(r=>k.includes(r.s||'')), done=of('ok','rep'), runs=of('run'), many=runs.length>PO_RUN_MAX;
+  const hot=[...of('bloq'),...of('err'),...(o.gate?[]:of('wait')),...of('avis'),...(many?[]:runs)];
+  const el=(r,cls,h)=>r.attr?`<button type="button" class="${cls}" ${r.attr}>${h}</button>`:`<div class="${cls}">${h}</div>`;
+  const chips=(t,l,c)=>l.length?`<div class="po-l"><span class="po-t">${t}</span>${l.map(r=>el(r,'po-c'+c,`${r.i} ${esc(r.n)}`)).join('')}</div>`:'';
+  return `<div class="scsteps"><div class="sq" role="img" aria-label="${plural(done.length,'poste fait','postes faits')} sur ${rows.length}">${rows.map(r=>`<i class="${PO_SQ[r.s]||'todo'}" title="${esc(r.n+' : '+(r.tag||'à venir'))}"></i>`).join('')}</div>`+
+    `<div class="cap"><b>${done.length}/${rows.length} postes</b>${o.cap?' · '+esc(o.cap):''}</div></div>${o.mid||''}`+
+    hot.map(r=>el(r,'ap-card po-card',`<span class="sctag ${PO_TAG[r.s]}">${esc(r.tag)}</span><span class="po-h"><span class="po-i">${r.i}</span><span class="ap-t"><b>${esc(r.n)}</b><small>${esc(r.t||r.d||'')}</small></span></span>`)).join('')+
+    (many?chips('En cours',runs,' run'):'')+chips('Fait',done,' ok')+chips('Sauté',of('skip'),'')+chips('À venir',of(''),'');
+}
+// ce que dit l'agent et son étiquette, d'après ses postes ; o.say : ce qu'il fait, quand rien ne bloque et que rien ne t'attend
+function roomSay(rows,o){
+  const first=k=>rows.find(r=>r.s===k), err=first('err'), bloq=rows.filter(r=>r.s==='bloq'), runs=rows.filter(r=>r.s==='run');
+  if(err)return {say:err.n+' : en panne.',tag:['En panne','err']};
+  if(o.gate)return {say:o.ask||"Je t'attends.",tag:["T'attend",'wait']};
+  if(o.back)return {say:bloq.length?bloq.map(r=>r.n).join(', ')+(bloq.length>1?' bloquent':' bloque')+' : je corrige.':'Un contrôle bloque : je corrige.',tag:['Retour au code','err']};
+  const say=runs.length>1?runs.length+' postes au travail':o.say||(runs[0]?runs[0].d||runs[0].n:'Au travail');
+  return {say:say[0].toUpperCase()+say.slice(1),tag:[runs.length===1?runs[0].n:runs.length?runs.length+' postes':'Au travail','meet']};
+}
+// la figure d'un étage : son agent en tenue, sinon (équipe sans cet agent) l'icône de l'étage
+function floorFig(){const m=(FLOOR_SCENE[FLOOR]||[])[0], c=chars.find(x=>m&&x.metier===m);return c?portrait(c,96):METIERS[m]?icoFig(METIERS[m].ico):null;}
+// la scène en tête de la fiche d'un bureau, sous son bouton retour
+function roomScene(box,name,rows,o){
+  const tmp=document.createElement('div'), back=box.querySelector('.at-back'), sc=sceneBanner(tmp,{fig:floorFig(),name,sub:o.sub||'',...roomSay(rows,o)});
+  if(back)back.after(sc);
 }

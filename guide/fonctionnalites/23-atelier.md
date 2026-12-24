@@ -65,6 +65,8 @@ Sur le 1er étage, le panneau liste les bureaux (ticket, poste en cours, barre d
 
 La fiche du boss à l'étage : « ← L'atelier » (ou Échap) revient aux bureaux. Ses validations se décident sur place ; ses tickets et ses PR ouvrent le Mur Kanban, en fenêtre, sans quitter l'étage ; un lien vers quelqu'un du RDC (un collègue, un agent, une fiche du rez-de-chaussée) redescend au RDC, où sa fiche s'ouvre.
 
+La fiche d'un bureau commence par une scène : l'agent dit où il en est (« Sécurité bloque : je corrige. »). Dessous, un carré par poste : vert fait, bleu en cours, jaune quand il t'attend, rouge bloquant ou en panne, gris à venir. Seuls les postes qui comptent ont leur carte (bloquant, en panne, avis, en cours) ; les autres sont des pastilles, « Fait » et « À venir ». Ta décision vient juste sous les carrés. Les fiches de la [caserne](25-caserne.md) et des retours de PR sont faites pareil.
+
 ![Fiche d'un bureau : le verdict de chaque poste](../img/atelier-fiche.png)
 
 ## 👁 Ce qu'il fait

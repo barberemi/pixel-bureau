@@ -16,7 +16,7 @@ Clic sur un personnage ou un objet (au plan, dans l'Équipe, « Qui fait quoi »
 | --- | --- |
 | ![La fiche de paie : le coût de la semaine dans la scène, un agent par ligne](../img/fiche-paie.png) | ![Une validation : la main dans la scène, la carte et ses boutons](../img/validation.png) |
 
-**Les étapes du run**, sous la scène d'un agent : un carré par étape de son dernier run, vert fait, jaune en cours (ou qui t'attend), rouge en échec, gris à venir, d'après le run le plus long du même workflow ; dessous « workflow · 3/8 étapes ». En panne, la ligne d'état devient un bandeau rouge juste dessous, avec l'erreur.
+**Les étapes du run**, sous la scène d'un agent : un carré par étape de son dernier run, vert fait, bleu en cours, jaune quand il t'attend, rouge en échec, gris à venir, d'après le run le plus long du même workflow ; dessous « workflow · 3/8 étapes ». En panne, la ligne d'état devient un bandeau rouge juste dessous, avec l'erreur.
 
 ![« ← Fiche de paie » : la fiche d'un agent ouverte depuis la Fiche de paie](../img/retour-panneau.png)
 
