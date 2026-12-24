@@ -268,3 +268,20 @@ test('en rejeu à un étage, l\'heure du relevé des valeurs ⏱ est à côté d
   p.run(`FLOOR = 1; setMode('live');`);
   assert.doesNotMatch(J('hudTop()'), /relevé de/);
 });
+
+test('le tiroir qui se ferme garde sa fiche : jamais la liste de toute l\'équipe pendant qu\'il glisse', () => {
+  const {p, J} = page();
+  p.run(`TV = false; FLOOR = 0; var later = null; setTimeout = f => {later = f; return 7;}; clearTimeout = () => {later = null;};
+    document.body.classList.contains = c => c === 'immb';`);
+  assert.equal(J('hudOn()'), true);
+  p.run(`HUD.fiche = 'duck'; sel = null;`);
+  assert.equal(J('hudSideHeld()'), true, 'select(null) au RDC : le panneau se redessine avant hudFiche(null)');
+  p.run(`sel = 'duck'; hudFiche(null);`);
+  assert.equal(J('[sel, HUD.fiche, hudSideHeld()]').join(), ',,true', 'fermé : la fiche reste pendant la transition');
+  p.run(`later();`);
+  assert.equal(J('hudSideHeld()'), false, 'tiroir sorti de l\'écran : le panneau reprend');
+  p.run(`HUD.fiche = 'duck'; sel = 'duck'; hudFiche(null); FLOOR = 1; hudFiche('floor');`);
+  assert.equal(J('hudSideHeld()'), false, 'rouvert avant la fin : dessiné tout de suite');
+  p.run(`hudFiche(null); TV = true;`);
+  assert.equal(J('hudSideHeld()'), false, 'le mode TV garde son panneau');
+});

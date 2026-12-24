@@ -96,6 +96,7 @@ function renderSide(force){
   if(!force&&(KM_OPEN||document.querySelector('#side [data-kronn-action-slot]')))return; // carte Kronn ouverte (fenêtre centrée)
   if(!force&&document.activeElement&&/^(SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)&&document.activeElement.closest('#side'))return; // menu ouvert ou saisie en cours
   const side=document.getElementById('side'); if(!DATA)return;
+  if(hudSideHeld())return; // 85-hud.js : le tiroir se ferme, il garde sa fiche jusqu'au bout
   // construit à part chaque seconde, posé seulement s'il a changé (#20) : sinon on ne touche à rien, et ce qu'on lit
   // garde sa place (le détail d'un ticket au 2e repartait en haut), le survol et la sélection de texte restent
   const gen=++SIDE_GEN, nx=document.createElement('div');
