@@ -182,17 +182,26 @@ function hudDrawerTitle(){
   const t=c?c.name:HUD_TITLES[k]?HUD_TITLES[k]():k&&String(k).startsWith('mail:')?'Courrier':k&&String(k).startsWith('gate:')?'Validation':FLOOR?hudFloorName(FLOOR):'Fiche';
   const h=d.querySelector('h3');if(h.textContent!==t)h.textContent=t;
 }
+// à la fermeture, le tiroir garde sa fiche le temps de glisser hors de l'écran : redessiné tout de suite sans rien de
+// choisi, il montrait un instant la liste de toute l'équipe (ou de l'étage). Au RDC, sel se vide avant l'appel à hudFiche.
+const HUD_SLIDE=300; // un peu plus que la transition de #immb-drawer (.25s, hud.css)
+let HUD_CLOSING=0;
+const hudSideHeld=()=>hudOn()&&!TV&&sel==null&&(!!HUD_CLOSING||!!HUD.fiche&&!FLOOR);
+function hudSideHold(on){
+  clearTimeout(HUD_CLOSING);
+  HUD_CLOSING=on?setTimeout(()=>{HUD_CLOSING=0;renderSide();},HUD_SLIDE):0;
+}
 // key : clé d'un collègue, d'un agent ou d'un objet ('oeil', 'duck', 'mail:<id>'…), 'floor' (le panneau de l'étage),
 // 'sprint' (la tuile Sprint des chiffres du haut) ; null ferme le tiroir
 function hudFiche(key){
   if(key==='oeil'&&HUD.panels.oeil){if(HUD.fiche)hudFiche(null);if(HUD.panel!=='oeil')hudOpen('oeil');return;} // une seule vue de l'Œil : sa fenêtre (O)
   const d=hudDrawerEl(), side=document.getElementById('side'), db=d.querySelector('.immb-dbody');
-  if(key==null){HUD.fiche=null;d.classList.remove('on');document.body.classList.remove('immb-d');
+  if(key==null){if(HUD.fiche)hudSideHold(true);HUD.fiche=null;d.classList.remove('on');document.body.classList.remove('immb-d');
     if(sel!=null){sel=null;SEL_BACK=[];renderSide(true);}
     if(HUD.mapAuto){HUD.mapAuto=false;hudCollapse('map',false);}hudRender();return;}
   if(side&&side.parentElement!==db)db.appendChild(side);
   db.querySelector('.immb-alt')?.remove();if(side)side.classList.remove('hud-off');
-  HUD.fiche=key;
+  HUD.fiche=key;hudSideHold(false);
   if(key==='floor'){sel=null;SEL_BACK=[];SIDE_FOLDED=false;renderSide(true);}
   else if(key==='sprint'){
     if(side)side.classList.add('hud-off'); // le détail du sprint seul (pas la fiche d'avant dessous)
@@ -230,7 +239,7 @@ function hudSelected(k){
   if(k==null){if(HUD.fiche&&HUD.fiche!=='floor')hudFiche(null);return;}
   if(k==='oeil'&&HUD.panels.oeil){if(HUD.fiche)hudFiche(null);if(HUD.panel!=='oeil')hudOpen('oeil');return;} // la tour (plan, Équipe) : sa fenêtre (O), pas un double dans le tiroir
   if(HUD.panel&&HUD.panels[HUD.panel]&&!HUD.panels[HUD.panel].keep)hudClose(); // la fiche passe devant le panneau
-  HUD.fiche=k;const d=hudDrawerEl(), side=document.getElementById('side'), db=d.querySelector('.immb-dbody');
+  HUD.fiche=k;hudSideHold(false);const d=hudDrawerEl(), side=document.getElementById('side'), db=d.querySelector('.immb-dbody');
   if(side&&side.parentElement!==db)db.appendChild(side);db.querySelector('.immb-alt')?.remove();if(side)side.classList.remove('hud-off');
   d.classList.add('on');document.body.classList.add('immb-d');
   if(!HUD.collapsed.has('map')){HUD.mapAuto=true;hudCollapse('map',true);}
