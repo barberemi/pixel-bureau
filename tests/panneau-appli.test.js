@@ -54,6 +54,9 @@ test('étapes en carrés : faites, en cours, à venir sur le gabarit du run le p
   assert.equal((h.match(/<i class="run"/g) || []).length, 1);
   assert.equal((h.match(/<i class="todo"/g) || []).length, 2, 'c et d : à venir, d\'après le gabarit');
   assert.match(h, /Le Bureau · revue · <b>1\/4 étapes<\/b>/);
+  const wait = strip([{...cur, steps: [cur.steps[0], st('b', 'WaitingApproval', 2.1e5, 0)]}], 2.15e5);
+  assert.match(wait, /<i class="wait" title="b : t'attend">/, 'jaune : seulement quand il t\'attend');
+  assert.doesNotMatch(wait, /<i class="run"/);
   const ko = {...long, _s: 3e5, _e: 3.3e5, status: 'Failed', steps: [st('a', 'Success', 3e5, 1e4), st('b', 'Failed', 3.1e5, 1e4)]};
   const k = strip([long, ko], 4e5);
   assert.match(k, /<i class="ok"[^>]*><\/i><i class="ko"[^>]*><\/i><i class="todo"/);
@@ -155,4 +158,34 @@ test('fiche d\'un dev : ses chiffres en carte comme le sprint, sa barre par colo
   assert.doesNotMatch(html, /class="stats"/, 'plus de tuiles grises ni de ligne « Sprint · GitHub »');
   assert.doesNotMatch(read('60-fiches.js'), /foldSection\(side,'merged'/);
   assert.match(read('styles.css'), /#side \.spr-leg\{display:flex;flex-wrap:wrap;/);
+});
+
+test('fiche d\'un bureau d\'étage : une carte par poste qui compte, le bloquant d\'abord, le reste en pastilles', () => {
+  const p = load(), h = p.run(`postesHtml([{i:'A',n:'Plan',s:'ok',tag:'validé'},{i:'B',n:'Code',s:'run',tag:'en cours',t:'lit <x>'},
+    {i:'C',n:'Sécurité',s:'bloq',tag:'bloquant'},{i:'D',n:'Doc',s:'skip',tag:'sauté'},{i:'E',n:'PR',s:''}], {cap: 'tour 1/3'})`);
+  assert.deepEqual([...h.matchAll(/<i class="(\w+)"/g)].map(m => m[1]), ['ok', 'run', 'ko', 'todo', 'todo']);
+  assert.deepEqual([...h.matchAll(/<b>([^<]+)<\/b><small>/g)].map(m => m[1]), ['Sécurité', 'Code']);
+  assert.match(h, /1\/5 postes<\/b> · tour 1\/3/);
+  assert.match(h, /lit &lt;x&gt;/);
+  assert.match(h, /Fait<\/span><div class="po-c ok">A Plan/);
+  assert.match(h, /À venir<\/span><div class="po-c">E PR/);
+});
+
+test('fiche d\'un bureau : ta décision n\'a pas deux cartes, les postes en parallèle passent en pastilles, un poste cliquable le reste', () => {
+  const p = load();
+  assert.doesNotMatch(p.run(`postesHtml([{i:'A',n:'Toi',s:'wait',tag:"t'attend"}], {gate: true, mid: '<u></u>'})`), /po-card/);
+  assert.match(p.run(`postesHtml([{i:'A',n:'Toi',s:'wait',tag:"t'attend"}])`), /sctag wait/);
+  const h = p.run(`postesHtml(['a','b','c'].map(n => ({i: '', n, s: 'run', tag: 'en cours', attr: 'data-rtp="' + n + '"'})))`);
+  assert.doesNotMatch(h, /po-card/);
+  assert.equal((h.match(/<button type="button" class="po-c run" data-rtp/g) || []).length, 3);
+});
+
+test('la scène d\'un bureau : panne, puis ta décision, puis le vrai poste qui bloque, puis ce qu\'il fait', () => {
+  const p = load(), say = (rows, o) => JSON.parse(p.run(`JSON.stringify(roomSay(${JSON.stringify(rows)}, ${JSON.stringify(o)}))`));
+  assert.deepEqual(say([{n: 'Tests', s: 'err'}], {gate: true}), {say: 'Tests : en panne.', tag: ['En panne', 'err']});
+  assert.deepEqual(say([], {gate: true}), {say: "Je t'attends.", tag: ["T'attend", 'wait']});
+  assert.equal(say([{n: 'Règles', s: 'bloq'}, {n: 'Tests', s: 'bloq'}], {back: true}).say, 'Règles, Tests bloquent : je corrige.');
+  assert.deepEqual(say([{n: 'Cause', d: 'cherche la cause', s: 'run'}], {}), {say: 'Cherche la cause', tag: ['Cause', 'meet']});
+  assert.equal(say([{n: 'Règles', s: 'run'}, {n: 'Tests', s: 'run'}], {say: 'travaille'}).say, '2 postes au travail');
+  assert.equal(say([], {}).say, 'Au travail');
 });

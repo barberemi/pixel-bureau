@@ -51,6 +51,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Modifié
 
+- **Les fiches des bureaux d'étage en cartes** (atelier, caserne, retours) : la scène de l'agent en tête, un carré par poste, une carte seulement pour ce qui compte (bloquant, en panne, en cours), le reste en pastilles, à la place du tableau des postes. Partout, un carré bleu veut dire « en cours » et le jaune ne signale plus que ce qui t'attend. Dans la liste des bureaux, un poste bloquant, repris ou en avis n'est plus gris.
 - **Les listes en cartes de l'appli** : Mes todos, les blocs des fiches d'agent (▶ Lancer, ⏰ Son programme, ↻ Relancer, 💬 Lui poser une question), Qui fait quoi, les discussions du canard, ❗ À lire et le Kanban des fils du 3e passent en cartes (cadre, ombre dure, état en étiquette de coin : priorité, champ à remplir, prochain passage, dernier run…). La console Support, l'Œil, le courrier et les cartes d'env du déploiement gardent leur habillage, leur état passe dans le coin.
 
 - **Le guide part du HUD** : une page d'entrée « L'écran » (`guide/fonctionnalites/00-ecran.md`), le README ouvert sur une capture du HUD, et les pages qui parlaient de l'en-tête, du panneau de droite, des onglets d'étage ou de la barre de lecture réécrites pour l'écran d'aujourd'hui (fil, rejouer, fraîcheur, Chercher, téléphone, agents des étages…). Les captures du guide, la régression visuelle et la galerie des habillages sont prises sur le HUD, plus sur la page classique.

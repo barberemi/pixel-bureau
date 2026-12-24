@@ -442,10 +442,10 @@ function retoursListHtml(slots){
     (q.length?`<h2 class="at-h">📥 En attente <span class="cnt">${q.length}</span></h2>`+q.map(x=>`<div class="at-q"><b class="mono">${esc(rtName(x))}</b> <span class="mut">depuis ${esc(hm(ms(x.since)))}</span></div>`).join(''):'')+
     (pn.length?`<h2 class="at-h">🧯 En panne <span class="cnt">${pn.length}</span></h2>`+pn.map(x=>`<div class="at-q"><b class="mono">${esc(rtName(x))}</b> <span class="mut">arrêtée à ${esc((RT_POSTES.find(p=>p.k===x.poste)||{n:x.poste||'?'}).n)} : relance « 🛠 Corriger »</span></div>`).join(''):'');
 }
+const RT_PO={ok:'ok',run:'run',err:'err',gate:'wait'}, rtPosteRows=r=>RT_POSTES.map(p=>{const s=rtState(r,p);return {...p,s:RT_PO[s]||'',tag:s?RT_ST[s][1]:'',attr:`data-rtp="${p.k}" title="Sa fiche"`};}); // postesHtml, 51-scene.js
 function retoursFicheHtml(r,i){
-  return `<button class="at-back">‹ Les retours</button><h2 class="at-h">🛠 Bureau ${i+1} <span class="cnt mono">${esc(rtName(r))}</span></h2>
-    <div class="at-title big">${esc(r.title||'')}</div>${rtWho(r)?`<div class="mut">PR de ${esc(rtWho(r))}</div>`:''}${rtBar(r)}${prLinksHtml(r.repo,r.pr,r.author,fkRun(r.url))}<div class="at-gate"></div>
-    <table class="at-t">${RT_POSTES.map(p=>{const s=rtState(r,p);return `<tr${rtCur(r)===p?' class="cur"':''}><td><button type="button" class="fk-a" data-rtp="${p.k}" title="Sa fiche">${p.i} ${esc(p.n)}</button></td><td>${s?`<span class="dot" style="background:${{ok:'var(--ok)',run:'var(--info)',err:'var(--err)',gate:'var(--warn)'}[s]}"></span>${RT_ST[s][1]}`:'<span class="mut">à venir</span>'}</td></tr>`;}).join('')}</table>
+  return `<button class="at-back">‹ Les retours</button><div class="ap-l po-head"><span class="ap-k">${esc(rtName(r))}</span>${rtWho(r)?`<span class="ap-c">PR de ${esc(rtWho(r))}</span>`:''}</div>
+    <div class="at-title big po-title">${esc(r.title||'')}</div>${postesHtml(rtPosteRows(r),{gate:!!r.gate,cap:'bureau '+(i+1),mid:'<div class="at-gate"></div>'})}${prLinksHtml(r.repo,r.pr,r.author,fkRun(r.url))}
     <div class="mut">${esc(rtCounts(r)||'Les fils arrivent avec la préparation.')}</div><button class="at-kb">🔍 Ouvrir le Kanban des fils</button>`;
 }
 // la fiche d'un poste (clic sur son agent) : ce qu'il fait de la PR ; la correction montre le fil en cours et son lien
@@ -489,7 +489,7 @@ function drawRetoursSide(side){
   if(p){box.innerHTML=rtPosteHtml(r,i,p);box.querySelector('.at-back').addEventListener('click',()=>{RTPOSTE=null;renderSide(true);});
     const kb=box.querySelector('[data-rtkb]');if(kb)kb.addEventListener('click',()=>rtKbOpen(r.run,kb.dataset.fil));fkWire(box);
     const g=p.gate&&rtGateRun(r);if(g)gateCard(box.querySelector('.at-gate')||box,g,null);return;}
-  if(r){box.innerHTML=retoursFicheHtml(r,i);box.querySelector('.at-back').addEventListener('click',()=>{RTSEL=null;RTPOSTE=null;renderSide(true);});
+  if(r){box.innerHTML=retoursFicheHtml(r,i);roomScene(box,'Bureau '+(i+1)+' · Retours',rtPosteRows(r),{gate:!!r.gate,ask:"Mes corrections sont prêtes. Je t'attends.",sub:rtCounts(r)||''});box.querySelector('.at-back').addEventListener('click',()=>{RTSEL=null;RTPOSTE=null;renderSide(true);});
     box.querySelector('.at-kb').addEventListener('click',()=>rtKbOpen(r.run));fkWire(box);
     const g=rtGateRun(r);if(g)gateCard(box.querySelector('.at-gate')||box,g,null);return;}
   if(RTQ){box.innerHTML=rtQueueHtml();box.querySelector('.at-back').addEventListener('click',()=>{RTQ=false;renderSide(true);});fkWire(box);return;}
