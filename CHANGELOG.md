@@ -68,6 +68,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 
 ### Corrigé
 
+- **Tableau des départs en thème clair** : dans la fiche d'un projet, les versions de STG et DEV étaient écrites en foncé sur leur étiquette noire (Newsroom) ; elles sont de nouveau en clair.
 - **Fermer une fiche ne montre plus toute l'équipe** : le panneau de droite garde la fiche affichée le temps de sortir de l'écran, au lieu de passer un instant sur la liste de l'équipe.
 - **Bureau de poche, les messages se voient** : « envoyé », « à remplir » et « pas envoyé » s'affichaient derrière la fiche de l'agent, un bouton semblait donc ne rien faire. Ils passent devant, et un envoi raté dit pourquoi (signature, refus de ntfy, réseau).
 - La page ne se fige plus dès que la mémoire du soir a tourné dans la journée : le fil prenait le marchand de sable pour un visiteur et cherchait le titre de sa discussion ; son run a maintenant sa ligne, comme celui d'un agent.

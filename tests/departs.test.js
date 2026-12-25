@@ -120,3 +120,10 @@ test('fenêtre et mode TV : un env que le projet n\'a pas (réglage envs) : ni c
   const tv = J(`(() => { const l0 = LIVE; LIVE = {runs: [], departs: ${d}}; try { return tvDeparts(); } finally { LIVE = l0; } })()`);
   assert.equal((tv.match(/class="tve-l"/g) || []).length, 2);
 });
+
+test('étiquettes noires : leur texte clair l\'emporte sur la couleur héritée des liens (« .dep a »), illisible en thème clair', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'page', 'src', 'styles.css'), 'utf8');
+  assert.match(css, /\.dep a\{color:inherit/);
+  assert.match(css, /(^|\})\.dep \.dep-chip\{[^}]*background:#000;color:var\(--paper\)/m);
+  assert.match(css, /\.dep \.dep-pr\{[^}]*color:var\(--accent\)/);
+});
