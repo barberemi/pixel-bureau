@@ -40,3 +40,30 @@ test('bulle : ni sur le tiroir qui porte la cible, ni sur le personnage dont ell
   const b = choix(bouton, [tiroir, fusee]);
   assert.deepEqual([sur(b, bouton), sur(b, tiroir), sur(b, fusee)], [0, 0, 0]);
 });
+
+test('cartes de validation : le nom interne de l\'étape ne se lit pas', () => {
+  assert.equal(J("vSansEtape('Implémenter un ticket · étape gate_plan')"), 'Implémenter un ticket');
+  assert.equal(J("vSansEtape('Mise en prod d\\'une PR')"), 'Mise en prod d\'une PR');
+});
+
+test('plateau TV : aucune bulle sur le titre « Mises en prod » ; ailleurs, elles restent', () => {
+  const b = z => J(`bubbleFor({key: 'x'}, {st: 'proud', zone: '${z}', bubble: '🎺', big: true}, 0, 0)`);
+  assert.equal(b('stage'), null);
+  assert.equal(b('stagesax').head, '🎺');
+});
+
+test('téléphone, étape 4 : le texte et la cible du tiroir, pas « À droite »', () => {
+  const code = 'V_STEPS.find(s => s.k === "Code")';
+  assert.match(J(code + '.x'), /À droite/);
+  assert.doesNotMatch(J(code + '.tel.x'), /droite/);
+  run('innerWidth = 390');
+  assert.equal(J(`vTiroir(${code}) === ${code}.tel`), true);
+  run('innerWidth = 1280');
+  assert.equal(J(`vTiroir(${code})`), null);
+});
+
+test('cible du tiroir : seulement sa partie visible', () => {
+  const tiroir = {left: 10, top: 60, width: 340, height: 480};
+  assert.deepEqual(J(`vCoupe({left: 0, top: 50, width: 300, height: 900}, ${JSON.stringify(tiroir)})`), {left: 10, top: 60, width: 290, height: 480});
+  assert.equal(J(`vCoupe({left: 0, top: 700, width: 300, height: 90}, ${JSON.stringify(tiroir)})`).height, 0);
+});

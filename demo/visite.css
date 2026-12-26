@@ -26,6 +26,12 @@
 body.vz .hb-hot,body.vz #hb-hot,body.vz .hb-w.feed,body.vz .demo-ban,body.vz #hb-top .rec{display:none!important}
 body.vz #immb-drawer,body.vz #immb-panel,body.vz .bp-modal,body.vz .bp-backdrop{transition:none!important;animation:none!important}
 @media(min-width:901px){body.vz .kbv.side{max-height:calc(100vh - 430px)}}
+/* la visite quittée : la reprendre au début */
+#vz-re{position:fixed;z-index:20;left:16px;bottom:16px;min-height:44px;padding:6px 16px;font:600 15px Inter,system-ui,sans-serif;color:#000;background:#ffd166;border:3px solid #000;box-shadow:3px 3px 0 #000;cursor:pointer}
+#vz-re:focus-visible{outline:3px solid #fff;outline-offset:2px}
+body.tv #vz-re{display:none}
+@media(max-width:600px){#vz-re{left:8px;bottom:136px}body:has(#vz-re) .hb-col.r{bottom:192px} /* au-dessus de la barre de l'heure, les notifications par-dessus */
+  body.immb-p #vz-re,body.immb-d #vz-re{display:none}}
 /* téléphone */
 .vz-tel #vz{left:16px;right:16px;bottom:16px;width:auto;color:#f3efe0;background:#1b1f36;font-size:15px}
 .vz-tel #vz h2,.vz-tel .vz-w{color:#ffd166}

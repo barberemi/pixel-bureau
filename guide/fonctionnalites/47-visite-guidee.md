@@ -15,9 +15,11 @@ Une démo à montrer à quelqu'un qui n'a pas le Bureau : la vraie page, une éq
 | 5 | Contrôles | « Valider la PR » |
 | 6 | Départ | « Mettre en prod », dans la fiche du ticket |
 | 7 | Feu vert | « Valider la mise en prod » |
-| 8 | En prod | Me promener : la visite se ferme, la page reste |
+| 8 | En prod | Me promener : la visite se ferme, l'heure repart, tout le bureau s'ouvre au clic |
 
 La bulle est accrochée à ce qu'elle montre, entouré d'un cadre jaune. Pendant la visite, seul le cadre répond : un clic ailleurs le fait clignoter. Les carrés en haut de la bulle reviennent à une étape déjà vue, × quitte. Au clavier : **Entrée** avance, **←** revient, **→** passe une étape sans clic, **Échap** quitte. Sur un téléphone, un dialogue en bas de l'écran remplace la bulle.
+
+Une fois la visite quittée (à la fin, par × ou par **Échap**), l'heure reprend là où elle en était et le bouton jaune **Revoir la visite** la relance à la première étape.
 
 ![Étape 8 : le ticket est en prod, le plateau TV s'allume](../img/visite-prod.png)
 
@@ -25,7 +27,7 @@ La bulle est accrochée à ce qu'elle montre, entouré d'un cadre jaune. Pendant
 
 ```sh
 python3 tools/demo.py                    # dist/demo.html, à ouvrir dans un navigateur ; ne publie rien
-.venv/bin/python tools/demo.py --chrome  # et joue la visite au clic, sur trois tailles d'écran
+.venv/bin/python tools/demo.py --chrome  # et joue la visite puis la promenade (étages, scènes, fenêtres) au clic, sur trois tailles d'écran
 ```
 
 `?etape=5` au bout de l'adresse démarre à la cinquième étape. Dans la démo, les boutons qui lanceraient un agent le disent, et rien ne part.

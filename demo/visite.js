@@ -61,6 +61,7 @@ const vFait=t=>{const s=x=>vIso(t-x*1e3);return {ag:'ClaudeCode',lu:true,poste:'
     phrases:['Le test attend un bouton, le gabarit posait un lien : je corrige le gabarit.','Je relance le test du pied de page.']}};};
 // k : le nom de l'étape ; t, x : titre et texte ; go : pose la scène ; clic : ce que le visiteur clique dans la page pour
 // avancer (cadre jaune) ; sp : ce que le cadre entoure, sans clic ; evite : ce que la bulle ne doit pas couvrir ;
+// tel : au téléphone, le tiroir couvre le plan ; un autre texte (x) et un élément du tiroir (el) à la place de sp ;
 // cote : le côté essayé d'abord ; fiche : le tiroir reste ouvert d'une étape à l'autre ; lit : et il reste éclairé
 const V_STEPS=[
   {k:'Équipe',t:'Bienvenue au Bureau',x:'Ici travaillent des collègues et des agents IA (ceux en hologramme, ou avec un petit robot à l\'épaule). Au milieu, c\'est Rémi, le boss. Le temps de la visite, tu prends sa place.',
@@ -71,7 +72,8 @@ const V_STEPS=[
     go(){vEtat(11.1,{cat:'doing',status:'En cours',gate:'gate_plan',room:{poste:'gate',tok:21e3,states:{...vOk('cadrage'),gate:'wait'},note:'✋ ton plan'}});vAtelier();}},
   {k:'Code',fiche:true,lit:true,t:'Les agents codent',x:'Un test a échoué : le ticket est reparti tout seul au code. À droite, tu suis en direct ce que fait l\'agent.',
     go(){const t=vAt(11.5);vEtat(11.5,{cat:'doing',status:'En cours',room:{...V_CODE,act:{cat:'Edit',n:34,at:vIso(t-9e3)},fait:vFait(t)}});vAtelier();AT_PICK={kind:'agent',i:0,k:'code'};renderSide(true);},
-    sp:vCases(.25,4.4,13,8.6)},
+    sp:vCases(.25,4.4,13,8.6),
+    tel:{x:'Un test a échoué : le ticket est reparti tout seul au code. Ici, tu suis en direct ce que fait l\'agent.',el:()=>document.querySelector('#immb-drawer .fa-do')}},
   {k:'Contrôles',fiche:true,t:'Tu peux tout vérifier',x:'Règles, sécurité, tests : tout est vert. Rustine, l\'agent Retours, a même corrigé la remarque laissée sur la PR. Clique sur « Valider la PR ».',qui:'rustine',clic:vValider,
     go(){vEtat(12.1,{cat:'review',status:'To Review',gate:'gate_pr',room:{poste:'retours',tok:148e3,tour:'2/3',states:vOk('cadrage','gate','code','regles','securite','tests','perf','besoin','doc','pr','revue_pr','retours'),note:'✋ relire la PR'}});vAtelier();}},
   {k:'Départ',t:'Prêt à partir',x:'Le ticket est testé et passe dans « À déployer ». Depuis sa fiche, clique sur « Mettre en prod ».',clic:()=>document.querySelector('[data-kronn-action="bureau-mep"]'),
@@ -82,32 +84,48 @@ const V_STEPS=[
     go(){vEtat(12.7,{cat:'done',status:'Deployed',mep:'faite'});vEtage(0);},sp:vCases(26.6,.3,6.6,6.5)}];
 // ce que la bulle ne doit pas couvrir : le tiroir ouvert, et ce que l'étape nomme
 const vEvite=s=>[s.fiche&&vBoite(document.getElementById('immb-drawer')),...(s.evite?s.evite():[])].filter(Boolean);
-const vCible=s=>s.clic?vBoite(s.clic(),4):s.sp();
+const vTiroir=s=>vTel()&&s.tel||null;
+const vEl=s=>s.clic?s.clic():vTiroir(s)?s.tel.el():null; // l'élément montré ; null : un endroit du plan
+const vCoupe=(a,b)=>{if(!a||!b)return a;const l=Math.max(a.left,b.left), t=Math.max(a.top,b.top);
+  return {left:l,top:t,width:Math.max(0,Math.min(a.left+a.width,b.left+b.width)-l),height:Math.max(0,Math.min(a.top+a.height,b.top+b.height)-t)};};
+const vCible=s=>s.clic?vBoite(vEl(s),4):vTiroir(s)?vCoupe(vBoite(vEl(s),10),vBoite(document.querySelector('#immb-drawer .immb-dbody'))):s.sp();
 
 // ---------- passer d'une étape à l'autre ----------
+// la loupe met l'heure en pause le temps de son médaillon : la fermer relance l'heure tout de suite
+function vLoupe(){LOUPE.queue=[];if(LOUPE.cur)loupeHide();else if(LOUPE.resume){LOUPE.resume=false;if(mode==='pause')setMode('play');}}
+// ce que le visiteur a pu laisser ouvert en se promenant : scène de la galerie, loupe, menu, recherche, fenêtre
+function vRange(){
+  if(SCENE_DEMO)demoEnd();if(HYPER)hyperEnd();if(EDIT)closeEditor();
+  vLoupe(); // sinon elle relancerait l'heure pendant la visite
+  if(HQ.open)hqClose();if(HUD.menu)immB.menu(false);HUD.collapsed=new Set(['map','toi']);
+  if(document.querySelector('.bp-modal'))closeDialog(false);
+  document.getElementById('vz-re')?.remove();
+}
 // La page change d'abord, sous le voile et la bulle d'avant ; dès que la cible ne bouge plus (trois images de suite, 1,2 s au
 // plus), la bulle et le cadre passent à la nouvelle étape d'un seul coup : ni clignotement, ni bloc qui glisse.
 VISITE.show=i=>{
   const s=V_STEPS[i], n=++VISITE.n;VISITE.i=i;
   if(!document.getElementById('vz'))vCadre();
-  document.body.classList.add('vz-att');if(WIN_OPEN)closeDialog(false);
+  document.body.classList.add('vz-att');vRange();
   if(!s.fiche)hudFiche(null);
   immB.close();HUD.seen.clear();s.go();document.getElementById('vz').inert=false; // une fenêtre fermée à l'instant a pu le geler
   hudRender();
   const t0=performance.now();let last='',same=0,vu=null;
   const pose=()=>{
     if(VISITE.n!==n||!vOn())return;
-    const b=s.clic&&s.clic();if(b&&b!==vu){b.scrollIntoView({block:'center'});vu=b;}
+    const b=vEl(s);if(b&&b!==vu){b.scrollIntoView({block:s.clic?'center':'start'});vu=b;}
     const r=vCible(s), k=r?[r.left,r.top,r.width,r.height].map(Math.round).join():'';same=k&&k===last?same+1:0;last=k;
     if(same<3&&performance.now()-t0<1200)return requestAnimationFrame(pose);
-    document.body.classList.toggle('vz-lit',!!s.lit);vDraw();document.body.classList.remove('vz-att');};
+    vDraw();document.body.classList.remove('vz-att');};
   requestAnimationFrame(pose);
 };
 VISITE.next=()=>VISITE.i===V_STEPS.length-1?VISITE.fin():VISITE.show(VISITE.i+1);
 VISITE.fin=()=>{VISITE.i=-1;VISITE.n++;document.body.classList.remove('vz','vz-lit','vz-att','vz-tel');
-  for(const id of ['vz','vz-sp'])document.getElementById(id)?.remove();};
+  for(const id of ['vz','vz-sp','vz-re'])document.getElementById(id)?.remove();
+  setSpeed(1);setMode('play'); // la journée reprend à l'heure de l'étape quittée
+  const b=document.createElement('button');b.type='button';b.id='vz-re';b.textContent='Revoir la visite';document.body.append(b);};
 VISITE.start=()=>{
-  applySkin('darkmode');HUD.collapsed=new Set(['map','toi']);
+  applySkin('darkmode');
   const e=+new URLSearchParams(location.search).get('etape')||1;
   VISITE.show(Math.max(1,Math.min(V_STEPS.length,e))-1);
 };
@@ -129,7 +147,7 @@ function vDraw(){
   const f=(qui&&(mtFace(qui)||portraitUrl(qui)))||portraitUrl(chars.find(c=>c.boss)); // au téléphone : le visage de l'agent dont on parle
   d.innerHTML=`<div class="vz-st">${V_STEPS.map((x,j)=>`<button type="button" data-vz="${j}"${j===i?' aria-current="step"':''}${j>i?' disabled':''} class="${j<i?'ok':''}" aria-label="Étape ${j+1} : ${x.k}" title="${x.k}"></button>`).join('')}`+
     `<button type="button" class="vz-q" data-vz="fin" aria-label="Quitter la visite" title="Quitter la visite">×</button></div>`+
-    `<div class="vz-b">${f?`<img src="${f}" alt="">`:''}<div class="vz-t"><small class="vz-k">Étape ${i+1} sur ${V_STEPS.length} · ${s.k}</small><h2 id="vz-h">${vTypo(s.t)}</h2><p id="vz-x">${vTypo(s.x)}</p></div>`+
+    `<div class="vz-b">${f?`<img src="${f}" alt="">`:''}<div class="vz-t"><small class="vz-k">Étape ${i+1} sur ${V_STEPS.length} · ${s.k}</small><h2 id="vz-h">${vTypo(s.t)}</h2><p id="vz-x">${vTypo((vTiroir(s)||s).x)}</p></div>`+
     `<div class="vz-n">${i?'<button type="button" data-vz="prev">Retour</button>':''}${s.clic?'<span class="vz-w">À toi de cliquer</span>':`<button type="button" class="go" data-vz="next">${s.b||'Continuer'}</button>`}</div></div>`;
   V_POSE=null;vPlace();d.style.visibility='';d.focus({preventScroll:true});
 }
@@ -155,7 +173,9 @@ function vPlace(){
   const k=[r.left,r.top,r.width,r.height,innerWidth,innerHeight].map(Math.round), p=V_POSE;
   if(p&&k.every((v,j)=>Math.abs(v-p[j])<2))return;
   V_POSE=k;c.style.display='block';['left','top','width','height'].forEach((x,j)=>{c.style[x]=k[j]+'px';});
-  const tel=vTel();document.body.classList.toggle('vz-tel',tel);
+  const tel=vTel(), avant=document.body.classList.contains('vz-tel');document.body.classList.toggle('vz-tel',tel);
+  document.body.classList.toggle('vz-lit',!!s.lit&&!tel); // au téléphone, le cadre est dans le tiroir : il passe devant
+  if(tel!==avant&&s.tel)return vDraw(); // téléphone tourné : l'autre texte
   if(tel){d.style.left=d.style.top='';return;}
   const b=vChoix(r,d.offsetWidth,d.offsetHeight,innerWidth,innerHeight,vEvite(s),s.cote);
   d.style.left=b.left+'px';d.style.top=b.top+'px';
@@ -166,6 +186,7 @@ function vPlace(){
 const vStop=e=>{e.preventDefault();e.stopImmediatePropagation();};
 addEventListener('click',e=>{
   const lien=e.target.closest&&e.target.closest('a[href]');
+  if(!vOn()&&e.target.closest?.('#vz-re')){vStop(e);return VISITE.show(0);} // avant hudOutside, qui garderait ce clic pour fermer un panneau
   if(!vOn()){if(lien&&/^https?:\/\/([\w-]+\.)*(github\.com\/papiers-volants|papiers-volants\.|localhost|[\w.-]+\.example\b)/.test(lien.href))e.preventDefault();return;} // adresses inventées de la démo
   if(document.body.classList.contains('vz-att'))return vStop(e);
   if(e.target.closest('#vz'))return;
@@ -190,12 +211,16 @@ kronnModal=function(host,btn){btn.addEventListener('click',()=>{
   if(host.querySelector('.vz-note'))return;
   const n=document.createElement('div');n.className='note vz-note';n.setAttribute('role','status');n.textContent='Dans ton Bureau, ce bouton lance un agent. '+V_NOTE;host.appendChild(n);});};
 // la vraie carte de validation (55-actions.js), réduite à son oui : « Valider le plan », « la PR », « la mise en prod »
-const vGateCard=gateCard;
+const vGateCard=gateCard, vSansEtape=t=>t.replace(/ · étape \S+$/,''); // « étape gate_plan » : un nom interne
 gateCard=function(parent,run,who){
   vGateCard(parent,run,who);
+  const nom=parent.lastElementChild?.querySelector('.gw');if(nom)nom.textContent=vSansEtape(nom.textContent);
   const g=GATES.find(x=>x.run===run.run), row=parent.lastElementChild?.querySelector('.gq');if(!g||!row||!V_BTN[g.gate])return;
   const [oui,...reste]=row.children;reste.forEach(x=>x.remove());
   const b=oui.querySelector('button');b.textContent=V_BTN[g.gate];b.dataset.visite='valider';
   row.nextElementSibling.textContent=V_NOTE;
 };
+// sur le plateau TV, les bulles (« 🎺 », « 🎉 », « 🚀 ») tombent sur le titre de l'écran : la scène se comprend sans elles
+const vBubbleFor=bubbleFor;
+bubbleFor=function(c,st,t,clock){return st.zone==='stage'?null:vBubbleFor(c,st,t,clock);};
 setTimeout(VISITE.start,900); // le temps des portraits

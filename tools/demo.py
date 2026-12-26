@@ -93,12 +93,80 @@ VALIDER, CONTINUER = "[data-visite=valider]", "[data-vz=next]"
 CLICS = [CONTINUER, f'[data-hkt="{TICKET}"]', VALIDER, CONTINUER, VALIDER, '[data-kronn-action="bureau-mep"]', VALIDER, CONTINUER]
 ETAT = """(()=>{const v=document.getElementById('vz'),c=document.getElementById('vz-sp');if(!v||!c||VISITE.i<0)return JSON.stringify({i:VISITE.i,fini:!v&&!c});
  const s=V_STEPS[VISITE.i],b=vBoite(v),r=vCible(s);if(!r||document.body.classList.contains('vz-att'))return JSON.stringify({i:VISITE.i,att:true});
- return JSON.stringify({i:VISITE.i,titre:v.querySelector('h2').textContent,cache:Math.round(vSur(b,r)/(r.width*r.height)*100),
+ // la cible se voit : au centre et près des quatre coins, rien d'autre n'est posé dessus
+ const e=vEl(s)||document.getElementById('cv'),q=s.clic?vBoite(e):r,pts=[[.5,.5],[.1,.1],[.9,.1],[.1,.9],[.9,.9]].map(([x,y])=>document.elementFromPoint(q.left+q.width*x,q.top+q.height*y)),dessus=pts.filter(p=>!e.contains(p)).map(p=>p?p.id||p.className||p.tagName:'dehors');
+ return JSON.stringify({i:VISITE.i,dessus,jargon:(document.body.innerText.match(/gate_\\w+/g)||[]),texte:v.querySelector('p').textContent,titre:v.querySelector('h2').textContent,cache:Math.round(vSur(b,r)/(r.width*r.height)*100),
   evite:!vTel()&&vEvite(s).some(e=>vSur(b,e)>0),loin:!vTel()&&Math.max(r.left-b.left-b.width,b.left-r.left-r.width,r.top-b.top-b.height,b.top-r.top-r.height)>400,dehors:b.left<0||b.top<0||b.left+b.width>innerWidth||b.top+b.height>innerHeight});})()"""
 # les images de la 1re seconde après un changement d'étape : la bulle change une fois, d'un coup, et le voile reste
 BOUGE = """new Promise(ok=>{const L=[],t0=performance.now(),f=()=>{const v=document.getElementById('vz'),c=document.getElementById('vz-sp');
  L.push(v&&c&&getComputedStyle(c).display!=='none'?[VISITE.i,v.style.left,v.style.top,v.querySelector('h2')?.textContent].join('|').replace(/^\\d+\\|/,''):'-');
  if(performance.now()-t0<1000)requestAnimationFrame(f);else ok(JSON.stringify(L.filter((x,i)=>x!==L[i-1])));};f();})"""
+
+
+def promenade(nom, ev, clic, ok, shot):
+    """La page rendue au visiteur : l'heure avance, chaque étage, la galerie des scènes et les fenêtres s'ouvrent au clic."""
+    def attend(x, s=3):
+        fin = time.time() + s
+        while not (v := ev(x)) and time.time() < fin:
+            time.sleep(0.04)
+        return v
+
+    erreurs = lambda: json.loads(ev("JSON.stringify(__e.splice(0))"))  # noqa: E731
+    loupe = lambda: ev("!!LOUPE.cur") and clic("#loupefly .lx")  # noqa: E731 ; le médaillon passe devant tout : on le ferme
+    t0 = ev("T")
+    ok(ev("mode") == "play" and attend(f"T>{t0}"), "promenade : l'heure repart")
+    ok(ev(LIBRE), "« Revoir la visite » est là, posé sur aucun autre bouton")
+    shot("promenade")
+    vus = 0
+    for f in ev("floorsOn()"):
+        loupe()
+        ok(clic("[data-open=etages]") and attend("HUD.panel==='etages'") and clic(f'[data-hef="{f}"]')
+           and attend(f"FLOOR==={f}&&!HUD.panel"), f"étage {f} : on y monte par la carte")
+        attend("!PX.trans")
+        n = ev("galleryScenes().length")
+        for i in range(n if nom == "bureau" else 1):  # toutes les scènes sur un écran, la première de chaque étage sur les autres
+            joue = clic("[data-open=menu]") and clic("[data-menu=scenes]") and clic(f'[data-scp="{i}"]') and attend("!!SCENE_DEMO")
+            s = ev("SCENE_DEMO&&SCENE_DEMO.n")
+            ev("HYPER&&hyperEnd()")
+            time.sleep(0.25)
+            fini = clic("#demoban button") and attend("!SCENE_DEMO&&(mode==='play'||LOUPE.resume)")
+            loupe()
+            err = erreurs()
+            vus += bool(joue and fini and not err)
+            if not (joue and fini and not err):
+                ok(False, f"étage {f}, scène {i + 1} « {s} » : jouée {bool(joue)}, refermée {bool(fini)}, erreurs {err[:2]}")
+    ok(vus, f"galerie : {vus} scènes jouées puis refermées")
+    ok(clic("[data-open=etages]") and clic('[data-hef="0"]') and attend("FLOOR===0"), "retour au RDC")
+    for k in ("fil", "kanban", "equipe", "temps", "live", "recherche", "recap"):
+        q = {"live": "[data-act=live]", "recherche": "#hb-top [data-act=search]"}.get(k, f"[data-open={k}]")
+        ouvre = clic("[data-open=menu]") and clic("[data-menu=recap]") if k == "recap" else clic(q)
+        la = "HQ.open" if k == "recherche" else f"HUD.panel==='{k}'"
+        vu = ouvre and attend(la)
+        ev("hqClose()") if k == "recherche" else clic(q if k == "temps" else "#immb-panel .immb-x")  # « temps » n'a pas de ×
+        ok(vu and attend(f"!({la})"), f"fenêtre « {k} » : s'ouvre et se ferme")
+    for k in ("options", "aide"):
+        ok(clic("[data-open=menu]") and clic(f"[data-menu={k}]") and attend(f"!!document.querySelector('.hb-{'opts' if k == 'options' else 'aide'}')")
+           and clic("[data-menu=reprendre]") and attend("!HUD.menu"), f"menu : « {k} »")
+    ok(clic("[data-open=kanban]") and clic("[data-hkt]") and attend("!!document.querySelector('.bp-modal')") and clic(".bp-modal .bp-x")
+       and attend("!document.querySelector('.bp-modal')"), "la fiche d'un ticket s'ouvre depuis le Kanban et se ferme")
+    ev("HUD.panel&&hudClose()")
+    qui = ev("chars.filter(c=>c.person||c.present&&!c.guest).map(c=>c.key)")
+    ko = [c for c in qui if not ev(f"(()=>{{hudFiche({json.dumps(c)});return document.getElementById('side').innerText.length>40}})()")]
+    ok(qui and not ko, f"{len(qui)} fiches de l'équipe {ko or ''}")
+    ev("hudFiche(null)")
+    err = erreurs()
+    ok(not err, f"promenade : aucune erreur JavaScript {err[:3]}")
+    # une scène en cours et un panneau ouvert : la visite repart quand même de zéro
+    ev("demoStart(galleryScenes()[0]);immB.open('temps')")
+    if nom == "tel":  # le panneau couvre le bouton
+        ev("hudClose()")
+    ok(clic("#vz-re"), "« Revoir la visite » se clique")
+
+
+# le bouton se voit en entier et n'en couvre aucun autre
+LIBRE = """(()=>{const b=document.getElementById('vz-re');if(!b)return false;const r=vBoite(b);
+ return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))&&r.left>=0&&r.top>=0&&r.left+r.width<=innerWidth&&r.top+r.height<=innerHeight
+  &&![...document.querySelectorAll('.hb,.hb-w')].some(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden'&&vSur(vBoite(e),r)>0);})()"""
 
 
 def parcours(nom, port, page=OUT, shots_dir=None):
@@ -123,7 +191,7 @@ def parcours(nom, port, page=OUT, shots_dir=None):
             return {**e, "attendu": i}
 
         def clic(q):
-            r = ev(f"(()=>{{const e=document.querySelector({json.dumps(q)});if(!e)return null;const r=e.getBoundingClientRect(),"
+            r = ev(f"(()=>{{const e=document.querySelector({json.dumps(q)});if(!e)return null;if(VISITE.i<0)e.scrollIntoView({{block:'nearest'}});const r=e.getBoundingClientRect(),"
                    "x=r.left+r.width/2,y=r.top+r.height/2;return [x,y,e.contains(document.elementFromPoint(x,y))]})()")
             if not r or not r[2]:
                 return False
@@ -134,6 +202,11 @@ def parcours(nom, port, page=OUT, shots_dir=None):
         def touche(k):
             for t in ("rawKeyDown", "keyUp"):
                 call("Input.dispatchKeyEvent", type=t, key=k, code=k, windowsVirtualKeyCode={"Enter": 13, "Escape": 27, "ArrowLeft": 37}[k])
+
+        def shot(n):
+            if shots_dir:
+                time.sleep(0.6)
+                Path(shots_dir, f"{nom}-{n}.png").write_bytes(base64.b64decode(call("Page.captureScreenshot", format="png")["data"]))
 
         call("Page.enable")
         call("Page.addScriptToEvaluateOnNewDocument", source="window.__e=[];addEventListener('error',e=>__e.push(e.message));"
@@ -147,9 +220,11 @@ def parcours(nom, port, page=OUT, shots_dir=None):
                 ok(False, f"arrêt : erreurs JavaScript {json.loads(ev('JSON.stringify(__e)'))[:3]}")
                 return out
             ok(e.get("cache") == 0 and not e.get("evite") and not e.get("loin") and not e.get("dehors"), f"étape {i + 1} : bulle dans l'écran, à côté de sa cible {e}")
-            if shots_dir:
-                time.sleep(0.6)
-                Path(shots_dir, f"{nom}-{i + 1}.png").write_bytes(base64.b64decode(call("Page.captureScreenshot", format="png")["data"]))
+            ok(not e["dessus"], f"étape {i + 1} : la cible est visible {e['dessus'] or ''}")
+            ok(not e["jargon"], f"étape {i + 1} : aucun nom interne à l'écran {e['jargon'] or ''}")
+            if i == 3:
+                ok(("droite" in e["texte"]) == (nom != "tel"), "étape 4 : « À droite » seulement quand le tiroir est à droite")
+            shot(i + 1)
             if i == 1:  # une autre carte, le fond : rien ne s'ouvre
                 autre = ev(f"""(()=>{{const e=[...document.querySelectorAll('[data-hkt]:not([data-hkt="{TICKET}"])')].find(e=>{{const r=e.getBoundingClientRect();
                   return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}});if(e)e.dataset.autre=1;return !!e;}})()""")
@@ -161,9 +236,9 @@ def parcours(nom, port, page=OUT, shots_dir=None):
                 vus = [x for x in json.loads(ev(BOUGE, True))]
                 ok("-" not in vus and len(vus) <= 2, f"étape {i + 1} vers {i + 2} : un seul changement, voile toujours là ({len(vus)}) {vus if len(vus) > 2 else ''}")
         ok(etat(-1).get("fini"), "« Me promener » rend la page")
-        touche("Escape")
-        ev("VISITE.show(0)")
-        etat(0)
+        promenade(nom, ev, clic, ok, shot)
+        e = etat(0)
+        ok(e.get("i") == 0 and "titre" in e and ev("mode==='pause'&&!SCENE_DEMO&&!HUD.panel&&!document.getElementById('vz-re')"), "la visite repart de l'étape 1, heure arrêtée")
         touche("Enter")
         ok(etat(1).get("i") == 1, "Entrée avance")
         touche("Enter")
@@ -171,7 +246,7 @@ def parcours(nom, port, page=OUT, shots_dir=None):
         touche("ArrowLeft")
         ok(etat(1).get("i") == 1, "← revient")
         touche("Escape")
-        ok(etat(-1).get("fini"), "Échap quitte")
+        ok(etat(-1).get("fini") and ev("mode==='play'&&!!document.getElementById('vz-re')"), "Échap quitte : l'heure repart, « Revoir la visite » revient")
         err = json.loads(ev("JSON.stringify(__e)"))
         ok(not err, f"aucune erreur JavaScript {err[:3]}")
     return out

@@ -1,5 +1,5 @@
 {
- "_doc": "Équipe de la démo publique : personnages originaux. Rémi (son avatar au saxophone) et Romuald (son avatar) sont de vraies personnes, prénom seul : ne publier qu'avec leur accord.",
+ "_doc": "Équipe de la démo publique : personnages originaux. Rémi (son avatar au saxophone) et Romuald (son avatar) sont de vraies personnes, prénom seul, d'accord toutes les deux pour y figurer (26 décembre 2026).",
  "people": [
   {"key": "p_remi", "name": "Rémi", "role": "Chef de bureau", "person": "Rémi", "github": "remi-pv", "boss_sprite": "boss_sax"},
   {"key": "p_maud", "name": "Maud", "role": "Cheffe produit", "person": "Maud Perrin", "roleKind": "po", "jira_id": "dm:0101", "standup": "Parle des ventes"},
