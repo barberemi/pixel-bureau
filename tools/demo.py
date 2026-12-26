@@ -123,6 +123,14 @@ def promenade(nom, ev, clic1, ok, shot):
             time.sleep(0.05)
         return fait
 
+    def suite(*pas):
+        """Un enchaînement (clic, effet attendu…), repris du début si la loupe a pris un clic : elle ferme aussi le panneau."""
+        for _ in range(3):
+            if all(clic(x[1:], 3) if x[0] == ">" else attend(x, 4) for x in pas):
+                return True
+            ev("LOUPE.cur&&loupeHide();HUD.panel&&hudClose();HUD.menu&&hudMenuSet(false)")
+        return False
+
     t0 = ev("T")
     ok(ev("mode") == "play" and attend(f"T>{t0}"), "promenade : l'heure repart")
     ok(ev(LIBRE), "« Revoir la visite » est là, posé sur aucun autre bouton")
@@ -130,34 +138,36 @@ def promenade(nom, ev, clic1, ok, shot):
     vus = 0
     for f in ev("floorsOn()"):
         loupe()
-        ok(clic("[data-open=etages]") and attend("HUD.panel==='etages'") and clic(f'[data-hef="{f}"]')
-           and attend(f"FLOOR==={f}&&!HUD.panel"), f"étage {f} : on y monte par la carte")
+        ok(suite(">[data-open=etages]", "HUD.panel==='etages'", f'>[data-hef="{f}"]', f"FLOOR==={f}&&!HUD.panel"), f"étage {f} : on y monte par la carte")
         attend("!PX.trans")
         n = ev("galleryScenes().length")
         for i in range(n if nom == "bureau" else 1):  # toutes les scènes sur un écran, la première de chaque étage sur les autres
-            joue = clic("[data-open=menu]") and clic("[data-menu=scenes]") and clic(f'[data-scp="{i}"]') and attend("!!SCENE_DEMO")
+            joue = suite(">[data-open=menu]", ">[data-menu=scenes]", f'>[data-scp="{i}"]', "!!SCENE_DEMO")
             s = ev("SCENE_DEMO&&SCENE_DEMO.n")
             ev("HYPER&&hyperEnd()")
             time.sleep(0.25)
-            fini = clic("#demoban button") and attend("!SCENE_DEMO&&(mode==='play'||LOUPE.resume)")
+            # recliqué si besoin : une rame du métro qui passe derrière « Revenir » prend son clic (88-parallaxe.js) ; et une
+            # scène courte peut finir d'elle-même avant le clic
+            rendu = "!SCENE_DEMO&&(mode==='play'||LOUPE.resume)"
+            fini = suite(">#demoban button", rendu) or attend(rendu, 1)
+            etat = "" if fini else ev(BLOQUE)
             loupe()
             err = erreurs()
             vus += bool(joue and fini and not err)
             if not (joue and fini and not err):
-                ok(False, f"étage {f}, scène {i + 1} « {s} » : jouée {bool(joue)}, refermée {bool(fini)}, erreurs {err[:2]}")
+                ok(False, f"étage {f}, scène {i + 1} « {s} » : jouée {bool(joue)}, refermée {bool(fini)}, erreurs {err[:2]} {etat}")
     ok(vus, f"galerie : {vus} scènes jouées puis refermées")
-    ok(clic("[data-open=etages]") and clic('[data-hef="0"]') and attend("FLOOR===0"), "retour au RDC")
+    ok(suite(">[data-open=etages]", '>[data-hef="0"]', "FLOOR===0"), "retour au RDC")
     for k in ("fil", "kanban", "equipe", "temps", "live", "recherche", "recap"):
         q = {"live": "[data-act=live]", "recherche": "#hb-top [data-act=search]"}.get(k, f"[data-open={k}]")
-        ouvre = clic("[data-open=menu]") and clic("[data-menu=recap]") if k == "recap" else clic(q)
         la = "HQ.open" if k == "recherche" else f"HUD.panel==='{k}'"
-        vu = ouvre and attend(la)
+        vu = suite(">[data-open=menu]", ">[data-menu=recap]", la) if k == "recap" else suite(">" + q, la)
         ev("hqClose()") if k == "recherche" else clic(q if k == "temps" else "#immb-panel .immb-x")  # « temps » n'a pas de ×
         ok(vu and attend(f"!({la})"), f"fenêtre « {k} » : s'ouvre et se ferme")
     for k in ("options", "aide"):
-        ok(clic("[data-open=menu]") and clic(f"[data-menu={k}]") and attend(f"!!document.querySelector('.hb-{'opts' if k == 'options' else 'aide'}')")
+        ok(suite(">[data-open=menu]", f">[data-menu={k}]", f"!!document.querySelector('.hb-{'opts' if k == 'options' else 'aide'}')")
            and clic("[data-menu=reprendre]") and attend("!HUD.menu"), f"menu : « {k} »")
-    ok(clic("[data-open=kanban]") and clic("[data-hkt]") and attend("!!document.querySelector('.bp-modal')") and clic(".bp-modal .bp-x")
+    ok(suite(">[data-open=kanban]", ">[data-hkt]", "!!document.querySelector('.bp-modal')") and clic(".bp-modal .bp-x")
        and attend("!document.querySelector('.bp-modal')"), "la fiche d'un ticket s'ouvre depuis le Kanban et se ferme")
     ev("HUD.panel&&hudClose()")
     qui = ev("chars.filter(c=>c.person||c.present&&!c.guest).map(c=>c.key)")
@@ -171,6 +181,11 @@ def promenade(nom, ev, clic1, ok, shot):
     if nom == "tel":  # le panneau couvre le bouton
         ev("hudClose()")
     ok(clic("#vz-re"), "« Revoir la visite » se clique")
+
+
+# pourquoi une scène ne se referme pas : l'heure, la loupe, et ce qui est posé sur son ×
+BLOQUE = """(()=>{const b=document.querySelector('#demoban button'),r=b&&b.getBoundingClientRect(),d=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+ return JSON.stringify({mode,scene:SCENE_DEMO&&SCENE_DEMO.n,loupe:!!LOUPE.cur,reprise:LOUPE.resume,panneau:HUD.panel,menu:HUD.menu,hyper:!!HYPER,croix:r&&[r.left,r.top,r.width],dessus:d&&d.outerHTML.slice(0,160)});})()"""
 
 
 # le bouton se voit en entier et n'en couvre aucun autre
@@ -205,9 +220,10 @@ def parcours(nom, port, page=OUT, shots_dir=None):
                    "x=r.left+r.width/2,y=r.top+r.height/2;return [x,y,e.contains(document.elementFromPoint(x,y))]})()")
             if not r or not r[2]:
                 return False
+            ev(f"__clic={{q:{json.dumps(q)},recu:false}}")
             for t in ("mousePressed", "mouseReleased"):
                 call("Input.dispatchMouseEvent", type=t, x=r[0], y=r[1], button="left", clickCount=1)
-            return True
+            return ev("__clic.recu")  # quelque chose a pu se poser sur la cible, ou la redessiner, depuis la mesure
 
         def touche(k):
             for t in ("rawKeyDown", "keyUp"):
@@ -219,7 +235,8 @@ def parcours(nom, port, page=OUT, shots_dir=None):
                 Path(shots_dir, f"{nom}-{n}.png").write_bytes(base64.b64decode(call("Page.captureScreenshot", format="png")["data"]))
 
         call("Page.enable")
-        call("Page.addScriptToEvaluateOnNewDocument", source="window.__e=[];addEventListener('error',e=>__e.push(e.message));"
+        call("Page.addScriptToEvaluateOnNewDocument", source="window.__clic=null;addEventListener('click',e=>{if(__clic&&e.target.closest&&e.target.closest(__clic.q))__clic.recu=true},true);"
+             "window.__e=[];addEventListener('error',e=>__e.push(e.message));"
              "addEventListener('unhandledrejection',e=>__e.push(String(e.reason)));const _c=console.error;console.error=(...a)=>{__e.push(a.join(' '));_c(...a)}")
         call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=nom == "tel")
         call("Page.navigate", url="file://" + os.path.abspath(page))
@@ -248,7 +265,7 @@ def parcours(nom, port, page=OUT, shots_dir=None):
         ok(etat(-1).get("fini"), "« Me promener » rend la page")
         promenade(nom, ev, clic, ok, shot)
         e = etat(0)
-        ok(e.get("i") == 0 and "titre" in e and ev("mode==='pause'&&!SCENE_DEMO&&!HUD.panel&&!document.getElementById('vz-re')"), "la visite repart de l'étape 1, heure arrêtée")
+        ok(e.get("i") == 0 and "titre" in e and ev("mode==='pause'&&!SCENE_DEMO&&!HUD.panel&&!document.getElementById('vz-re')"), f"la visite repart de l'étape 1, heure arrêtée {'' if 'titre' in e else e} {ev(BLOQUE)}")
         touche("Enter")
         ok(etat(1).get("i") == 1, "Entrée avance")
         touche("Enter")

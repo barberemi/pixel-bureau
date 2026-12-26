@@ -1,11 +1,27 @@
-# Bureau de poche : l'appli du téléphone (poche/) publiée sur GitHub Pages à chaque push sur main qui la touche.
-# Elle ne contient que du code et les têtes des personnages : sujet ntfy et secret restent sur le téléphone (appairage).
-name: Bureau de poche
+# Le site GitHub Pages du dépôt : l'appli du téléphone (poche/) sous /poche/ et la démo guidée (tools/demo.py) sous /demo/.
+# Un seul workflow pour les deux : chaque publication remplace tout le site, deux workflows s'effaceraient l'un l'autre.
+# L'appli ne contient que du code et les têtes des personnages : sujet ntfy et secret restent sur le téléphone (appairage).
+name: Site (Bureau de poche et démo)
 
 on:
   push:
     branches: [main]
-    paths: ["poche/**", ".github/workflows/poche.yml"]
+    # tout ce que tools/demo.py lit doit être ici, sinon la démo en ligne vieillit sans rien dire (tests/test_demo.py)
+    paths:
+      - "poche/**"
+      - ".github/workflows/poche.yml"
+      - "demo/**"
+      - "page/**"
+      - "sprites/**"
+      - "layouts/**"
+      - "team/**"
+      - "data/**"
+      - "workflows/templates/**"
+      - "tests/fixtures/bureau.config.json"
+      - "tools/demo.py"
+      - "tools/assemble.py"
+      - "tools/compact.py"
+      - "VERSION"
   workflow_dispatch:
 
 permissions:
@@ -25,8 +41,12 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Dossier du site (l'appli sous /poche/)
-        run: mkdir -p site && cp -r poche site/poche
+      - name: Dossier du site (l'appli sous /poche/, la démo sous /demo/)
+        run: |
+          mkdir -p site/demo
+          cp -r poche site/poche
+          python3 tools/demo.py
+          cp dist/demo.html site/demo/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,6 +1,6 @@
 """La démo publique guidée (python3 -m unittest tests/test_demo.py) : tools/demo.py n'embarque ni l'ancienne équipe ni les
 personnages de films, et la visite n'entre jamais dans la page d'une installation."""
-import json, os, re, sys, unittest
+import json, os, re, subprocess, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -8,6 +8,21 @@ import assemble, demo  # noqa: E402
 
 NOMS = ("Michael Scott Levinson Philbin Gabe Kelly Kapoor Pam Beesly Andy Karen Filippelli Holly Flax Halpert Dwight Jim Stanley Phyllis Oscar "
         "Angela Kevin Creed Meredith Toby Erin Ryan Nellie Mose Nate Bernard Scranton Palpatine Gandalf Yoda Ackbar Poudlard Nazgûl Balrog").split()
+
+# les fichiers du dépôt ouverts par l'assemblage de la démo, et les modules de tools/ qu'il importe
+LUS = """
+import json, os, sys
+root, lus = sys.argv[1], set()
+def note(ev, a):
+    if ev == "open" and isinstance(a[0], (str, os.PathLike)):
+        lus.add(os.path.relpath(os.path.realpath(a[0]), os.path.realpath(root)))
+sys.addaudithook(note)
+sys.path.insert(0, os.path.join(root, "tools"))
+import demo
+demo.build()
+lus |= {os.path.relpath(os.path.realpath(m.__file__), os.path.realpath(root)) for m in list(sys.modules.values()) if getattr(m, "__file__", None)}
+print(json.dumps(sorted(f for f in lus if not f.startswith("..") and "__pycache__" not in f and ".venv" not in f)))
+"""
 
 
 class DemoTest(unittest.TestCase):
@@ -47,6 +62,24 @@ class DemoTest(unittest.TestCase):
         got = demo.recettes(cfg).keys() | assemble.sprites(cfg).keys()
         qui = assemble.roster(cfg) + assemble.guests(cfg) + assemble.merged(cfg)["agents"]
         self.assertEqual([c["key"] for c in qui if (c.get("sprite") or c["key"]) not in got], [])
+
+    def test_the_site_is_published_again_when_a_source_of_the_demo_changes(self):
+        yml = (assemble.Path(ROOT) / ".github" / "workflows" / "poche.yml").read_text()
+        paths = re.findall(r'^      - "([^"]+)"$', yml, re.M)
+        # dans un autre Python : un audit hook ne s'enlève pas
+        lus = json.loads(subprocess.run([sys.executable, "-c", LUS, ROOT], capture_output=True, text=True, check=True).stdout)
+        self.assertIn("demo/visite.js", lus)
+        self.assertIn("tools/assemble.py", lus)
+        oublis = [f for f in lus if not any(f.startswith(p[:-2]) if p.endswith("/**") else f == p for p in paths)]
+        self.assertEqual(oublis, [], "à ajouter aux paths de .github/workflows/poche.yml")
+
+    def test_the_demo_and_the_phone_app_share_the_site_not_their_storage(self):
+        """Même domaine, donc même localStorage : l'appli y garde son secret sous « poche. », la page écrit sous « bureau: »."""
+        cles = re.findall(r"localStorage\.\w+\(\s*(.{0,8})", self.html)
+        self.assertTrue(cles)
+        self.assertEqual([c for c in cles if not c.startswith("'bureau:")], [])
+        self.assertNotRegex(self.html, r"localStorage\.clear|localStorage\[")
+        self.assertIn("localStorage.getItem('poche.'", (assemble.Path(ROOT) / "poche" / "app.js").read_text())
 
 
 if __name__ == "__main__":
