@@ -1,0 +1,50 @@
+/* Visite guidée de la démo publique (tools/demo.py) : la bulle accrochée à ce qu'elle montre ; au téléphone, un dialogue en bas (.vz-tel) */
+#vz{position:fixed;z-index:60;width:360px;color:#151826;background:#f3efe0;border:4px solid #000;box-shadow:inset 0 0 0 2px #59607f,6px 6px 0 #000;font:16px/1.45 Inter,system-ui,sans-serif;outline:none}
+#vz h2{font:400 15px/1.4 'BureauPixel',var(--font-mono);margin:0 0 6px;color:#151826;letter-spacing:0;text-transform:none}
+#vz p{margin:0;max-width:70ch}
+#vz button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:6px 16px;border:3px solid #000;background:#252a48;color:#f3efe0;cursor:pointer;box-shadow:3px 3px 0 #000}
+#vz button.go{background:#57cc6b;color:#000}
+#vz button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+.vz-st{display:flex;gap:4px;align-items:center;padding:8px 10px;background:#0b2a4a;border-bottom:4px solid #000}
+#vz .vz-st button{flex:1;min-width:0;min-height:28px;padding:0;box-shadow:none;border-width:2px}
+#vz .vz-st [aria-current]{background:#ffd166}
+#vz .vz-st .ok{background:#24543a}
+#vz .vz-st :disabled{opacity:.55;cursor:default}
+#vz .vz-st .vz-q{flex:0 0 36px;font-size:16px}
+.vz-b{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px 18px}
+.vz-b img{display:none}
+.vz-t{min-width:0}
+.vz-k{display:block;font-size:13px;color:#565a75;margin:0 0 4px}
+.vz-n{display:flex;gap:18px;align-items:center}
+.vz-w{color:#8a4b00;font-weight:700}
+/* le cadre jaune, et le voile qui laisse voir ce qu'il entoure */
+#vz-sp{position:fixed;z-index:50;pointer-events:none;border:4px solid #ffd166;box-shadow:0 0 0 3px #000,0 0 0 9999px rgba(8,10,20,.42)}
+#vz-sp.bat{animation:vzbat .5s steps(4) 2}
+@keyframes vzbat{50%{border-color:#fff;outline:8px solid #ffd166}}
+.vz-lit #immb-drawer{z-index:52}
+/* la page pendant la visite : ni notifications, ni animations de panneaux */
+body.vz .hb-hot,body.vz #hb-hot,body.vz .hb-w.feed,body.vz .demo-ban,body.vz #hb-top .rec{display:none!important}
+body.vz #immb-drawer,body.vz #immb-panel,body.vz .bp-modal,body.vz .bp-backdrop{transition:none!important;animation:none!important}
+@media(min-width:901px){body.vz .kbv.side{max-height:calc(100vh - 430px)}}
+/* la visite quittée : la reprendre au début */
+#vz-re{position:fixed;z-index:20;left:16px;bottom:16px;min-height:44px;padding:6px 16px;font:600 15px Inter,system-ui,sans-serif;color:#000;background:#ffd166;border:3px solid #000;box-shadow:3px 3px 0 #000;cursor:pointer}
+#vz-re:focus-visible{outline:3px solid #fff;outline-offset:2px}
+body.tv #vz-re{display:none}
+@media(max-width:600px){#vz-re{left:8px;bottom:136px}body:has(#vz-re) .hb-col.r{bottom:192px} /* au-dessus de la barre de l'heure, les notifications par-dessus */
+  body.immb-p #vz-re,body.immb-d #vz-re{display:none}}
+/* téléphone */
+.vz-tel #vz{left:16px;right:16px;bottom:16px;width:auto;color:#f3efe0;background:#1b1f36;font-size:15px}
+.vz-tel #vz h2,.vz-tel .vz-w{color:#ffd166}
+.vz-tel .vz-k{color:#b9bfda}
+.vz-tel .vz-b{flex-flow:row wrap;align-items:center;gap:10px;padding:12px}
+.vz-tel .vz-b img{display:block;width:48px;height:55px;object-fit:contain;image-rendering:pixelated;background:#252a48;border:3px solid #000;flex:none}
+.vz-tel .vz-t{flex:1 1 70%}
+.vz-tel .vz-n{width:100%;gap:10px}
+.vz-tel .vz-n .go{flex:1}
+body.vz-tel.immb #immb-drawer{bottom:290px}
+.vz-tel #immb-panel{top:70px;transform:translateX(-50%);height:calc(100vh - 310px)}
+body.vz-tel.immb:not(.tv) .cv-wrap{bottom:200px}
+body.vz-tel.immb:not(.tv) .cv-wrap>#cv{width:min(100vw,calc((100vh - 270px) * var(--plan-ratio,2)))!important;margin-top:60px}
+body.vz-tel .bp-modal{bottom:200px!important}
+body.vz-tel .bp-wide{max-height:calc(100vh - 270px)!important}
+@media(prefers-reduced-motion:reduce){#vz-sp.bat{animation:none;border-color:#fff}}

@@ -1,0 +1,40 @@
+{
+ "_doc": "Équipe de la démo publique : personnages originaux. Rémi (son avatar au saxophone) et Romuald (son avatar) sont de vraies personnes, prénom seul, d'accord toutes les deux pour y figurer (26 décembre 2026).",
+ "people": [
+  {"key": "p_remi", "name": "Rémi", "role": "Chef de bureau", "person": "Rémi", "github": "remi-pv", "boss_sprite": "boss_sax"},
+  {"key": "p_maud", "name": "Maud", "role": "Cheffe produit", "person": "Maud Perrin", "roleKind": "po", "jira_id": "dm:0101", "standup": "Parle des ventes"},
+  {"key": "p_idris", "name": "Idris", "role": "Développeur", "person": "Idris Benali", "github": "idrisbenali-pv"},
+  {"key": "p_loan", "name": "Loan", "role": "Développeur", "person": "Loan Kervella", "apprentice": true, "github": "loankervella-pv"},
+  {
+   "key": "p_timeo",
+   "name": "Timéo",
+   "role": "Product manager",
+   "person": "Timéo Costa",
+   "apprentice": true,
+   "jira_id": "dm:0102",
+   "standup": ["Toujours en cours d'apprentissage", "Fait des trucs avec Maud", "Apprend le métier", "Note les mots inconnus du daily pour les demander après"]
+  },
+  {"key": "p_nour", "name": "Nour", "role": "Facilitatrice", "person": "Nour Haddad", "roleKind": "sm", "jira_id": "dm:0103"},
+  {"key": "p_salome", "name": "Salomé", "role": "Développeuse", "person": "Salomé Ricard", "github": "salomericard-pv"},
+  {"key": "p_bastien", "name": "Bastien", "role": "Développeur", "person": "Bastien Leroy", "github": "bastienleroy-pv"},
+  {"key": "p_ines", "name": "Inès", "role": "Testeuse", "person": "Inès Marchetti", "roleKind": "qa", "jira_id": "dm:0104"},
+  {"key": "p_romuald", "name": "Romuald", "role": "Tech Lead", "person": "Romuald", "roleKind": "lead", "github": "romuald-pv"}
+ ],
+ "guests": [
+  {"key": "g_facteur", "name": "Le facteur", "sprite": "facteur", "role": "Facteur", "on": "mail"},
+  {"key": "g_marchand", "name": "Le marchand de sable", "sprite": "marchand", "role": "Mémoire du soir", "on": "memoire"},
+  {"key": "g_menage", "name": "L'agent d'entretien", "role": "Ménage du soir", "on": "cleaning"},
+  {"key": "g_octave", "name": "Octave", "role": "Directeur financier, de passage", "stay": [20, 40]},
+  {
+   "key": "g_lison",
+   "name": "Lison",
+   "role": "Comptable, la tournée de café",
+   "on": "coffee",
+   "at": "16:00",
+   "jitter": 10,
+   "shout": "☕ Un café pour ma meilleure équipe du jour !",
+   "feed": "{name} apporte le café à sa meilleure équipe de la journée"
+  },
+  {"key": "g_fanfare", "name": "Zélie", "role": "Cheffe de fanfare", "on": "prod", "shout": "🎺"}
+ ]
+}
