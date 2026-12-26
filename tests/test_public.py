@@ -1,6 +1,6 @@
 """Dépôt public, KT-63 (python3 -m unittest tests/test_public.py) : rien de l'équipe d'origine dans l'arbre (son nom,
 ses adresses), et les fichiers attendus d'un dépôt public sont là. Les noms réels vivent dans les packs d'équipe privés."""
-import os, subprocess, unittest
+import os, re, subprocess, unittest
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +29,17 @@ class PublicTreeTest(unittest.TestCase):
         sec = Path(os.path.join(ROOT, "SECURITY.md")).read_text()
         self.assertIn("security/advisories/new", sec)  # signalement privé, jamais une issue publique
 
+
+    def test_readme_and_guide_lead_everywhere(self):
+        """Le README mène à la démo et au guide ; le guide liste chaque page de fonctionnalité ; aucun lien relatif mort."""
+        readme, guide = (Path(ROOT, f).read_text(encoding="utf-8") for f in ("README.md", "guide/README.md"))
+        self.assertIn("https://barberemi.github.io/pixel-bureau/demo/", readme[:900])
+        self.assertIn("\"guide/README.md\"", readme)
+        pages = sorted(p.name for p in Path(ROOT, "guide", "fonctionnalites").glob("*.md"))
+        self.assertEqual([p for p in pages if f"(fonctionnalites/{p}" not in guide], [])
+        morts = [(d, x) for d, t in ((".", readme), ("guide", guide)) for x in re.findall(r"(?:\]\(|(?:src|href)=\")([^)#\s\"]+)", t)
+                 if "://" not in x and not x.startswith("..") and not os.path.exists(os.path.join(ROOT, d, x))]
+        self.assertEqual(morts, [])
 
     def test_license_and_credits(self):
         """KT-29 : AGPL 3.0 à la racine ; chaque fichier LPC embarqué (sprites/lpc_used.json) a son calque dans
