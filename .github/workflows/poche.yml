@@ -11,6 +11,7 @@ on:
       - "poche/**"
       - ".github/workflows/poche.yml"
       - "demo/**"
+      - "guide/img/readme/partage.png"
       - "page/**"
       - "sprites/**"
       - "layouts/**"
@@ -41,12 +42,14 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Dossier du site (l'appli sous /poche/, la démo sous /demo/)
+      - name: Dossier du site (l'appli sous /poche/, la démo sous /demo/, la racine y mène)
         run: |
           mkdir -p site/demo
           cp -r poche site/poche
           python3 tools/demo.py
           cp dist/demo.html site/demo/index.html
+          cp demo/accueil.html site/index.html
+          cp guide/img/readme/partage.png site/partage.png
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
