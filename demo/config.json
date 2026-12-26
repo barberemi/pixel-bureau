@@ -1,0 +1,74 @@
+{
+ "_doc": "Configuration de la démo publique guidée (tools/demo.py) : équipe fictive, ids inventés, aucune connexion. Pas celle des tests (tests/fixtures/bureau.config.json).",
+ "owner": "p_remi",
+ "team": "demo/equipe",
+ "common_guests": false,
+ "gitfut": false,
+ "kronn": {"api": "http://127.0.0.1:3140/api", "ui": "http://localhost:5173/", "project_id": "a4aec343-45c6-5acf-baa8-061e06fb4c23"},
+ "page_id": "9f44a73d-261a-5bee-8df1-fbca3b43402b",
+ "workflows": {
+  "office": "1cf55dcb-eb7d-5834-a973-641c7442b112",
+  "live": "6a5b5e80-7d43-5ddb-92c5-a8b10459fde0",
+  "team": "a3f7f21c-4dec-5aff-bc8b-e6cca36d4d19",
+  "payroll": "6f3d76f4-da5c-5902-8047-fd0d00d0114c",
+  "support_poll": "5e990002-0000-4000-8000-000000000062"
+ },
+ "actions": {
+  "avatar": "3c3c8b06-6253-51d6-a475-49cc0a6368d3",
+  "gate": "d2a337a7-0353-5487-8be2-9560c9ddc65a",
+  "relaunch": "2333bb6f-63cb-589d-8056-fd18810b80f4",
+  "ask": "bf2eba71-bcd0-51f7-8710-1a8594ca0cbf",
+  "layout": "c1d95990-12ee-5572-a7c8-4eb9b68a42f3",
+  "agent": "b7e2f0c4-91d3-5a6e-8c21-3f0d6a9e4b57",
+  "rebase": "4d5e6f70-1a2b-5c3d-8e4f-5a6b7c8d9e0f",
+  "fix_pr": "5e6f7081-2b3c-5d4e-9f50-6b7c8d9e0f1a"
+ },
+ "jira": {
+  "config_id": "81ee2591-ff21-5f4c-b66f-30e8e78003f0",
+  "site": "https://papiers-volants.atlassian.net",
+  "project": "DM",
+  "board": 1,
+  "points_fields": ["customfield_10016", "customfield_10102"],
+  "sprint_field": "customfield_10020",
+  "done_status": "Deployed",
+  "statuses": {"À faire": "todo", "En cours": "doing", "Reopen": "doing", "To Review": "review", "To Test": "test", "To Deploy": "deploy", "Deployed": "done"},
+  "flow": {"triage_from": "Proposed", "test": "To Test", "validated": "To Deploy", "reopened": "Reopen"}
+ },
+ "github": {
+  "repo": "papiers-volants/site-web",
+  "staging_workflow": "deploy-staging.yml",
+  "prod_workflow": "deploy-production.yml",
+  "login": "remi-pv",
+  "deploys": [{"repo": "papiers-volants/intranet", "prod_workflow": "deploy-production.yml"}]
+ },
+ "rhythm": {"timezone": "Europe/Paris", "location": [48.857, 2.352], "daily": "09:40", "daily_minutes": 15, "office_hours": [8, 20], "mep_freeze": [], "weekend": ["Sat", "Sun"]},
+ "mep_workflow": "f8d2a0f8",
+ "agents": [
+  {"key": "sonar", "metier": "revue", "name": "Sonar", "role": "Revue des PR", "wf": ["0c20b83e", "64c2cfe7", "26d24a40", "7a1c0003"]},
+  {"key": "vigie", "name": "Vigie", "role": "Veille techno", "wf": ["9d26248e"]},
+  {"key": "chrono", "name": "Chrono", "role": "Performance du site", "wf": ["181cf6e5"]},
+  {"key": "passerelle", "name": "Passerelle", "role": "Migration de l'API", "wf": ["ea46f49f"]},
+  {"key": "gazette", "name": "Gazette", "role": "Récap journalier", "wf": ["8cda79ef"]},
+  {"key": "pinceau", "name": "Pinceau", "role": "Modernisation CSS", "wf": ["9e7a2507"]},
+  {"key": "brique", "name": "Brique", "role": "Migration des composants", "wf": ["e709e91c", "c349e6c2"]},
+  {"key": "sirene", "name": "Sirène", "role": "Erreurs prod CDN", "wf": ["b442a801", "0a134a23", "4f8ff764"]},
+  {"key": "boussole", "name": "Boussole", "role": "Surveillance des stats", "wf": ["ad46c862"]},
+  {"key": "filet", "name": "Filet", "role": "Couverture des tests", "wf": ["d97ad4c9"]},
+  {"key": "mutine", "name": "Mutine", "role": "Tests de mutation", "wf": ["0576503b", "3f6fb338"]},
+  {"key": "marteau", "metier": "impl", "name": "Marteau", "role": "Implémentation", "wf": ["a61eba94", "6084b06f", "44ba8f84", "7a1c0001"]},
+  {"key": "secours", "metier": "support", "name": "Secours", "role": "Support", "holo": "alerte", "wf": ["5e990001"]},
+  {"key": "rustine", "name": "Rustine", "metier": "retours", "role": "Retours de PR", "icon": "🛠", "wf": ["7a1c0004", "5e6f7081"]},
+  {"key": "fusee", "name": "Fusée", "role": "Mise en prod", "icon": "🚀", "wf": ["7a1c0002"]},
+  {"key": "ruban", "name": "Ruban", "role": "Remettre une PR à jour", "icon": "🔄", "sprite": "vigie", "wf": ["4d5e6f70"]}
+ ],
+ "ui": {},
+ "launch": {
+  "impl": "7a1c0001-0000-5000-8000-000000000001",
+  "mep": "7a1c0002-0000-5000-8000-000000000002",
+  "review": "7a1c0003-0000-5000-8000-000000000003",
+  "fix": "7a1c0004-0000-5000-8000-000000000004"
+ },
+ "models": {"support": "5e990001-0000-4000-8000-000000000062"},
+ "support": {"name": "Support client", "team": "00000000-0000-4000-8000-00000000dm62", "channel": "19:support-client@thread.tacv2"},
+ "scenes": {"balrog": false}
+}

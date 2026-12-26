@@ -10,4 +10,5 @@ PY=python3
 [ -x .venv/bin/python ] && PY=.venv/bin/python
 "$PY" tools/smoke.py "$@"
 "$PY" tools/smoke.py --empty "$@"   # installation neuve : équipe neuve, plan type, sans démo
+"$PY" tools/demo.py "$@"   # la démo publique guidée ; --chrome : la visite jouée au clic, sur trois tailles d'écran
 case " $* " in *" --chrome "*) "$PY" tools/visual.py ;; esac   # régression visuelle (KT-57) : stricte sur la plateforme des références

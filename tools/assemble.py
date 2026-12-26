@@ -92,9 +92,9 @@ def _nl(s):
     return s if s.endswith("\n") else s + "\n"
 
 
-def page_parts(cfg=None):
+def page_parts(cfg=None, visite=None):
     """(css, js, polices) : le CSS compacté (polices comprises), le JS compacté, et les octets des polices en base64.
-    cfg : pour les thèmes du pack d'équipe (défaut : ceux de page/src seulement)."""
+    cfg : pour les thèmes du pack d'équipe (défaut : ceux de page/src seulement). visite : voir build()."""
     # styles.css, pixel.css (habillage commun) puis les thèmes, qui l'emportent à spécificité égale ;
     # @@font:chemin@@ = police intégrée en base64 (la sandbox des pages n'accepte que font-src data:), chemin relatif
     # au dépôt, ou au pack pour un thème du pack
@@ -126,16 +126,23 @@ def page_parts(cfg=None):
     files = [os.path.join(SRC, f) for f in ["styles.css", *HUD_FILES, "pixel.css"]] + list(theme_paths(cfg).values())
     css = "".join(theme_css(f) for f in files)
     css = strip_css(css)  # KT-28 : sans commentaires ni indentation (tools/compact.py), les sources gardent les leurs
-    js = alias_js(strip_js("".join(_nl(Path(os.path.join(SRC, f)).read_text()) for f in JS_FILES)))
+    srcs = {f: _nl(Path(os.path.join(SRC, f)).read_text()) for f in JS_FILES}
+    if visite:  # avant le démarrage (90-boot.js) : la visite remplace des fonctions que hudInit accroche
+        css += _nl(strip_css(visite["css"]))
+        srcs["90-boot.js"] = _nl(visite["js"]) + srcs["90-boot.js"]
+    js = strip_js("".join(srcs.values()))
+    js = alias_js(visite["textes"](js) if visite else js)
     return css, js, fonts[0]
 
 
-def page_html(cfg=None, fill=None):
+def page_html(cfg=None, fill=None, visite=None):
     """Squelette + CSS + JS concaténés. fill(texte) : remplit les marqueurs de données (__SPRITES__...) du corps de la
     page (tout ce qui suit la feuille de style : HTML, blocs d'action, script), jamais du CSS ; sans fill, les marqueurs
     restent. cfg : pour les thèmes du pack d'équipe (défaut : ceux de page/src seulement)."""
     html = Path(p("page", "office_template.html")).read_text()
-    css, js, _ = page_parts(cfg)
+    if visite:
+        html = visite["textes"](html)
+    css, js, _ = page_parts(cfg, visite)
     for mark in ("/*__STYLES__*/", "/*__SCRIPTS__*/"):
         assert html.count(mark + "\n") == 1, mark
     # le marqueur occupe sa propre ligne ; chaque fichier source se termine par un saut de ligne
@@ -940,9 +947,10 @@ def demo_snap():
     return to_second(tight(Path(p("data", "office_snapshot.json")).read_text()))
 
 
-def build(demo=True, cfg=None):
+def build(demo=True, cfg=None, visite=None):
     """Page complète. demo : instantanés de démo embarqués (aperçu local, tests) ; la page publiée n'en a pas.
-    cfg : config d'installation (défaut : bureau.config.json)."""
+    cfg : config d'installation (défaut : bureau.config.json). visite : la démo publique guidée (tools/demo.py seulement),
+    {css, js, textes: fonction qui retouche le JS et le squelette, vals: {marqueur de données: valeur}}."""
     cfg = merged(config() if cfg is None else cfg)  # réglages d'équipe du pack sous la config (#32)
     ids = action_ids(cfg)
     acts = {k: ids.get(k) or "" for k, _ in ACTIONS.values()}
@@ -955,6 +963,7 @@ def build(demo=True, cfg=None):
             "__DEMO__": "true" if demo else "false", "__VERSION__": version(),
             "__SNAP__": demo_snap() if demo else "null",
             "__TEAM__": to_second(tight(demo_team(cfg))) if demo else "null"}
+    vals.update((visite or {}).get("vals") or {})
 
     def fill(body):
         # bouton sans workflow configuré : sa carte kronn-action disparaît (la page masque le bouton) ; les marqueurs
@@ -967,7 +976,7 @@ def build(demo=True, cfg=None):
         vals["__ACTION_BINDS__"] = js_json(action_binds(body))
         # une seule passe sur le squelette : un marqueur écrit dans une donnée déjà posée (un nom « __CONFIG__ ») reste tel quel
         return DATA_MARKS.sub(lambda m: vals[m.group(0)], body)
-    return page_html(cfg, fill)
+    return page_html(cfg, fill, visite)
 
 
 DATA_MARKS = re.compile(r"__(SPRITES|LAYERS|DECOR|MUSIC|CAST|ROSTER|LAYOUT|OWNER|CONFIG|ACTIONS|ACTION_BINDS|DEMO|VERSION|SNAP|TEAM)__")
