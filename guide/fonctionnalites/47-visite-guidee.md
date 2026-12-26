@@ -2,6 +2,8 @@
 
 Une démo à montrer à quelqu'un qui n'a pas le Bureau : la vraie page, une équipe fictive, et un seul ticket, DM-7305, suivi du Kanban à la prod. Elle est à part : ta page n'en contient rien.
 
+**[Essayer la démo en ligne](https://barberemi.github.io/pixel-bureau/demo/)** : rien à installer, sur ordinateur ou sur téléphone.
+
 ![Étape 3 : l'agent a écrit son plan, le visiteur le valide](../img/visite-plan.png)
 
 ## Les huit étapes
@@ -29,6 +31,8 @@ Une fois la visite quittée (à la fin, par × ou par **Échap**), l'heure repre
 python3 tools/demo.py                    # dist/demo.html, à ouvrir dans un navigateur ; ne publie rien
 .venv/bin/python tools/demo.py --chrome  # et joue la visite puis la promenade (étages, scènes, fenêtres) au clic, sur trois tailles d'écran
 ```
+
+La version en ligne est sur GitHub Pages, à côté du [Bureau de poche](42-bureau-de-poche.md) : `.github/workflows/poche.yml` l'assemble et la republie à chaque merge sur `main` qui change la démo, la page ou ce qu'elles lisent.
 
 `?etape=5` au bout de l'adresse démarre à la cinquième étape. Dans la démo, les boutons qui lanceraient un agent le disent, et rien ne part.
 

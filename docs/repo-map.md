@@ -85,7 +85,7 @@ Sources : [src: file: guide/developpement.md:5] [src: file: .gitignore:2].
 | Fichier | Généré par |
 |---|---|
 | `dist/office.html` (et tout `dist/`) | `tools/assemble.py` [src: file: tools/assemble.py:317] ; `tools/shots.py` y écrit aussi ses variantes `office-*.html` [src: file: tools/shots.py:184] ; `tools/plan.py preview` y écrit `dist/plan.png` [src: file: guide/developpement.md:99] |
-| `dist/demo.html` | `tools/demo.py`, depuis `demo/` (config, pack d'équipe, `textes.json`, `visite.js`, `visite.css`) : la démo publique guidée, jamais dans la page d'une installation [src: file: tools/demo.py:1] |
+| `dist/demo.html` | `tools/demo.py`, depuis `demo/` (config, pack d'équipe, `textes.json`, `visite.js`, `visite.css`) : la démo publique guidée, jamais dans la page d'une installation ; publiée sous `/demo/` du site GitHub Pages par `.github/workflows/poche.yml`, avec `poche/` [src: file: tools/demo.py:1] |
 | `sprites/layers.json`, `sprites/lpc_used.json` | `sprites/build_layers.py` [src: file: sprites/build_layers.py:132] |
 | `CREDITS.md` | `sprites/credits.py` (fichiers LPC de `lpc_used.json` croisés avec le `CREDITS.csv` du générateur) [src: file: sprites/credits.py:1] |
 | `sprites/common.json`, `teams/<équipe>/sprites.json`, `sprites/sprites.json` (local), `sprites/cast_preview.png` (local) | `sprites/build_sprites.py` [src: file: sprites/build_sprites.py:193] [src: file: sprites/build_sprites.py:196] |
