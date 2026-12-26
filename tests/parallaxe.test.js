@@ -108,6 +108,16 @@ test("l'ascenseur : ~0,8 s pour un étage, les étages traversés dans l'ordre ;
   assert.ok(again.dur < 1800, String(again.dur));
 });
 
+test("un bouton posé sur le plan garde son clic quand une rame passe derrière ; le plan rend le sien à la rame", () => {
+  const {p, J} = page();
+  p.run(`cv.getBoundingClientRect = () => ({left: 0, top: 0, right: cv.width, bottom: cv.height, width: cv.width, height: cv.height});
+    M.hits.cv = [[0, 0, 200, 50]];
+    var clic = (target, x) => PX._.trainHit({target, clientX: x, clientY: 20});`);
+  assert.equal(J('clic(cv, 100)'), true, 'sur la rame');
+  assert.equal(J('clic(cv, 300)'), false, 'à côté de la rame');
+  assert.equal(J('clic(document.createElement("button"), 100)'), false, '« ✕ Revenir » devant la rame');
+});
+
 test("↑ ↓ ne prennent pas la main au digicode, au menu pause, dans une saisie, avec une touche de modification", () => {
   const {p, J} = page();
   const key = (o = '') => `({key: 'ArrowUp', defaultPrevented: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false${o}})`;
