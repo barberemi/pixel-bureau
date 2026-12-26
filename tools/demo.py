@@ -103,16 +103,26 @@ BOUGE = """new Promise(ok=>{const L=[],t0=performance.now(),f=()=>{const v=docum
  if(performance.now()-t0<1000)requestAnimationFrame(f);else ok(JSON.stringify(L.filter((x,i)=>x!==L[i-1])));};f();})"""
 
 
-def promenade(nom, ev, clic, ok, shot):
+def promenade(nom, ev, clic1, ok, shot):
     """La page rendue au visiteur : l'heure avance, chaque étage, la galerie des scènes et les fenêtres s'ouvrent au clic."""
-    def attend(x, s=3):
+    def attend(x, s=8):
         fin = time.time() + s
         while not (v := ev(x)) and time.time() < fin:
             time.sleep(0.04)
         return v
 
     erreurs = lambda: json.loads(ev("JSON.stringify(__e.splice(0))"))  # noqa: E731
-    loupe = lambda: ev("!!LOUPE.cur") and clic("#loupefly .lx")  # noqa: E731 ; le médaillon passe devant tout : on le ferme
+    # le médaillon passe devant tout ; son × fermerait aussi le panneau ouvert (hudOutside) : on le ferme sans clic
+    loupe = lambda: ev("LOUPE.cur&&loupeHide()")  # noqa: E731
+
+    def clic(q, s=8):
+        """Le clic attend que sa cible soit dégagée : la loupe s'ouvre quand elle veut, l'hyperespace couvre tout un instant."""
+        fin = time.time() + s
+        while not (fait := clic1(q)) and time.time() < fin:
+            loupe()
+            time.sleep(0.05)
+        return fait
+
     t0 = ev("T")
     ok(ev("mode") == "play" and attend(f"T>{t0}"), "promenade : l'heure repart")
     ok(ev(LIBRE), "« Revoir la visite » est là, posé sur aucun autre bouton")
