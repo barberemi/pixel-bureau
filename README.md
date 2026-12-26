@@ -10,7 +10,8 @@ Le Bureau est une page Live pour [Kronn](https://github.com/DocRoms/Kronn), faç
 
 [![Un ticket choisi au Kanban, le plan de l'agent validé d'un clic, puis les agents qui codent](guide/img/demo.gif)](https://barberemi.github.io/pixel-bureau/demo/)
 
-<p align="center"><em>Clique pour essayer, sur ordinateur ou téléphone, sans rien installer : une équipe fictive, un ticket, huit étapes jusqu'à la prod.</em></p>
+<p align="center"><em>Clique pour essayer, sur ordinateur ou téléphone, sans rien installer : une équipe fictive, un ticket, huit étapes jusqu'à la prod.</em><br>
+  <a href="https://barberemi.github.io/pixel-bureau/video.mp4"><strong>▶ Voir la vidéo (58 s)</strong></a></p>
 
 <p align="center">
   <a href="guide/fonctionnalites/01-plan.md"><img src="guide/img/readme/vois.png" width="270" alt="Vois qui fait quoi, collègues et agents, en un coup d'œil"></a>

@@ -50,6 +50,8 @@ jobs:
           cp dist/demo.html site/demo/index.html
           cp demo/accueil.html site/index.html
           cp guide/img/readme/partage.png site/partage.png
+          # la vidéo vit dans une release, pas dans le dépôt (16 Mo) ; servie d'ici, elle se lit dans le navigateur
+          curl -fsSL --retry 3 -o site/video.mp4 https://github.com/barberemi/pixel-bureau/releases/download/video-1/le-bureau.mp4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
