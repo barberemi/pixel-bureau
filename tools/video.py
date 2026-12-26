@@ -2,8 +2,9 @@
 
     .venv/bin/python tools/video.py                        # filme et monte (Chrome, ffmpeg, Pillow)
     .venv/bin/python tools/video.py --out essai.mp4
+    .venv/bin/python tools/video.py --musique              # avec la musique
     .venv/bin/python tools/video.py --voix Thomas          # avec la musique et les textes lus par une voix du Mac (say -v '?')
-    .venv/bin/python tools/video.py --voix Thomas --film dist/video.mp4 --out sonore.mp4   # sonorise un film déjà monté
+    .venv/bin/python tools/video.py --musique --film dist/video.mp4 --out sonore.mp4   # sonorise un film déjà monté
 
 Chrome joue la visite en double définition, sans sa bulle et au ralenti (RALENTI) : il ne rend que 5 images par seconde. La caméra, le curseur et les textes s'ajoutent au montage, à la vitesse normale. Tout se règle dans PLANS.
 """
@@ -229,8 +230,8 @@ def dit(texte):
     return re.sub(r"\bprod\b", "production", texte.replace("IA", "I.A."))
 
 
-def sonoriser(film, out, voix):
-    """Chaque texte est lu quand il apparaît ; la musique baisse sous la voix."""
+def sonoriser(film, out, voix=None):
+    """La musique, et avec une voix chaque texte lu quand il apparaît : la musique baisse alors dessous."""
     dits, clics, t = [], [], 0
     for n, (duree, _, textes) in enumerate(PLANS):
         dits += [(t + s + 0.15, x) for s, x in textes]
@@ -242,7 +243,7 @@ def sonoriser(film, out, voix):
     with tempfile.TemporaryDirectory() as d:
         musique(os.path.join(d, "m.wav"), total, clics)
         entrees, filtres = [], []
-        for n, (s, x) in enumerate(dits):
+        for n, (s, x) in enumerate(dits if voix else []):
             f = os.path.join(d, f"{n}.aiff")
             subprocess.run(["say", "-v", voix, "-o", f, dit(x)], check=True)
             long = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True, check=True).stdout)
@@ -251,9 +252,12 @@ def sonoriser(film, out, voix):
                 sys.exit(f"vidéo : « {x} » dure {long:.1f} s, trop long avant le texte suivant")
             entrees += ["-i", f]
             filtres.append(f"[{n + 2}:a]aresample=44100,adelay={int(s * 1000)}:all=1[v{n}]")
-        filtres.append("".join(f"[v{n}]" for n in range(len(dits))) + f"amix={len(dits)}:normalize=0,apad=whole_dur={total},asplit[v][cle]")
-        filtres.append("[1:a]aresample=44100,volume=0.5[m];[m][cle]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=500[b]")
-        filtres.append("[v]volume=1.6[w];[w][b]amix=2:normalize=0,loudnorm=I=-16:TP=-1.5,aresample=48000[a]")
+        if voix:
+            filtres.append("".join(f"[v{n}]" for n in range(len(dits))) + f"amix={len(dits)}:normalize=0,apad=whole_dur={total},asplit[v][cle]")
+            filtres.append("[1:a]aresample=44100,volume=0.5[m];[m][cle]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=500[b]")
+            filtres.append("[v]volume=1.6[w];[w][b]amix=2:normalize=0,loudnorm=I=-16:TP=-1.5,aresample=48000[a]")
+        else:
+            filtres.append("[1:a]loudnorm=I=-20:TP=-2,aresample=48000[a]")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", film, "-i", os.path.join(d, "m.wav"), *entrees, "-filter_complex", ";".join(filtres),
                         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", str(total), "-movflags", "+faststart", out], check=True)
 
@@ -261,12 +265,14 @@ def sonoriser(film, out, voix):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--musique", action="store_true", help="ajoute la musique")
     ap.add_argument("--voix", help="une voix de say (macOS) : ajoute la musique et la lecture des textes")
-    ap.add_argument("--film", help="avec --voix : un film déjà monté, à sonoriser sans le refaire")
+    ap.add_argument("--film", help="avec --musique ou --voix : un film déjà monté, à sonoriser sans le refaire")
     a = ap.parse_args(argv)
+    son = a.musique or a.voix
     if a.film:
-        if not a.voix or os.path.realpath(a.film) == os.path.realpath(a.out):
-            ap.error("--film demande --voix et un --out différent")
+        if not son or os.path.realpath(a.film) == os.path.realpath(a.out):
+            ap.error("--film demande --musique ou --voix, et un --out différent")
         sonoriser(a.film, a.out, a.voix)
         print(f"{a.out} : {os.path.getsize(a.out) / 1e6:.1f} Mo")
         return
@@ -274,9 +280,9 @@ def main(argv=None):
     Path(demo.OUT).write_text(demo.build())
     with tempfile.TemporaryDirectory() as d:
         plans, textes = filmer(d)
-        muet = os.path.join(d, "muet.mp4") if a.voix else a.out
+        muet = os.path.join(d, "muet.mp4") if son else a.out
         s = monter(plans, textes, muet)
-        if a.voix:
+        if son:
             sonoriser(muet, a.out, a.voix)
         n = sum(len(p["images"]) for p in plans)
     print(f"{a.out} : {s:.0f} s, {n} images filmées, {os.path.getsize(a.out) / 1e6:.1f} Mo")
