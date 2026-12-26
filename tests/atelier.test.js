@@ -717,6 +717,15 @@ test("ce que fait l'agent : sa bulle dit sa dernière action et le compteur, jau
 const inks = (p, code) => JSON.parse(p.run(`(() => { const out = [], ft = ctx.fillText; ctx.fillText = function (t, ...r) { out.push([String(t), ctx.fillStyle]); return ft.call(this, t, ...r); };
   try { ${code} } finally { ctx.fillText = ft; } return JSON.stringify(out); })()`));
 const REL = '#8e9a90';
+
+test('barrière : elle dit ce qui attend, ton plan ou la PR', () => {
+  const p = load();fresh(p);
+  const pill = gate => { const r = room('g', {poste: 'gate', gate, states: {gate: 'wait'}});
+    p.run(`GATES = []; ATELIER = {rooms: [${JSON.stringify(r)}], queue: []}; FLOOR = 1; atDiff(1000);`);
+    return inks(p, 'atRoom(atRooms()[0], 0, 1000, .016);').map(x => x[0]).filter(t => /^✋/.test(t)); };
+  assert.deepEqual(pill('gate_plan'), ['✋ Ton plan']);
+  assert.deepEqual(pill('gate_pr'), ['✋ La PR']);
+});
 // un relevé de midi : b est arrivé à 8 h et sorti à 9 h 20 ; a, arrivé à 9 h, est au code (lot 2/3, tour 1/3) ; ses jetons
 // par ses étapes : 10 k pour la première (9 h - 9 h 30), 20 k pour celle qui tourne depuis 9 h 30
 function f8(p, more = '') {

@@ -69,6 +69,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `0
 ### Corrigé
 
 - **Une scène lancée pendant la loupe ne fige plus l'heure** : la loupe met le rejeu en pause le temps de son médaillon ; une scène jouée à ce moment-là rendait cette pause à la fin, et l'heure ne repartait plus.
+- **La barrière de l'atelier dit ce qui attend** : quand la chaîne s'arrête sur la PR à relire, la pastille du bureau écrit « ✋ La PR » ; elle écrivait « ✋ Ton plan » dans tous les cas.
 - **Tableau des départs en thème clair** : dans la fiche d'un projet, les versions de STG et DEV étaient écrites en foncé sur leur étiquette noire (Newsroom) ; elles sont de nouveau en clair.
 - **Fermer une fiche ne montre plus toute l'équipe** : le panneau de droite garde la fiche affichée le temps de sortir de l'écran, au lieu de passer un instant sur la liste de l'équipe.
 - **Bureau de poche, les messages se voient** : « envoyé », « à remplir » et « pas envoyé » s'affichaient derrière la fiche de l'agent, un bouton semblait donc ne rien faire. Ils passent devant, et un envoi raté dit pourquoi (signature, refus de ntfy, réseau).

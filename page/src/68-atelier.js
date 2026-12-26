@@ -676,7 +676,7 @@ function atRoom(r,i,now,dt){
   AT_DESKS.forEach((p,idx)=>{
     const sp=atSpot(g,p.k), s=atState(r,p), back=sp.side==='B', f=sp.side==='L'?1:-1, feet=sp.feet;
     if(p.gate){const y=g.gateY;R(ctx,g.lx-4,y-4,4,10,'#8a8478');R(ctx,g.lx+H,y-4,4,10,'#8a8478');for(let k=0;k<4;k++)R(ctx,g.lx-4+k*(H+8)/4,y-2,(H+8)/4,5,k%2?'#1c1c1c':'#f2c230');
-      late.push(()=>{const t=r&&r.gate?'✋ Ton plan':'✋', f=`bold 12px ${FONT_UI}`;ctx.font=f; // dans le U, contre la barrière, sous le nom du bureau
+      late.push(()=>{const t=r&&r.gate?(r.gate==='gate_pr'?'✋ La PR':'✋ Ton plan'):'✋', f=`bold 12px ${FONT_UI}`;ctx.font=f; // dans le U, contre la barrière, sous le nom du bureau
         atPill(t,g.inX0+(ctx.measureText(t).width+10)/2,y+3,r&&r.gate?WAIT_BG:'#e9dcb8',r&&r.gate?WAIT_INK:'#6a5a30',f);});return;}
     const dx=back?sp.x:sp.x+f*26, desk=(on,col)=>back?atDesk(sp.x,AT_DESK1,on,col):atDeskSide(dx,feet,on,col,f), labelY=feet-50;
     const col={run:ST_FONCE.info,bloq:ST_FONCE.err,err:ST_FONCE.err,ok:ST_FONCE.ok,avis:ST_FONCE.warn,skip:'#d8d2c4',rep:'#4f7a64'}[s]||'#f4efe4';
