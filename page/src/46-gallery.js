@@ -102,6 +102,7 @@ function demoTime(t){
 }
 function demoStart(x){
   if(SCENE_DEMO)demoEnd();
+  LOUPE.queue=[];if(LOUPE.cur||LOUPE.resume)loupeHide(); // sa pause n'est pas celle du visiteur : retenue ici, l'heure ne repartirait plus après la scène
   const saved={T,mode,SPEED,TEAM,KIOSQUE,SUPPORT:typeof SUPPORT!=='undefined'?SUPPORT:null,ATELIER,RETOURS,REDACTION}; // ATELIER : 68-atelier.js ; RETOURS : 68-retours.js ; REDACTION : 68-redaction.js
   const t0=demoTime(T); if(t0!==T){T=t0;needTeleport=true;}
   const s=T+4e3;
