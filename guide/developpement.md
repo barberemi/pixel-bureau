@@ -75,7 +75,7 @@ git config gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers   # pour git
 
 Réglages du dépôt seulement (pas `--global`) : les agents qui commitent dans ce dépôt (Claude Code, Kronn) signent avec la même clé, par l'agent SSH. Vérifier : `git log --show-signature -1` en local, « Verified » sur GitHub. Les commits de `main` sont des squash faits par GitHub, qui les signe lui-même.
 
-La CI GitHub Actions (`.github/workflows/tests.yml`) relance `sh tools/test.sh --chrome` sur chaque PR et chaque push sur `main`, avec Node 20 et Python 3.9. Chrome se choisit par `BUREAU_CHROME` (sinon le premier trouvé : macOS, puis `google-chrome`, `chromium`) et reçoit les options de `BUREAU_CHROME_ARGS` (CI : `--no-sandbox`).
+La CI GitHub Actions (`.github/workflows/tests.yml`) relance `sh tools/test.sh --chrome` sur chaque PR et chaque push sur `main`, en deux jobs parallèles (`--partie=code` et `--partie=page`) que réunit le contrôle « tests », avec Node 20 et Python 3.9. Chrome se choisit par `BUREAU_CHROME` (sinon le premier trouvé : macOS, puis `google-chrome`, `chromium`) et reçoit les options de `BUREAU_CHROME_ARGS` (CI : `--no-sandbox`).
 
 - On édite `page/src/*` et `page/office_template.html`, jamais `dist/`. Pas d'`import` ni de ressource externe : la sandbox des pages n'accepte que du inline (images en `data:`). Plus de limite de 1 Mo depuis Kronn main après le tag 0.15.1 (garde-fou de 24 Mio), mais une page plus légère se recharge plus vite.
 - Un nouveau fichier `page/src/NN-nom.js` est pris à sa place dans l'ordre.

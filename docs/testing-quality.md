@@ -4,7 +4,7 @@
 
 ## Build checks
 
-CI GitHub Actions (`.github/workflows/tests.yml`) : `sh tools/test.sh --chrome` sur chaque PR et chaque push sur `main` (KT-37), plus la règle du guide sur les PR. Pas de linter, de formateur ni de typecheck configurés (aucun `package.json`, `pyproject.toml`, `setup.cfg`, `.pre-commit-config.yaml`). Point d'entrée unique : `sh tools/test.sh` [src: file: tools/test.sh:1].
+CI GitHub Actions (`.github/workflows/tests.yml`) : `sh tools/test.sh --chrome` sur chaque PR et chaque push sur `main` (KT-37), en deux jobs parallèles (`--partie=code` et `--partie=page`) réunis par le contrôle « tests », plus la règle du guide sur les PR. Pas de linter, de formateur ni de typecheck configurés (aucun `package.json`, `pyproject.toml`, `setup.cfg`, `.pre-commit-config.yaml`). Point d'entrée unique : `sh tools/test.sh` [src: file: tools/test.sh:1].
 
 | Contrôle | Commande | Ce qu'il vérifie |
 |---|---|---|
