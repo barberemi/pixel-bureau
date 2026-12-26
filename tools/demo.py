@@ -75,16 +75,30 @@ def recettes(cfg):
     return {k: v for k, v in assemble.recipes(cfg).items() if k in mine or k not in old}
 
 
+SITE = "https://barberemi.github.io/pixel-bureau/"
+TITRE, RESUME = "Le Bureau : la démo", "Tes agents IA travaillent. Tu vois tout. Tu décides. Une équipe fictive, un ticket, huit étapes jusqu'à la prod."
+
+
+def partage(html):
+    """Ce que montre un lien partagé (Slack, Teams, réseaux) : titre, résumé et image, dans le <head>."""
+    tags = [f'<meta name="description" content="{RESUME}">', '<meta name="twitter:card" content="summary_large_image">']
+    tags += [f'<meta property="og:{k}" content="{v}">' for k, v in (
+        ("type", "website"), ("locale", "fr_FR"), ("title", TITRE), ("description", RESUME), ("url", SITE + "demo/"), ("image", SITE + "partage.png"),
+        ("image:width", 1280), ("image:height", 640), ("image:alt", "Le Bureau en pixel art : le bureau du boss et les agents à leur poste"))]
+    tete, reste = html.split("</title>", 1)
+    return f"{tete[:tete.rindex('<title>')]}<title>{TITRE}</title>\n" + "\n".join(tags) + reste
+
+
 def build():
     cfg = config()
     plan = json.loads(Path(assemble.p(assemble.layout_path(cfg))).read_text())
     plan["objects"].pop("oeil", None)  # ni tour de l'Œil ni messager
     tight = assemble.tight
-    return assemble.build(demo=True, cfg=cfg, visite={
+    return partage(assemble.build(demo=True, cfg=cfg, visite={
         "css": lit("visite.css"), "js": lit("visite.js"), "textes": textes,
         "vals": {"__TEAM__": assemble.to_second(tight(equipe())), "__SNAP__": assemble.to_second(tight(bureau())),
                  "__CAST__": tight(recettes(cfg)), "__LAYOUT__": tight(plan),
-                 "__SPRITES__": tight({k: v for k, v in assemble.sprites(cfg).items() if k not in SPRITES_OFF})}})
+                 "__SPRITES__": tight({k: v for k, v in assemble.sprites(cfg).items() if k not in SPRITES_OFF})}}))
 
 
 # ---------- la visite jouée dans Chrome ----------

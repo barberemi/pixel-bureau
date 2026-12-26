@@ -73,6 +73,20 @@ class DemoTest(unittest.TestCase):
         oublis = [f for f in lus if not any(f.startswith(p[:-2]) if p.endswith("/**") else f == p for p in paths)]
         self.assertEqual(oublis, [], "à ajouter aux paths de .github/workflows/poche.yml")
 
+    def test_a_shared_link_shows_a_picture_and_the_root_leads_to_the_demo(self):
+        tete = self.html[:self.html.index("<style")]
+        og = dict(re.findall(r'<meta property="og:([\w:]+)" content="([^"]+)">', tete))
+        self.assertEqual((og["url"], og["image"]), (demo.SITE + "demo/", demo.SITE + "partage.png"))
+        self.assertIn(f"<title>{og['title']}</title>", tete)
+        png = (assemble.Path(ROOT) / "guide" / "img" / "readme" / "partage.png").read_bytes()
+        self.assertEqual([int.from_bytes(png[i:i + 4], "big") for i in (16, 20)], [int(og["image:width"]), int(og["image:height"])])
+        self.assertLess(len(png), 1_000_000, "GitHub refuse une image d'aperçu de plus de 1 Mo")
+        self.assertIn('content="0; url=demo/"', (assemble.Path(ROOT) / "demo" / "accueil.html").read_text())
+        yml = (assemble.Path(ROOT) / ".github" / "workflows" / "poche.yml").read_text()
+        for cp in ("demo/accueil.html site/index.html", "guide/img/readme/partage.png site/partage.png"):
+            self.assertIn(f"cp {cp}\n", yml)
+        self.assertNotIn("og:image", assemble.build(cfg=demo.config()), "les balises de partage restent dans la démo publique")
+
     def test_the_demo_and_the_phone_app_share_the_site_not_their_storage(self):
         """Même domaine, donc même localStorage : l'appli y garde son secret sous « poche. », la page écrit sous « bureau: »."""
         cles = re.findall(r"localStorage\.\w+\(\s*(.{0,8})", self.html)
