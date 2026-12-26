@@ -85,6 +85,8 @@ class DemoTest(unittest.TestCase):
         yml = (assemble.Path(ROOT) / ".github" / "workflows" / "poche.yml").read_text()
         for cp in ("demo/accueil.html site/index.html", "guide/img/readme/partage.png site/partage.png"):
             self.assertIn(f"cp {cp}\n", yml)
+        self.assertRegex(yml, r"-o site/video\.mp4 https://github\.com/barberemi/pixel-bureau/releases/download/video-\d+/le-bureau\.mp4\n")
+        self.assertIn(f'href="{demo.SITE}video.mp4"', (assemble.Path(ROOT) / "README.md").read_text())
         self.assertNotIn("og:image", assemble.build(cfg=demo.config()), "les balises de partage restent dans la démo publique")
 
     def test_the_demo_and_the_phone_app_share_the_site_not_their_storage(self):
