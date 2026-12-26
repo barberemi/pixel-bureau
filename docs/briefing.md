@@ -17,7 +17,7 @@ En production pour l'équipe du mainteneur (son pack d'équipe, privé), dévelo
 - Le CLI `claude` pour `tools/plan.py from-image`.
 
 ## Traps & Fragile Areas
-- Doc à chaque changement visible : la page `guide/fonctionnalites/NN-*.md`, la ligne du README et les captures (`tools/shots.py`) dans le même commit. Ne commiter que les captures qui changent vraiment (le rendu fait du bruit).
+- Doc à chaque changement visible : la page `guide/fonctionnalites/NN-*.md`, la ligne de `guide/README.md` et les captures (`tools/shots.py`) dans le même commit. Ne commiter que les captures qui changent vraiment (le rendu fait du bruit).
 - Un commit par changement, avec Co-Authored-By ; DCO non requis ici.
 - Tests avant de publier : `sh tools/test.sh --chrome`, zéro `console.error`.
 - `tools/publish.py` et `git push` sont lancés par l'humain seul ; ne jamais toucher à `.gitignore`.
