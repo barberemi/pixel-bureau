@@ -353,7 +353,9 @@ function floorKey(e){
 }
 
 // ---------- clic sur une rame ----------
+// seulement un clic sur le plan ou son décor : un bouton posé dessus (« ✕ Revenir » d'une scène) garde le sien
 function trainHit(e){
+  if(![cv,BG,OV,cv.parentElement].includes(e.target))return false;
   const cr=cv.getBoundingClientRect(), onPlan=e.clientX>=cr.left&&e.clientX<=cr.right&&e.clientY>=cr.top&&e.clientY<=cr.bottom;
   for(const [key,el] of [['cv',cv],['bands',BG]]){if(!el||(key==='bands'&&onPlan))continue;const r=el.getBoundingClientRect();if(!r.width)continue;
     const x=(e.clientX-r.left)*el.width/r.width, y=(e.clientY-r.top)*el.height/r.height;
@@ -390,6 +392,6 @@ function init(){
   setTimeout(()=>idle(()=>{try{const [w,h]=liftSize();strip(w,h);}catch(e){}}),1200); // la bande, avant le premier trajet
 }
 PX.init=init;PX.setOn=setOn;PX.setMetro=setMetro;
-PX._={METRO,KIND,headway,headwayBand,trainEvents,metroTick,trainP,liftPlan,floorKeyBlocked,floorStack,elevOf,drawBands,liftSize,trainPush}; // pour les tests
+PX._={METRO,KIND,headway,headwayBand,trainEvents,metroTick,trainP,liftPlan,floorKeyBlocked,floorStack,trainHit,elevOf,drawBands,liftSize,trainPush}; // pour les tests
 return PX;
 })();

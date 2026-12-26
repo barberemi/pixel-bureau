@@ -146,10 +146,9 @@ def promenade(nom, ev, clic1, ok, shot):
             s = ev("SCENE_DEMO&&SCENE_DEMO.n")
             ev("HYPER&&hyperEnd()")
             time.sleep(0.25)
-            # recliqué si besoin : une rame du métro qui passe derrière « Revenir » prend son clic (88-parallaxe.js) ; et une
-            # scène courte peut finir d'elle-même avant le clic
+            # une scène courte peut finir d'elle-même avant le clic ; un clic reçu et sans effet est un vrai défaut
             rendu = "!SCENE_DEMO&&(mode==='play'||LOUPE.resume)"
-            fini = suite(">#demoban button", rendu) or attend(rendu, 1)
+            fini = (clic("#demoban button") or ev("!SCENE_DEMO")) and attend(rendu)
             etat = "" if fini else ev(BLOQUE)
             loupe()
             err = erreurs()

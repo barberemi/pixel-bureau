@@ -1,4 +1,6 @@
-# Tests du Bureau sur chaque PR et chaque push sur main (KT-37) : les mêmes que `sh tools/test.sh --chrome` en local.
+# Tests du Bureau sur chaque PR et chaque push sur main (KT-37) : les mêmes que `sh tools/test.sh --chrome` en local,
+# en deux jobs parallèles : « code » (tests Node et Python) et « page » (smokes, démo et régression visuelle dans Chrome).
+# Le job « tests » réunit les deux : c'est le contrôle exigé pour merger, son nom ne change pas.
 # Versions minimales annoncées par le README : Node 20, Python 3.9.
 name: Tests
 
@@ -19,9 +21,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
+  partie:
+    name: ${{ matrix.partie }}
+    strategy:
+      fail-fast: false  # un échec d'un côté ne cache pas l'autre
+      matrix:
+        partie: [code, page]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15  # les runs durent 7 à 8 min depuis les tests Python en parallèle (tools/unittests.py), 12 à 13,5 avant
+    timeout-minutes: 20  # « code » prend 8 à 11 min selon la machine ; d'un seul bloc, le tout dépassait parfois 15 min
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,8 +49,8 @@ jobs:
       - name: Chrome
         run: google-chrome --version
 
-      - name: sh tools/test.sh --chrome
-        run: sh tools/test.sh --chrome
+      - name: sh tools/test.sh --chrome --partie=${{ matrix.partie }}
+        run: sh tools/test.sh --chrome --partie=${{ matrix.partie }}
         env:
           BUREAU_CHROME: google-chrome
           # Ubuntu 24.04 refuse le bac à sable de Chrome aux utilisateurs non privilégiés (AppArmor)
@@ -52,7 +59,7 @@ jobs:
       # sur la PR, et sur les tests relancés par visual-refs.yml (workflow_dispatch) : c'est ce run-là qui voit les
       # références refaites ; levée par le label « références seules »
       - name: Règle du guide (références visuelles changées => guide/ changé)
-        if: github.event_name != 'push'
+        if: matrix.partie == 'page' && github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.head_ref || github.ref_name }}  # noms de branche : variables, jamais collés dans le script
@@ -63,12 +70,25 @@ jobs:
           python3 tools/visual.py --guide-rule "origin/$BASE_REF"
 
       - name: Captures qui s'écartent de leur référence
-        if: failure()
+        if: failure() && matrix.partie == 'page'
         uses: actions/upload-artifact@v7
         with:
           name: visuel
           path: dist/visual/
           if-no-files-found: ignore
+
+  tests:
+    needs: partie
+    if: always()  # sinon un job en échec le ferait sauter, et un contrôle sauté laisse merger
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Les deux parties sont vertes
+        env:
+          RESULTAT: ${{ needs.partie.result }}
+        run: |
+          echo "code et page : $RESULTAT"
+          test "$RESULTAT" = success
 
       # tests relancés par visual-refs.yml (workflow_dispatch) : GitHub ne compte pas ce run dans le récapitulatif des
       # contrôles de la PR, qui restait bloquée faute du contrôle obligatoire « tests ». Un statut de commit, lui, y
