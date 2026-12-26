@@ -40,6 +40,16 @@ test('▶ voir puis fin : faux événement dans une copie des données, lecture 
   assert.deepEqual(r.after, {demo: false, n: before.n, T: before.T, mode: 'pause', SPEED: 480});
 });
 
+test('scène lancée pendant la pause de la loupe : la lecture repart à la fin ; une pause du visiteur reste une pause', () => {
+  const joue = avant => J(`(() => { T = ${at(11)}; setMode('play'); ${avant}
+    demoStart(galleryScenes().find(x => /^Daily/.test(x.n))); const loupe = !!LOUPE.cur || LOUPE.resume || LOUPE.queue.length > 0; demoEnd(); return {loupe, mode}; })()`);
+  const cs = '[chars.find(c => c.pos && c._st) || chars[0]]', ev = `{id: 'x', kind: 'party', cs: ${cs}}`;
+  run(`for (const c of chars) { c._st = stateAt(c, T); c.pos = c.pos || {x: 100, y: 100}; }`);
+  assert.deepEqual(joue(`loupeShow(${ev}, 0); LOUPE.queue = [${ev}];`), {loupe: false, mode: 'play'}); // médaillon ouvert
+  assert.deepEqual(joue(`setMode('pause'); LOUPE.resume = true; LOUPE.queue = [${ev}];`), {loupe: false, mode: 'play'}); // il attend ses personnages
+  assert.deepEqual(joue(`setMode('pause');`), {loupe: false, mode: 'pause'});
+});
+
 test('cérémonies et invités joués maintenant : le daily, la rétro, la visite d\'un invité suivent la démonstration', () => {
   run(`SCENE_DEMO = {s: ${at(11)}, e: ${at(11.05)}, flag: 'daily'};`);
   assert.equal(J(`inDaily(${at(11.01)})`), true);
