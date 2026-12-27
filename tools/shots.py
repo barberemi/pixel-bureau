@@ -215,6 +215,9 @@ SHOTS = {
     "univers-ecole-soir": (1440, 900, AT(21.5) + HUD0 + "UNI.set('ecole');", None),
     "univers-ecole-cachots": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');setFloor(-1);", None),
     "univers-ecole-combles": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');setPref('px-etoiles-vu','1');CB_OPEN=true;setFloor(4);if(PX.trans)PX.trans.t0-=1e6;", None),
+    "univers-orbite": (1440, 900, AT(11) + HUD0 + "UNI.set('orbite');", None),
+    "univers-orbite-generateur": (1440, 900, AT(11) + HUD0 + "UNI.set('orbite');setFloor(-1);", None),
+    "univers-orbite-combles": (1440, 900, AT(11) + HUD0 + "UNI.set('orbite');setPref('px-etoiles-vu','1');CB_OPEN=true;setFloor(4);if(PX.trans)PX.trans.t0-=1e6;", None),
     "univers-choix": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');immB.open('theme');HT.sel=['univers','ecole'];htDraw(document.querySelector('#immb-panel .immb-pbody'));", None),
     # « Qui fait quoi » de l'écran mural, défilé jusqu'aux agents (actifs ou en panne, nommés par leur métier)
     # tableau des départs : le panneau du plan (mises en prod), la fenêtre (DEV, STG, PRD), « Les envs » en mode TV

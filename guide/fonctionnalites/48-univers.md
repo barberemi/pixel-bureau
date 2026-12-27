@@ -28,9 +28,23 @@ L'univers habille le plan ; le [thème](13-theme-page.md) garde les couleurs des
 
 ![La tour d'astronomie](../img/univers-ecole-combles.png)
 
+## Orbite (`orbite`)
+
+- **Au RDC** : le pont d'une station spatiale, la passerelle et sa verrière sur la planète, la cantina, le réacteur, la salle du conseil et son hologramme, le hangar. Une mise en prod fait décoller le cargo.
+- **Les gens** : l'équipe en combinaison, un casque-micro pour certains, les agents en droïdes.
+- **La Sentinelle** remplace la tour de [l'Œil](36-oeil.md) : un mât et sa tête d'observation, même ronde, même fiche.
+- **Aux étages** : le générateur (-1), les ateliers (1er), les transmissions (2e), les retours de mission (3e), le poste d'observation (Combles).
+- **Au -1**, une navette sort de la baie à la place du camion.
+
+![Orbite, au RDC](../img/univers-orbite.png)
+
+![Le générateur : une navette par intervention](../img/univers-orbite-generateur.png)
+
+![Le poste d'observation](../img/univers-orbite-combles.png)
+
 ## Sur ton plan
 
-Sur les plans du dépôt (Darkmode et Newsroom), tout le décor est là. Sur un [plan à toi](../habillages.md), l'univers habille ce qui suit tes murs, tes meubles et tes fenêtres ; les pièces posées à une place fixe (le plafond enchanté, les sabliers, l'oiseau de feu) n'y sont pas.
+Sur les plans du dépôt (Darkmode et Newsroom), tout le décor est là. Sur un [plan à toi](../habillages.md), l'univers habille ce qui suit tes murs, tes meubles et tes fenêtres ; les pièces posées à une place fixe (le plafond enchanté, les sabliers, l'oiseau de feu, la verrière de la passerelle) n'y sont pas.
 
 Les mots de la page suivent (« le dragon rentre ») ; tes tickets, tes messages et les noms de ton équipe ne sont jamais traduits. L'enseigne de ton équipe garde son texte.
 
