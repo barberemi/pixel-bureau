@@ -27,7 +27,7 @@ function nazReport(t){
 function nazDeliveries(t){
   if(!OEIR)return [];
   const r=nazReport(t), from=r?r.at:parisMidnight(t)+6*36e5, out=[];
-  if(r)out.push({at:r.at,id:'naz:rapport:'+r.at,txt:'📜 Le rapport de l\'Œil : '+plural(r.news.length,'nouveauté','nouveautés')+' depuis hier soir'});
+  if(r)out.push({at:r.at,id:'naz:rapport:'+r.at,txt:tx('📜 Le rapport de l\'Œil')+' : '+plural(r.news.length,'nouveauté','nouveautés')+' depuis hier soir'});
   for(const x of nazNews())if(x.at>from&&parisMidnight(x.at)===parisMidnight(t))out.push({at:x.at,id:'naz:'+x.k,txt:'📜 '+x.txt});
   return out;
 }
@@ -78,19 +78,19 @@ function nazRow(){
   if(!OEIR)return null; const st=nazStatus();
   const b=document.createElement('button');b.className='who';b.dataset.fid='who:nazgul';b.onclick=()=>select('nazgul');
   b.appendChild(nazPortrait(36,true));
-  const t=document.createElement('div');t.className='t';t.innerHTML='<div class="n">Le Nazgûl</div><div class="r">Messager de l\'Œil</div>';b.appendChild(t);
+  const t=document.createElement('div');t.className='t';t.innerHTML=tx('<div class="n">Le Nazgûl</div><div class="r">Messager de l\'Œil</div>');b.appendChild(t);
   const s=document.createElement('div');s.className='s';s.innerHTML=`<span class="dot" style="background:${st.col}"></span>${esc(st.txt)}`;b.appendChild(s);
   return b;
 }
 function renderNazgul(side){
   const st=nazStatus(), L=nazToday().reverse();
-  sceneBanner(side,{fig:nazPortrait(96,true),name:'Le Nazgûl · Messager de l\'Œil',say:st.long,tag:st.fly?['En vol','meet']:null}); // 51-scene.js
+  sceneBanner(side,{fig:nazPortrait(96,true),name:tx('Le Nazgûl · Messager de l\'Œil'),say:st.long,tag:st.fly?['En vol','meet']:null}); // 51-scene.js
   const s=document.createElement('div');s.className='stbox';
   s.innerHTML=`<div class="status"><span class="dot" style="background:${st.col}"></span><span class="stt">${esc(st.long)}</span></div>`;side.appendChild(s);
   const n=document.createElement('div');n.className='note';
-  n.textContent='Il ne fait le travail de personne : il porte ce que l\'Œil a vu. Le rapport du matin avant le daily, puis chaque nouveauté pour toi (une relecture demandée, un retour sur une de tes PR).';
+  n.textContent=tx('Il ne fait le travail de personne : il porte ce que l\'Œil a vu.')+' Le rapport du matin avant le daily, puis chaque nouveauté pour toi (une relecture demandée, un retour sur une de tes PR).';
   side.appendChild(n);
-  const o=document.createElement('button');o.type='button';o.className='lk-btn';o.textContent='👁 Ouvrir l\'Œil';o.onclick=()=>select('oeil');side.appendChild(o);
+  const o=document.createElement('button');o.type='button';o.className='lk-btn';o.textContent=tx('👁 Ouvrir l\'Œil');o.onclick=()=>select('oeil');side.appendChild(o);
   const box=foldSection(side,'naz-jour','Ses parchemins du jour',L.length,true);
   if(!L.length){box.insertAdjacentHTML('beforeend','<div class="note">Rien à porter aujourd\'hui.</div>');return;}
   const ul=document.createElement('ul');ul.className='steps';ul.style.marginLeft='0';

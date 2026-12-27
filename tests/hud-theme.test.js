@@ -25,7 +25,7 @@ test('le rendu : une carte par thème (l\'actuel marqué), les saisons de THEMES
   assert.deepEqual(b.querySelectorAll('[data-hsk]').map(e => e.getAttribute('data-hsk')), J('Object.keys(UI_SKINS)'));
   assert.equal(b.querySelector('.pt-c.cur').getAttribute('data-hsk'), 'darkmode');
   assert.deepEqual(b.querySelectorAll('[data-ts]').map(e => e.getAttribute('data-ts')), ['auto', ...J('THEMES.map(t=>t.id)'), 'off']);
-  assert.equal(b.querySelector('.pt-d.cur').getAttribute('data-ts'), 'auto');
+  assert.deepEqual(b.querySelectorAll('.pt-d.cur').map(e => e.getAttribute('data-ts')), [null, 'auto'], 'le Bureau (univers) et « Selon la date »');
   assert.match(b.querySelector('.pt-pv h5').textContent, /Darkmode\s*Actuel/);
   assert.equal(b.querySelectorAll('.pt-pal i').length, 8, 'la palette : fond, panneau, texte, accent, OK, alerte, erreur, puce');
   run('HUD.panels.theme.close()');

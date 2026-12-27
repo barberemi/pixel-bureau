@@ -5,7 +5,7 @@
 let HOE_TICK=null, HOE_SIG='';
 function hoeTourHtml(all){
   const n=k=>all.filter(t=>oeSec(t)===k).length;
-  return `<div class="hoe-tour"><span class="nm">L'Œil</span><span class="fig"></span><span class="lave"></span>`+
+  return `<div class="hoe-tour"><span class="nm">${tx("L'Œil")}</span><span class="fig"></span><span class="lave"></span>`+
     `<span class="say">${all.length?esc(plural(all.length,'chose t\'attend','choses t\'attendent')):'Rien ne t\'attend.'}</span>`+
     `<div class="hoe-cnt">${OE_SECS.map(([k,l])=>`<div${n(k)?'':' class="z"'}><b>${n(k)}</b><span>${esc(l)}</span></div>`).join('')}</div></div>`;
 }
@@ -21,7 +21,7 @@ function hoeFill(body){
 const hoeStop=()=>{if(HOE_TICK!=null&&typeof clearInterval==='function')clearInterval(HOE_TICK);HOE_TICK=null;};
 // une carte Kronn ouverte, ou un bouton en cours de lancement : on ne redessine pas (les boutons resteraient orphelins)
 const hoeBusy=body=>!!(KM_OPEN&&body.contains(KM_OPEN))||!!body.querySelector('[data-kronn-action-slot]');
-immB.register('oeil',{title:'L\'Œil · gardien de tes PR',icon:'👁',cls:'hoe-p',
+immB.register('oeil',{get title(){return tx('L\'Œil · gardien de tes PR');},icon:'👁',cls:'hoe-p',
   render(body){
     if(!oeilOn()){body.innerHTML='<div class="immb-empty"><span class="e">👁</span><b>Pas de tour de l\'Œil sur ce plan.</b></div>';return;}
     hoeFill(body);hoeStop();

@@ -5,7 +5,7 @@
 // étages : un clic ouvre ce qu'il lance (la console Support, sinon sa fiche au RDC avec ses boutons de lancement).
 // l'icône est celle de l'étage (ETAGES, 68-atelier.js), sauf la Revue, seconde salle du 2e, qui garde la sienne
 const METIERS={
-  support:{lbl:'Support',ico:'🚒',fl:-1,kit:'pompier'},
+  support:{lbl:'Support',get ico(){return tx('🚒');},fl:-1,kit:'pompier'},
   ticket:{lbl:'Ticket',ico:'✍',fl:2,kit:'presse'},
   revue:{lbl:'Revue',ico:'🔍',fl:2,kit:'visiere'},
   retours:{lbl:'Retours',ico:'🛠',fl:3,kit:'chirurgien'},

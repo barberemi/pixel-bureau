@@ -67,12 +67,12 @@ function loupeBox(cs){
 function loupeCaption(ev){
   if(LOUPE_CEREMONY[ev.kind]){ // l'animateur (rétro, planning) d'abord s'il y en a un
     const host=ev.cs.find(c=>/^Anime/.test((c._st&&c._st.label)||''))||ev.cs.find(c=>c.roleKind==='sm')||ev.cs[0];
-    return {lead:host,ico:LOUPE_KINDS[ev.kind][0],color:LOUPE_KINDS[ev.kind][1],
+    return {lead:host,ico:tx(LOUPE_KINDS[ev.kind][0]),color:LOUPE_KINDS[ev.kind][1],
       title:LOUPE_CEREMONY[ev.kind]+' · '+ev.cs.length+(ev.cs.length>1?' personnes':' personne'),sub:(host._st&&host._st.label)||''};
   }
   const lead=ev.cs.find(c=>c.guest)||(ev.kind==='thumbs'&&ev.cs.find(c=>c.roleKind==='qa'))||ev.cs[0];
   const others=ev.cs.filter(c=>c!==lead&&c.name).map(c=>c.name);
-  return {lead,ico:LOUPE_KINDS[ev.kind][0],color:LOUPE_KINDS[ev.kind][1],
+  return {lead,ico:tx(LOUPE_KINDS[ev.kind][0]),color:LOUPE_KINDS[ev.kind][1],
     title:lead.name+(others.length?' · '+others.slice(0,3).join(', '):''),sub:(lead._st&&lead._st.label)||''};
 }
 const overlaps=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;

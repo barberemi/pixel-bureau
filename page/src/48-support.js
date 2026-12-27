@@ -156,7 +156,7 @@ function spInvestigate(el,t){
       else if(v==='failed')n.innerHTML='<b style="color:var(--err)">Lancement refusé.</b> Détail dans la carte.';
     }).observe(b,{attributes:true,attributeFilter:['data-kronn-action-state']});
     const tm=spTeams(t);if(tm)row.insertAdjacentHTML('beforeend',tm);
-    row.prepend(sel,b);kronnModal(host,b,'Investiguer une demande',()=>({c:spAgent(),ico:'🚒',name:t.subject||String(t.text||'').split('\n')[0].slice(0,80),small:'De '+spWho(t.from)+', '+spWhen(t.at)+' · projet : '+(sel.selectedOptions[0]||{}).textContent}));el.append(host,n);return;
+    row.prepend(sel,b);kronnModal(host,b,'Investiguer une demande',()=>({c:spAgent(),ico:tx('🚒'),name:t.subject||String(t.text||'').split('\n')[0].slice(0,80),small:'De '+spWho(t.from)+', '+spWhen(t.at)+' · projet : '+(sel.selectedOptions[0]||{}).textContent}));el.append(host,n);return;
   }else if(ACTIONS.support)el.insertAdjacentHTML('beforeend','<div class="sp-s">Les projets arrivent au prochain passage du cron live (1 min au plus).</div>');
   el.insertAdjacentHTML('beforeend',spTeams(t));
 }
@@ -173,7 +173,7 @@ function spGate(el,t,g,dl){
       new MutationObserver(()=>{if(clicked&&b.getAttribute('data-kronn-action-state')==='succeeded')gateMark(g);})
         .observe(b,{attributes:true,attributeFilter:['data-kronn-action-state']});}
     else{b.disabled=true;b.title=g?'Workflow « décision gate » non installé : décide dans Kronn':'La gate arrive sur la page d\'ici une minute (cron live)';}
-    row.appendChild(b);if(g&&ACTIONS.gate)kronnModal(host,b,'Réponse proposée',()=>({c:spAgent(),ico:'🚒',tag:label,name:'Réponse à '+spWho(t.from),small:t.subject||''}));
+    row.appendChild(b);if(g&&ACTIONS.gate)kronnModal(host,b,'Réponse proposée',()=>({c:spAgent(),ico:tx('🚒'),tag:label,name:'Réponse à '+spWho(t.from),small:t.subject||''}));
   }
   el.appendChild(host);
   el.insertAdjacentHTML('beforeend',`<div class="sp-s">« Changements » renvoie ton commentaire à ${esc((spAgent()||{name:'l\'agent'}).name)} dans la même discussion${dl}.</div>`);
@@ -203,7 +203,7 @@ function spFill(box){
 // dans la liste, commentaire dans la carte Kronn)
 function spFiche(side){
   const l=spTodo().sort((a,b)=>ms(b.at)-ms(a.at)), box=document.createElement('div');box.className='relaunch sp-fiche';
-  box.innerHTML=`<div class="rl-n">🚒 ${esc(spName())} · ${l.length?l.length+' à traiter':'rien à traiter'}</div>`+
+  box.innerHTML=`<div class="rl-n">${tx('🚒')} ${esc(spName())} · ${l.length?l.length+' à traiter':'rien à traiter'}</div>`+
     l.slice(0,2).map(t=>{const s=t.subject||String(t.text||'').split('\n')[0].slice(0,70);
       return `<div class="rl-s sp-t" title="${esc(s)}">${esc(spWho(t.from))}, ${esc(spWhen(t.at))} : ${esc(s)}</div>`;}).join('')+
     `<div class="rl-s">On investigue depuis la console (projet, puis commentaire).</div>`;
@@ -220,9 +220,9 @@ function spTicker(){
   for(const t of spThreads()){
     const k=spState(t).k, at=ms(t.at); if(!at||!['new','relaunched'].includes(k))continue;
     const what=t.subject||String(t.text||'').split('\n')[0].slice(0,60), who=spWho(t.from);
-    if(parisDay(at)===parisDay(T))out.push({t:at,tx:`🚒 Support : nouveau message de ${who}, « ${what} »`});
+    if(parisDay(at)===parisDay(T))out.push({t:at,tx:`${tx('🚒')} Support : nouveau message de ${who}, « ${what} »`});
     const n=Math.floor((T-at)/H);
-    if(n>=1)out.push({t:at+n*H,tx:`🚒 Support : le message de ${who} attend depuis ${n} h, « ${what} »`});
+    if(n>=1)out.push({t:at+n*H,tx:`${tx('🚒')} Support : le message de ${who} attend depuis ${n} h, « ${what} »`});
   }
   return out;
 }

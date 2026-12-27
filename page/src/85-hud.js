@@ -175,7 +175,7 @@ function hudDrawerEl(){
   return d;
 }
 const HUD_TITLES={floor:()=>hudFloorName(FLOOR),sprint:()=>'Sprint '+((TEAM&&TEAM.sprint&&TEAM.sprint.name)||''),tv:()=>'Les mises en prod',paie:()=>'Fiche de paie',
-  oeil:()=>'La tour de l\'Œil',duck:()=>'Le canard',balrog:()=>'Le Balrog',nazgul:()=>'Le Nazgûl',services:()=>'Services extérieurs',support:()=>'Support',planning:()=>'Le planning',emp:()=>'L\'employé du sprint'};
+  oeil:()=>tx('La tour de l\'Œil'),duck:()=>'Le canard',balrog:()=>'Le Balrog',nazgul:()=>'Le Nazgûl',services:()=>'Services extérieurs',support:()=>'Support',planning:()=>'Le planning',emp:()=>'L\'employé du sprint'};
 function hudDrawerTitle(){
   const d=document.getElementById('immb-drawer');if(!d)return;
   const k=HUD.fiche==='floor'||HUD.fiche==='sprint'?HUD.fiche:sel, c=k&&byKey[k];
@@ -284,11 +284,12 @@ function hudMenu(){
   let right='';
   if(sel0==='aide'){
     const lg=document.querySelector('.stage .legend'), lh=document.querySelector('.legend-help .lh-grid:not(.lh-floor)'), lf=document.querySelector('.legend-help .lh-floor');
-    right=`<div class="hb-win hb-aide"><h4 class="px">❔ Aide · lire le plan</h4>`+(lg?`<div class="legend">${lg.innerHTML}</div>`:'')+(lf&&lf.children.length?`<div class="lh-grid">${lf.innerHTML}</div>`:'')+(lh?`<div class="lh-grid">${lh.innerHTML}</div>`:'')+
-      `<div class="hb-help"><kbd>F</kbd> fil · <kbd>E</kbd> étages · <kbd>K</kbd> Kanban · <kbd>Q</kbd> équipe · <kbd>O</kbd> l'Œil · <kbd>R</kbd> récap · <kbd>S</kbd> scènes · <kbd>H</kbd> temps · <kbd>/</kbd> chercher · <kbd>T</kbd> mode TV · <kbd>Échap</kbd> pause</div></div>`;
+    right=`<div class="hb-win hb-aide"><h4 class="px">❔ Aide · lire le plan</h4>`+(lg?`<div class="legend">${lg.innerHTML}</div>`:'')+(lf&&lf.children.length?`<div class="lh-grid">${lf.innerHTML}</div>`:'')+(lh?`<div class="lh-grid">${tx(lh.innerHTML)}</div>`:'')+
+      `<div class="hb-help"><kbd>F</kbd> fil · <kbd>E</kbd> étages · <kbd>K</kbd> Kanban · <kbd>Q</kbd> équipe · <kbd>O</kbd> ${tx("l'Œil")} · <kbd>R</kbd> récap · <kbd>S</kbd> scènes · <kbd>H</kbd> temps · <kbd>/</kbd> chercher · <kbd>T</kbd> mode TV · <kbd>Échap</kbd> pause</div></div>`;
   }else if(sel0==='options'){
     right=`<div class="hb-win hb-opts"><h4 class="px">⚙ Options</h4>`+
       (Object.keys(UI_SKINS).length>1?`<div class="hb-opt"><span>🎨 Thème</span>${sw('oskin',Object.entries(UI_SKINS).map(([k,n])=>[k,n,k===UI_SKIN]))}</div>`:'')+
+      `<div class="hb-opt"><span>🗺 Univers du plan</span>${sw('ounivers',htUnivers().map(u=>[u.id,u.label,u.cur]))}</div>`+
       `<div class="hb-opt"><span>🔎 Loupe sur les moments forts</span>${sw('oloupe',[['1','Oui',LOUPE_ON],['0','Non',!LOUPE_ON]])}</div>`+
       `<div class="hb-opt"><span>🏷 Noms sur le plan</span>${sw('onames',[['all','Tous',NAMES==='all'],['hover','Au survol',NAMES!=='all']])}</div>`+
       `<div class="hb-opt"><span>🏙 La rue d'en face</span>${sw('opx',[['1','Oui',PX.on],['0','Non',!PX.on]])}</div>`+
@@ -332,6 +333,7 @@ function hudClick(e){
   else if(a==='toigo'){const x=HUD.toiList[+t.dataset.i];if(x&&x.go){hudClose();x.go();if(!HUD.fiche&&x.fl)hudFiche('floor');hudRender();}}
   else if(a==='tclose'){HUD.seen.add(t.dataset.id);hudRender();}
   else if(a==='oskin'){applySkin(t.dataset.v,true);hudRender();}
+  else if(a==='ounivers'){UNI.set(t.dataset.v,true);hudRender();} // 88-univers.js
   else if(a==='oloupe'){setLoupe(t.dataset.v==='1');hudRender();}
   else if(a==='onames'){NAMES=t.dataset.v;hudRender();}
   else if(a==='opx'){PX.setOn(t.dataset.v==='1');hudRender();} // 88-parallaxe.js

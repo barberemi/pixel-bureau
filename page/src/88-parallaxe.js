@@ -209,6 +209,7 @@ function strip(W_,H_){
 function liftSize(){const r=cv.parentElement.getBoundingClientRect(), cr=cv.getBoundingClientRect(), k=cr.width?cv.width/cr.width:1;
   return [Math.max(1,Math.round(r.width*k)),Math.max(1,Math.round(r.height*k))];}
 function bigCity(g,W_,H_,e){
+  if(UNI.cur)return UNI.paysage(g,W_,H_,e); // 88-univers.js : le paysage de l'univers, jusqu'aux Combles (sans étoiles en plein jour)
   const d=daylight(T), night=1-d.k;
   g.fillStyle=skyColor(T);g.fillRect(0,0,W_,H_);
   g.fillStyle=`rgba(255,240,220,${.10+.14*d.twi})`;g.fillRect(0,H_*.5,W_,H_*.5);
@@ -253,7 +254,7 @@ function drawBands(){
   if(!common()||PX.trans)return;METRO.hits.bands=[];const b=bands(), [w,h]=liftSize();
   if(b.width!==w||b.height!==h){b.width=w;b.height=h;}
   const g=b.getContext('2d');g.imageSmoothingEnabled=false;
-  if(FLOOR===4){const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#05060f');gr.addColorStop(1,'#141833');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  if(FLOOR===4&&!UNI.cur){const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#05060f');gr.addColorStop(1,'#141833');g.fillStyle=gr;g.fillRect(0,0,w,h);
     starfield(g,w,h,1,.02);b.style.filter='';return;}
   bigCity(g,w,h,elevOf(FLOOR));
   g.fillStyle=`rgba(12,12,20,${(.26*(1-.6*(1-daylight(T).k))).toFixed(2)})`;g.fillRect(0,0,w,h);
@@ -283,7 +284,7 @@ function lift(){
   PX.elev=tr.elevs[k0]+(tr.elevs[k0+1]-tr.elevs[k0])*f;
   g.fillStyle='#000';g.fillRect(0,0,W_,H_);
   bigCity(g,W_,H_,PX.elev);g.fillStyle='rgba(30,26,22,.55)';for(let x=0;x<W_;x+=W_/6)g.fillRect(Math.round(x),0,6,H_); // les montants de la cage
-  if(tr.floors[k0]===4||tr.floors[k0+1]===4){const up=tr.floors[k0+1]===4, nu=up?Math.min(1,f*1.6):Math.max(0,1-f*1.6), v=Math.sin(Math.PI*f)*(tr.first?1:1.8);
+  if(!UNI.cur&&(tr.floors[k0]===4||tr.floors[k0+1]===4)){const up=tr.floors[k0+1]===4, nu=up?Math.min(1,f*1.6):Math.max(0,1-f*1.6), v=Math.sin(Math.PI*f)*(tr.first?1:1.8);
     g.fillStyle=`rgba(8,10,28,${(nu*.92).toFixed(2)})`;g.fillRect(0,0,W_,H_);starfield(g,W_,H_,nu,v*tr.dir);}
   const slab=Math.round(12*sc/nat[n-1]);
   imgs.forEach((img,k)=>{
@@ -391,6 +392,7 @@ function init(){
     had=!!METRO.cur;requestAnimationFrame(frame);})();
   setTimeout(()=>idle(()=>{try{const [w,h]=liftSize();strip(w,h);}catch(e){}}),1200); // la bande, avant le premier trajet
 }
+PX.oublie=()=>{for(const k in SHOTS)delete SHOTS[k];if(PX.ready)drawBands();}; // le décor change (88-univers.js)
 PX.init=init;PX.setOn=setOn;PX.setMetro=setMetro;
 PX._={METRO,KIND,headway,headwayBand,trainEvents,metroTick,trainP,liftPlan,floorKeyBlocked,floorStack,trainHit,elevOf,drawBands,liftSize,trainPush}; // pour les tests
 return PX;

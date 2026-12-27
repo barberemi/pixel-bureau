@@ -53,6 +53,10 @@ addEventListener('load',()=>setTimeout(()=>{try{
   closeDialog();}
  if(typeof digiPress==='function'&&digiRect()){digiOpen();for(const k of 'UUDDLRLRBA')digiPress(k);DIGI.ok=0;digiClose();
   setFloor(CB_FLOOR);out.combles=FLOOR;comblesForget();}
+ if(typeof UNI!=='undefined'){ // chaque univers posé, tous les étages dessinés, puis retiré : le fond du RDC revient au pixel près
+  setFloor(0);const fond=()=>g.canvas.toDataURL(),avant=(UNI.set(''),buildBg(),fond());out.univers={};
+  for(const id in UNI.liste){UNI.set(id);const pose=fond();heShotAll();for(const f of floorsOn()){setFloor(f);HE_DRAW[f](performance.now());}
+   setFloor(0);UNI.set('');out.univers[id]=pose!==avant&&fond()===avant;}}
 }catch(e){P('parcours : '+e.message);}
 parent.postMessage(JSON.stringify(out),'*');},%d));})()</script>"""
 
@@ -236,6 +240,8 @@ def chrome_checks(path, port, user_dir, js, shot, wait, width, height):
                 print("     sandbox", x)
             check(not res["errors"], f"sandbox Kronn : aucune erreur JS ({len(res['errors'])})")
             check(not res["csp"], "sandbox Kronn : rien de bloqué par la CSP" + (f" : {res['csp'][:5]}" if res["csp"] else ""))
+            if "univers" in res:  # 88-univers.js : poser puis retirer un univers, sans recharger la page
+                check(res["univers"] and all(res["univers"].values()), f"sandbox Kronn : univers posé puis retiré, le Bureau intact ({res['univers']})")
             if "todos" in res:
                 check(len(res["todos"]) == 2, f"sandbox Kronn : Mes todos, ajout par ＋ et par Entrée ({res['todos']})")
             if "combles" in res:  # sans localStorage dans le cadre : le bon code ouvre quand même l'étage secret (68-combles.js)

@@ -19,8 +19,8 @@ const CS_ST={ok:['ok','a travaillé'],run:['run','au travail'],err:['err','en pa
 const CS_HELP={bar:()=>'<span class="lk"><i data-st="work"></i>au travail</span><span class="lk"><i class="ring ring-dot" data-st="gate"></i>t\'attend</span><span class="lk"><i class="ring ring-dash" data-st="error"></i>en panne</span><span>🚨 gyrophare : un appel attend ou une intervention tourne</span>',
   postes:()=>[['',CS_POSTES]],
   qui:'<p><b>Pompiers</b> : les agents, en tenue de sapeur-pompier, un par poste.</p><p><b>Le capitaine</b> (le boss), à son bureau dans la salle de garde, va ouvrir la vanne quand une réponse attend ta décision : ici, ta décision, c\'est la vanne.</p><p>La garde reste le soir et le week-end, sous la veilleuse.</p><p>Un agent en gris pâle : son poste attend, personne n\'y travaille en ce moment (au RDC, la couleur d\'un hologramme dit sa famille, pas son activité).</p>',
-  ou:'<p><b>Trois baies</b> : trois interventions à la fois, chacune avec son camion.</p><p><b>Le tableau</b> : son voyant clignote à chaque appel. <b>La pile</b> sur le bureau du capitaine : les appels à prendre.</p><p><b>La barre</b> : les pompiers y descendent et y remontent.</p>',
-  moments:'<p><b>🚒 Une intervention démarre</b> : le rideau se lève, le camion sort, le tuyau se déroule jusqu\'au Tri.</p><p><b>💧 Le tuyau</b> se remplit jusqu\'au poste qui travaille.</p><p><b>📣 Le camion part</b> : la réponse est postée dans Teams, le camion rentre.</p>'};
+  get ou(){return tx('<p><b>Trois baies</b> : trois interventions à la fois, chacune avec son camion.</p><p><b>Le tableau</b> : son voyant clignote à chaque appel. <b>La pile</b> sur le bureau du capitaine : les appels à prendre.</p><p><b>La barre</b> : les pompiers y descendent et y remontent.</p>');},
+  get moments(){return tx('<p><b>🚒 Une intervention démarre</b> : le rideau se lève, le camion sort, le tuyau se déroule jusqu\'au Tri.</p><p><b>💧 Le tuyau</b> se remplit jusqu\'au poste qui travaille.</p><p><b>📣 Le camion part</b> : la réponse est postée dans Teams, le camion rentre.</p>');}};
 // une rangée de baies et l'allée dessous : 20 rangées (AT_ROWS, 68-atelier.js) ; le bureau du chef de centre est dans la salle de
 // garde (le parquet, x ≥ 35 cases), centré, entre la partie de cartes et les lits de camp
 const CS_ROWS=20;AT_ROWS[-1]=CS_ROWS;
@@ -470,8 +470,8 @@ function csLoupeEvents(){
   const who=id=>{const t=spThreads().find(x=>x.id===id)||{};return (spWho(t.from)||'?')+' · '+(t.subject||clip(t.text||'',40));};
   M.slots.forEach((id,b)=>{if(!id)return;const z=CS_G[b], truck=atPt(z.cx,(CS_DY1-1)*T_,'','','x'), crew=y=>atPt(z.cx,y*T_,'','','x');
     const add=(k,label,pts)=>{pts[0].name=k==='cs_gate'?(boss?boss.name:'Le capitaine'):'Pompiers';pts.forEach(p=>{p._st={st:k,label};});out.push({id:k+':'+id,kind:k,cs:pts});};
-    if(M.dep[b])add('cs_depart','📣 Réponse postée : le camion rentre · '+who(id),[crew(CS_R1+.5),truck]);
-    else if(M.arr[b])add('cs_arrive','🚒 Départ en intervention, baie '+(b+1)+' · '+who(id),[truck,crew(CS_R2+.3)]);
+    if(M.dep[b])add('cs_depart',tx('📣 Réponse postée : le camion rentre · ')+who(id),[crew(CS_R1+.5),truck]);
+    else if(M.arr[b])add('cs_arrive',tx('🚒 Départ en intervention, baie ')+(b+1)+' · '+who(id),[truck,crew(CS_R2+.3)]);
     const st=M.st[b]||{};
     if(st.gate==='gate')add('cs_gate','✋ La réponse attend ta validation · '+who(id),[crew(CS_R2+.3),crew(CS_R1+.5)]);
     if(Object.values(st).includes('err'))add('cs_err','🔥 Un poste en panne · '+who(id),[crew(CS_R1+.5),crew(CS_R2+.3)]);
@@ -526,7 +526,7 @@ function caserneHover(e){
   const slot=h&&h.b!=null?csSlots(performance.now())[h.b]:null;
   if(h&&h.kind==='agent'){const p=CS_POSTES.find(x=>x.k===h.k), st=slot&&slot.st?slot.st[h.k]||'wait':'wait';
     s=p.i+' '+p.n+' · baie '+(h.b+1)+' · '+(p.gate?(st==='gate'?'la réponse attend ta validation : le capitaine vient ouvrir la vanne':st==='ok'?'validé':'ta validation, avant de poster'):CS_ST[st==='gate'?'ok':st][1]);}
-  else if(h&&h.kind==='bay')s=slot?(slot.dep?'Baie '+(h.b+1)+(slot.dep.posted?' · réponse postée, le camion rentre':' · fin de l\'intervention, le camion rentre'):'Baie '+(h.b+1)+' · '+csTitle(slot.t)+' · de '+spWho(slot.t.from)):'Baie '+(h.b+1)+' · libre';
+  else if(h&&h.kind==='bay')s=slot?(slot.dep?'Baie '+(h.b+1)+tx(slot.dep.posted?' · réponse postée, le camion rentre':' · fin de l\'intervention, le camion rentre'):'Baie '+(h.b+1)+' · '+csTitle(slot.t)+' · de '+spWho(slot.t.from)):'Baie '+(h.b+1)+' · libre';
   else if(h&&h.kind==='pole')s='La barre de pompier : le seul accès au RDC et au 1er ; on descend en glissant, on remonte après le café';
   else if(h&&h.kind==='guard')s='La garde : l\'équipe des baies libres, prête à partir';
   else if(h&&h.kind==='captain')s=(chars.find(c=>c.boss)||{}).name+' · capitaine : ouvre la vanne (✋) quand une réponse attend sa validation ; clic : sa fiche, comme au RDC';
@@ -541,10 +541,10 @@ function csTag(x){const cur=csCur(x.st||{});
   return x.s.k==='gate'?'<span class="at-tag wait">✋ t\'attend</span>':x.s.k==='failed'?'<span class="at-tag bloq">🧯 en panne</span>':cur?`<span class="at-tag run">${cur.i} ${esc(cur.n)}</span>`:'';}
 function caserneListHtml(slots){
   const bays=slots.map((x,b)=>x&&!x.dep&&{...x,b}).filter(Boolean), q=csWaiting();
-  return `<h2 class="at-h">🚒 Caserne Support <span class="cnt">${bays.length}/${CS_BAYS}</span></h2>`+
+  return `<h2 class="at-h">${tx('🚒')} Caserne Support <span class="cnt">${bays.length}/${CS_BAYS}</span></h2>`+
     (bays.length?bays.map(x=>`<button class="at-room" data-id="${esc(x.t.id)}"><span class="at-top"><span><span class="mut">Baie ${x.b+1}</span> · <b>${esc(spWho(x.t.from))}</b></span>${csTag(x)}</span>
       <span class="at-title">${esc(csTitle(x.t))}</span>${csBar(x.st||{})}<span class="mut">depuis ${esc(spWhen((x.t.run&&x.t.run.at)||x.t.at))}</span></button>`).join('')
-    :`<div class="note">Aucune intervention : les baies sont fermées, la garde ${atOpen()?'joue aux cartes':'dort sur les lits de camp'}. « 🔎 Investiguer » un appel fait sortir un camion.</div>`)+
+    :`<div class="note">Aucune intervention : les baies sont fermées, la garde ${atOpen()?'joue aux cartes':'dort sur les lits de camp'}. « 🔎 Investiguer » un appel ${tx('fait sortir un camion')}.</div>`)+
     (q?`<div class="note">${plural(q,'intervention attend','interventions attendent')} une baie libre.</div>`:'')+
     `<h2 class="at-h">📥 Appels à prendre <span class="cnt">${csCalls().length}</span></h2>`;
 }
@@ -582,7 +582,7 @@ function drawCaserneSide(side){
 function tvCaserneHtml(){
   const slots=csSlots(performance.now()), calls=csCalls();
   return '<h2>Caserne Support</h2>'+slots.map((x,b)=>{
-    if(!x||x.dep)return `<div class="tw ag"><span class="wt"><span class="wn">Baie ${b+1}<span class="ws">${x?(x.dep.posted?'feu éteint':'fin'):'libre'}</span></span><span class="ww nt">${x?(x.dep.posted?'Réponse postée dans Teams':'Le camion rentre'):atOpen()?'La garde joue aux cartes':'La garde dort'}</span></span></div>`;
+    if(!x||x.dep)return `<div class="tw ag"><span class="wt"><span class="wn">Baie ${b+1}<span class="ws">${x?(x.dep.posted?'feu éteint':'fin'):'libre'}</span></span><span class="ww nt">${x?(x.dep.posted?'Réponse postée dans Teams':tx('Le camion rentre')):atOpen()?'La garde joue aux cartes':'La garde dort'}</span></span></div>`;
     const cur=csCur(x.st||{}), st=x.s.k==='gate'?'gate':x.s.k==='failed'?'error':'work';
     return `<div class="tw ag" style="--st:${ST_CSS[st]||'var(--idle)'}"><span class="wt"><span class="wn">Baie ${b+1} · ${esc(spWho(x.t.from))}<span class="ws">${esc(x.s.k==='gate'?'t\'attend':x.s.k==='failed'?'en panne':cur?cur.i+' '+cur.n:'')}</span></span>`+
       `<span class="ww">${esc(csTitle(x.t))}</span>${csBar(x.st||{})}</span></div>`;}).join('')+
@@ -602,7 +602,7 @@ function csGalleryScenes(){
   const demoRun=(id,at,postes)=>({run:'demo-'+id,status:'Running',at,disc:null,version:0,postes});
   out.push({fam,ico:'📟',n:'Un appel arrive',d:'Le voyant du tableau clignote, l\'appel rejoint la pile sur le bureau du capitaine',w:'Un nouveau message dans le canal Support',ok,
     play:{len:15e3,speed:1,setup:csDemo((d,at)=>{d.threads.push({id:'demo-call',from:'Halpert, Jim',at,text:'Le formulaire de contact renvoie une erreur 500 depuis ce matin.',subject:'Formulaire de contact en 500',url:null,state:'new',run:null,mine:null,replies:0,last_at:at});})}});
-  out.push({fam,ico:'🚒',n:'Une intervention démarre',d:'Le rideau d\'une baie se lève, le camion sort, les pompiers descendent la barre un par un et courent à leur place, puis le tuyau se déroule jusqu\'au Tri',w:'« 🔎 Investiguer » sur un appel',ok,
+  out.push({fam,ico:tx('🚒'),n:'Une intervention démarre',d:tx('Le rideau d\'une baie se lève, le camion sort, les pompiers descendent la barre un par un et courent à leur place, puis le tuyau se déroule jusqu\'au Tri'),w:'« 🔎 Investiguer » sur un appel',ok,
     play:{len:32e3,speed:1,setup:csDemo((d,at)=>{d.threads.push({id:'demo-start',from:'Martin, Angela',at,text:'Les reçus PDF des commandes sont vides.',subject:'Reçus PDF vides',url:null,state:'run',run:demoRun('start',at,{tri:'run'}),mine:null,replies:0,last_at:at});},csFreeOne)}});
   out.push({fam,ico:'💧',n:'Le tuyau avance',d:'Un pompier a fini (✓), le tuyau se remplit jusqu\'au poste suivant qui se met à arroser',w:'Chaque poste qui finit',ok,
     play:{len:12e3,speed:1,setup:csDemo(d=>{const t=csIn(d,'run');if(!t)return;const st=csStates(t), ks=CS_POSTES.filter(p=>!p.gate).map(p=>p.k), j=Math.max(0,ks.findIndex(k=>st[k]==='run'));
@@ -610,7 +610,7 @@ function csGalleryScenes(){
   out.push({fam,ico:'✋',n:'À toi de valider',d:'La réponse est relue : le capitaine quitte son bureau et va ouvrir la vanne de la baie',w:'La réponse proposée attend ta validation',ok,
     play:{len:20e3,speed:1,setup:csDemo(d=>{const t=csIn(d,'run');if(!t)return;t.state='gate';t.run.status='WaitingApproval';t.run.postes=null;t.run.draft=t.run.draft||'🔎 Cause : …';CS_MEM.boss={target:null,walk:atWalker([{x:CS_DESK.x,y:CS_DESK.y-CS_BACK}])};},
       d=>{for(const t of d.threads)if(t.state==='gate'){t.state='run';t.run=Object.assign(t.run||{},{status:'Running',postes:{tri:'ok',logs:'ok',cause:'ok',reponse:'ok',relecture:'run'}});}})}});
-  out.push({fam,ico:'📣',n:'Le camion part',d:'Réponse postée dans Teams : le tuyau s\'enroule, le camion rentre et le rideau se ferme sur lui ; l\'équipe prend un café et remonte la barre',w:'Tu valides la réponse',ok,
+  out.push({fam,ico:'📣',n:tx('Le camion part'),d:tx('Réponse postée dans Teams : le tuyau s\'enroule, le camion rentre et le rideau se ferme sur lui ; l\'équipe prend un café et remonte la barre'),w:'Tu valides la réponse',ok,
     play:{len:34e3,speed:1,setup:csDemo((d,at)=>{const t=csIn(d,'gate');if(!t)return;t.state='done';t.mine={at,text:(t.run&&t.run.draft)||'…'};},()=>{})}});
   out.push({fam,ico:'🧯',n:'Intervention en panne',d:'Un poste a planté : fumée, le tuyau s\'arrête là, la baie attend une relance',w:'Un poste échoue (API d\'un agent indisponible…)',ok,
     play:{len:15e3,speed:1,setup:csDemo(d=>{const t=csIn(d,'run');if(!t)return;const st=csStates(t), cur=csCur(st);t.state='failed';t.run.status='Failed';t.run.postes={...st,[cur?cur.k:'tri']:'err'};},()=>{})}});
@@ -623,14 +623,14 @@ function csWhoRows(t){
   if(!caserneOn())return [];
   return csSlots(performance.now()).map((x,b)=>{if(!x||x.dep)return null;
     const cur=csCur(x.st||{}), gate=x.s.k==='gate', err=x.s.k==='failed', a=ms((x.t.run&&x.t.run.at)||x.t.at);
-    return {id:x.t.id,b,attn:gate,st:gate?'gate':err?'error':'work',ico:gate?'✋':err?'🧯':cur?cur.i:'🚒',
+    return {id:x.t.id,b,attn:gate,st:gate?'gate':err?'error':'work',ico:gate?'✋':err?'🧯':cur?cur.i:tx('🚒'),
       name:gate?'T\'attend':err?(cur?cur.n+' en panne':'En panne'):cur?cur.n:'Intervention',what:csTitle(x.t),
       sub:[gate?'réponse à valider avant Teams':'',spWho(x.t.from)].filter(Boolean).join(' · '),since:a&&a<=t?sinceTxt(t-a):''};
   }).filter(Boolean);
 }
 function csWhoHtml(t){
   const rows=csWhoRows(t);if(!rows.length)return '';
-  return `<h3 class="who-sub">🚒 -1 caserne <span class="cnt">${rows.length}</span></h3><div class="who-grid">`+rows.map(x=>
+  return `<h3 class="who-sub">${tx('🚒')} -1 caserne <span class="cnt">${rows.length}</span></h3><div class="who-grid">`+rows.map(x=>
     `<button class="wc${x.attn?' attn':''}" data-cs-thread="${esc(x.id)}" title="${esc([x.what,x.sub].filter(Boolean).join('\n'))}" style="--st:${ST_CSS[x.st]||'var(--idle)'};--tk:transparent">`+
     `<span class="wp ic" aria-hidden="true">${x.ico}</span><span class="wt"><span class="wn">${esc(x.name)}<span class="ws">baie ${x.b+1}${x.since?' · '+esc(x.since):''}</span></span>`+
     `<span class="ww nt">${esc(x.what)}</span>${x.sub?`<span class="wsub">${esc(x.sub)}</span>`:''}</span></button>`).join('')+'</div>';
