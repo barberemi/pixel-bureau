@@ -2,6 +2,7 @@
 => guide/ changé » (tools/visual.py --guide-rule), sur un petit dépôt git jetable."""
 import contextlib, io, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -56,6 +57,26 @@ class GuideRuleTest(unittest.TestCase):
         self.branch({"tools/x.py": "y"})
         self.assertEqual(self.rule()[0], 0)
 
+
+
+class ParallelTest(unittest.TestCase):
+    """Les captures sont partagées entre plusieurs Chrome : aucune perdue, l'ordre rendu, un port par Chrome ; le
+    stockage est vidé avant chaque page (sinon le partage changerait l'image)."""
+
+    def test_every_capture_once_in_order(self):
+        seen = []
+
+        def part(page, names, port):
+            seen.append((port, names))
+            return {n: n.upper() for n in names}
+        with mock.patch.object(visual.shots, "build_page", return_value="p"), mock.patch.object(visual, "capture_part", part):
+            out = visual.capture_all(visual.NAMES)
+            self.assertEqual(visual.capture_all(["plan"]), {"plan": "PLAN"})
+        self.assertEqual(list(out), visual.NAMES)
+        self.assertEqual(len({p for p, _ in seen[:visual.CHROMES]}), visual.CHROMES)
+
+    def test_storage_is_cleared_before_the_page(self):
+        self.assertTrue(visual.frozen_clock().startswith("try{localStorage.clear();"))
 
 
 class RefsWorkflowTest(unittest.TestCase):

@@ -16,6 +16,7 @@ que celle des références, la comparaison n'est qu'indicative (avertissement, j
 Pour les refaire sur une PR : poser le label « références visuelles » (workflow .github/workflows/visual-refs.yml).
 """
 import io, json, os, platform, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +29,7 @@ META = os.path.join(REF, "references.json")
 # captures clés : le plan (personnages, bureaux, scènes), les fiches, le fil, les murs, la TV, le mobile, le 1er étage
 NAMES = ["plan", "fiche-agent", "fiche-collegue", "fiche-ticket", "fil", "kanban", "tv", "mobile", "atelier", "atelier-calme", "atelier-menage", "atelier-rejeu", "caserne", "caserne-calme", "retours", "retours-calme", "redaction", "combles", "combles-noel", "digicode", "fait-code", "fait-controles", "balrog"]  # « Ce qu'il fait » : la fiche du Code et celle des contrôles ; le 1er étage (#125) : occupé, au calme, le ménage du soir, en rejeu (F8) ; le -1 : la caserne Support, occupée et le soir
 SEUIL = 24
+CHROMES = 3  # captures en parallèle : autant de Chrome, chacun son port et sa part de NAMES
 FRAMES = 60  # images jouées avant chaque capture (2 s de temps virtuel)
 TOLERANCE = 0.003
 
@@ -37,7 +39,9 @@ def frozen_clock():
     (data/office_snapshot.json) ; performance.now et requestAnimationFrame sur un temps virtuel qui n'avance que par
     __advance(n) (n images de 1/30 s) : la CI, lente ou rapide, dessine exactement la même image."""
     at = json.loads(Path(os.path.join(ROOT, "data", "office_snapshot.json")).read_text())["generated_at"]
-    return ("(()=>{const F=Date.parse(%s),R=Date;class D extends R{constructor(...a){super(...(a.length?a:[F]))}"
+    # stockage vidé avant chaque page : une fenêtre dépliée par une capture changeait la suivante (« retours », 3,7 %)
+    return ("try{localStorage.clear();sessionStorage.clear()}catch(e){}"
+            "(()=>{const F=Date.parse(%s),R=Date;class D extends R{constructor(...a){super(...(a.length?a:[F]))}"
             "static now(){return F}}D.parse=R.parse;D.UTC=R.UTC;window.Date=D;"
             "let vt=1000,q=[];performance.now=()=>vt;window.requestAnimationFrame=cb=>{q.push(cb);return q.length};"
             "window.__advance=n=>{for(let i=0;i<n;i++){vt+=1000/30;const f=q;q=[];f.forEach(cb=>cb(vt));}};})()" % json.dumps(at))
@@ -48,12 +52,21 @@ def plat():
 
 
 def capture_all(names):
+    """{nom: image}, dans l'ordre de names, prises par CHROMES Chrome en parallèle sur la même page assemblée."""
+    page, n = shots.build_page(), max(1, min(CHROMES, len(names)))
+    with ThreadPoolExecutor(n) as ex:
+        parts = list(ex.map(lambda i: capture_part(page, names[i::n], shots.PORT + i), range(n)))
+    out = {k: im for p in parts for k, im in p.items()}
+    return {k: out[k] for k in names}
+
+
+def capture_part(page, names, port):
     """Les captures de tools/shots.py (même mise en scène), sur le temps virtuel : la page charge et décode ses images
     (2,5 s réelles, rien n'anime), puis avance d'exactement FRAMES images avant la capture."""
     import base64, time
     from PIL import Image
-    page, out = shots.build_page(), {}
-    with shots.chrome() as call:
+    out = {}
+    with shots.chrome(port) as call:
         call("Page.enable")
         call("Page.addScriptToEvaluateOnNewDocument", source=frozen_clock())
         call("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])  # animations CSS
