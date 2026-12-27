@@ -50,7 +50,7 @@ let LAYOUT_KEY=JSON.stringify(LAYOUT);
 function applyLayout(L){
   const key=JSON.stringify(L); if(key===LAYOUT_KEY)return false;
   LAYOUT=L; LAYOUT_KEY=key;
-  buildWorld(); sizeCanvas(); buildFurniture(); buildBg(); bakeFurniture(); buildRooms();
+  UNI.autour(()=>{buildWorld(); sizeCanvas(); buildFurniture(); buildBg(); bakeFurniture(); buildRooms();}); // 88-univers.js
   for(const c of chars){c.path=[];c.moving=false;c.spotKey=null;c.idlePlan=null;c.pos=null;c.tile=null;}
   ENV.fly=[];
   refreshAll(); needTeleport=true;
@@ -276,3 +276,4 @@ applyViewParams(window.KronnPageData); // /standalone/pages/<id>?tv=1 : l'écran
 requestAnimationFrame(loop);
 hudInit(); // 85-hud.js : la page en HUD (?hud=0 : la page classique)
 PX.init(); // 88-parallaxe.js : la rue d'en face, le métro, l'ascenseur
+UNI.init(); // 88-univers.js : l'univers choisi, après la rue d'en face qu'il remplace

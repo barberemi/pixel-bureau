@@ -59,8 +59,8 @@ function galleryScenes(){
     add({fam:'Petits moments',ok:true,ico:'🐣',n:'Le canard : éclosion',d:'L\'œuf se fend',w:'Les points du sprint',play:{len:8e3,speed:1,setup:galFx('hatch',{from:'oeuf',to:'caneton'})}});}
   if(dev)add({fam:'Petits moments',ok:true,c:dev,ico:'📡',n:'Le verdict de la revue',d:'La revue du Bureau apparaît sur le poste de l\'auteur, avec son verdict',w:'Une revue du cron postée',
     play:{len:12e3,speed:1,setup:galFx('holo',{c:dev,v:'request_changes',n:9999,ms:12e3})}});
-  if(OEIR&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,pt:nazPortraitUrl(),ico:'📜',n:'Le Nazgûl messager',d:'Il part de la tour de l\'Œil et pose un parchemin sur ton bureau',w:'Le rapport du matin avant le daily, puis chaque nouveauté pour toi',
-    play:{len:NAZ_MS,speed:1,setup:galFx('nazgul',{txt:'📜 Le rapport de l\'Œil : 3 nouveautés depuis hier soir',ms:NAZ_MS})}}); // 69-nazgul.js
+  if(OEIR&&!REDUCED_MOTION)add({fam:'Petits moments',ok:true,pt:nazPortraitUrl(),ico:'📜',n:'Le Nazgûl messager',d:tx('Il part de la tour de l\'Œil et pose un parchemin sur ton bureau'),w:'Le rapport du matin avant le daily, puis chaque nouveauté pour toi',
+    play:{len:NAZ_MS,speed:1,setup:galFx('nazgul',{txt:tx('📜 Le rapport de l\'Œil')+' : 3 nouveautés depuis hier soir',ms:NAZ_MS})}}); // 69-nazgul.js
   if(BAL_CFG&&!REDUCED_MOTION){const who=BAL_CFG.fournisseurs.map(balName).join(', '); // 69-balrog.js : son arrivée, puis son départ
     add({fam:'Petits moments',ok:true,pt:balPortraitUrl(),ico:'🔥',n:'Le Balrog · plus de jetons',d:'Son fouet fait le tour du cadre, le sol se fend, il sort de sa faille',
       w:'Le quota de '+who+' est épuisé',play:{len:BAL_IN+12e3,speed:1,setup:s=>{SCENE_DEMO.flag='balrog';}}});

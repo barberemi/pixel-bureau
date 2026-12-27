@@ -210,6 +210,12 @@ SHOTS = {
     "hud-oeil": (1440, 900, AT(11) + HUD0 + "immB.open('oeil');", None),
     "hud-recherche": (1440, 900, AT(11) + HUD0 + "immB.open('recherche');const i=document.querySelector('#immb-q input');if(i){i.value='pa';i.dispatchEvent(new Event('input'));}", None),
     "hud-theme": (1440, 900, AT(11) + HUD0 + "immB.open('theme');", None),
+    # les univers du plan (88-univers.js) : le RDC, le -1, un étage, les Combles, le choix ; chaque capture recharge la page
+    "univers-ecole": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');", None),
+    "univers-ecole-soir": (1440, 900, AT(21.5) + HUD0 + "UNI.set('ecole');", None),
+    "univers-ecole-cachots": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');setFloor(-1);", None),
+    "univers-ecole-combles": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');setPref('px-etoiles-vu','1');CB_OPEN=true;setFloor(4);if(PX.trans)PX.trans.t0-=1e6;", None),
+    "univers-choix": (1440, 900, AT(11) + HUD0 + "UNI.set('ecole');immB.open('theme');HT.sel=['univers','ecole'];htDraw(document.querySelector('#immb-panel .immb-pbody'));", None),
     # « Qui fait quoi » de l'écran mural, défilé jusqu'aux agents (actifs ou en panne, nommés par leur métier)
     # tableau des départs : le panneau du plan (mises en prod), la fenêtre (DEV, STG, PRD), « Les envs » en mode TV
     "departs-panneau": (1400, 1000, AT(11) + DEP_DEMO + "DEP_PIN=0;" + DEP_ZOOM, "#depzoom", 3),

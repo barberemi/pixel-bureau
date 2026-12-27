@@ -144,7 +144,7 @@ function backLabel(k){
   const s=String(k);
   if(s.startsWith('mail:'))return 'Courrier';
   if(s.startsWith('gate:'))return 'Validation';
-  return {kanban:'Mur Kanban',calendar:'Calendrier',tv:'Mises en prod',emp:'Employé du sprint',planning:'Planning des crons',paie:'Fiche de paie',duck:'Le canard',support:'Support',balrog:'Le Balrog',nazgul:'Le Nazgûl',oeil:"L'Œil",services:'Services extérieurs'}[s]||"Toute l'équipe";
+  return {kanban:'Mur Kanban',calendar:'Calendrier',tv:'Mises en prod',emp:'Employé du sprint',planning:'Planning des crons',paie:'Fiche de paie',duck:'Le canard',support:'Support',balrog:'Le Balrog',nazgul:'Le Nazgûl',oeil:tx("L'Œil"),services:'Services extérieurs'}[s]||"Toute l'équipe";
 }
 function goBack(){
   if(SEL_BACK[SEL_BACK.length-1]==null&&!FLOOR&&typeof hudOn==='function'&&hudOn()){SEL_BACK=[];hudFiche(null);hudOpen('equipe');return;} // HUD : « ‹ Toute l'équipe » ouvre le panneau L'équipe (85-hud.js), la liste du panneau de droite n'y est pas

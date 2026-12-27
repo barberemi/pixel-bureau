@@ -16,4 +16,8 @@ function applySkin(s,remember=false){
     b.style.display=skinChoice()?'':'none';}
 }
 applySkin(UI_SKIN);
+// l'univers posé (88-univers.js) : ses mots [[avant, après]…] et sa lumière (42-light.js) ; null : le Bureau
+let UNI_MOTS=null, UNI_LUM=null;
+// un texte de la page dans les mots de l'univers (camion → dragon) ; jamais sur une donnée : un ticket « camion » le reste
+function tx(s){if(UNI_MOTS)for(const [a,b] of UNI_MOTS)s=s.split(a).join(b);return s;}
 document.getElementById('skinbtn')?.addEventListener('click',()=>{const ids=Object.keys(UI_SKINS);applySkin(ids[(ids.indexOf(UI_SKIN)+1)%ids.length],true);});

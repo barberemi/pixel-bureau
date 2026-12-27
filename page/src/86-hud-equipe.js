@@ -17,13 +17,13 @@ function heqOeil(){const f=oeFace();if(!f)return null;const c=document.createEle
 // « Le bureau » : les objets et lieux du plan, avec leur état [texte, classe sctag] ; cv : leur portrait en toile
 function heqObjects(){
   const o=[], on=oeilOn(), all=on?oeRound(T):[];
-  if(on)o.push({k:'oeil',n:'L\'Œil',r:'Gardien de tes PR',cv:heqOeil,ico:'👁',bg:'lave',tag:all.length?[all.length+' pour toi','wait']:['Calme','']});
+  if(on)o.push({k:'oeil',n:tx('L\'Œil'),r:'Gardien de tes PR',cv:heqOeil,ico:'👁',bg:'lave',tag:all.length?[all.length+' pour toi','wait']:['Calme','']});
   if(BAL_CFG){const b=balStatus(T);o.push({k:'balrog',n:'Le Balrog',r:'Gardien des jetons',cv:()=>balPortrait(64),bg:'lave',tag:b.out?['Plus de jetons','err']:['Dans sa faille','abs']});}
-  if(on){const z=nazStatus();o.push({k:'nazgul',n:'Le Nazgûl',r:'Messager de l\'Œil',cv:()=>nazPortrait(64,true),tag:z.fly?['En vol','work']:[z.txt,'']});}
+  if(on){const z=nazStatus();o.push({k:'nazgul',n:'Le Nazgûl',r:tx('Messager de l\'Œil'),cv:()=>nazPortrait(64,true),tag:z.fly?['En vol','work']:[z.txt,'']});}
   o.push({k:'duck',n:'Le canard',r:'Il écoute',cv:()=>duckFace(64),ico:'🦆',bg:'mare',tag:['Dispo','']});
   if(STATUTS&&STATUTS.services&&STATUTS.services.length){const bad=svBad(T);o.push({k:'services',n:'Services',r:plural(STATUTS.services.length,'service extérieur','services extérieurs'),ico:'📡',tag:bad.length?[bad.length+' en panne','err']:['Au vert','work']});}
   for(const a of mailAccounts()){const n=a.ok?mailCount(a):0;o.push({k:'mail:'+a.id,n:'Courrier',r:a.label||a.id||'',ico:'📬',tag:!a.ok?['En erreur','err']:n?[plural(n,'mail','mails'),'wait']:['Vide','abs']});}
-  if(supportOpenable())o.push({k:'support',n:'Support',r:'La console',ico:'🚒',tag:['Ouverte','']});
+  if(supportOpenable())o.push({k:'support',n:'Support',r:'La console',ico:tx('🚒'),tag:['Ouverte','']});
   if(cronNoteRect()){const p=nextCrons()[0];o.push({k:'planning',n:'Le post-it',r:'Planning des crons',ico:'📌',tag:p?['Prochain '+hm(p.t),'']:['Plus rien','abs']});}
   if(PAYR)o.push({k:'paie',n:'Fiche de paie',r:'Les jetons des agents',ico:'💰',tag:null});
   if(TVR){let m=0;try{const d=dashData(T);m=d.prod?d.prod.done:0;}catch(e){}o.push({k:'tv',n:'Plateau TV',r:'Les mises en prod',ico:'🚀',tag:m?[plural(m,'MEP','MEP'),'meet']:['Calme','']});}

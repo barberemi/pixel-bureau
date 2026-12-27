@@ -21,6 +21,7 @@ function applyViewParams(src){
   if(p.floor==='alt'&&floorsOn().length>1)TV_FLOOR_ALT=true;
   else if(['0','1','2','3','-1'].includes(p.floor)&&floorsOn().includes(+p.floor)&&FLOOR!==+p.floor)setFloor(+p.floor);
   if(p.skin&&UI_SKINS[p.skin])applySkin(p.skin); // écran mural : thème choisi par l'adresse (pas de bouton 🎨 en mode TV), non mémorisé
+  if(p.univers!=null)UNI.set(p.univers); // écran mural : son univers (inconnu ou vide : le Bureau), non mémorisé
 }
 let TVWHO_SIG='';
 // la colonne défile toute seule si elle déborde (personne ne touche la TV) : descente lente, pause en bas, retour en haut ;

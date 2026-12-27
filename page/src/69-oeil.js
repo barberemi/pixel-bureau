@@ -165,8 +165,8 @@ function oeilOverlay(now){
   ctx.textBaseline='alphabetic';
 }
 function oeilTip(){const l=oeRound(T);
-  return !oeLive()?'L\'Œil : loin de son relevé, il ne regarde pas':l.length?'L\'Œil : '+plural(l.length,'chose t\'attend','choses t\'attendent')+' · '+l[0].ico+' '+l[0].txt+' · clic : la liste'
-    :'L\'Œil dort : rien ne t\'attend · clic : ce qu\'il surveille';}
+  return !oeLive()?tx('L\'Œil : loin de son relevé, il ne regarde pas'):l.length?tx('L\'Œil : ')+plural(l.length,'chose t\'attend','choses t\'attendent')+' · '+l[0].ico+' '+l[0].txt+' · clic : la liste'
+    :tx('L\'Œil dort : rien ne t\'attend · clic : ce qu\'il surveille');}
 // ---------- la fiche ----------
 // Par sections : À décider, À corriger, À relire, Ailleurs (services, courrier), Pas prêtes, puis brouillons et PR qui dorment
 // (repliés). Une carte par cible : motif, depuis quand, titre, pastilles, le dernier mot du relecteur (affiché sur la carte
@@ -215,20 +215,20 @@ function oeCard(t,grey){
 function oeRelaunch(box){
   const w=ACTIONS.relaunch&&!TV&&RELAUNCH.find(x=>x.bureau==='office'); if(!w)return;
   const host=document.createElement('div');host.className='relaunch oe-rl';host.setAttribute('data-kronn-action-slot-host','');
-  host.innerHTML='<div class="rl-n">Revoir tes PR maintenant</div><div class="rl-s">Relance tout de suite le relevé de l\'Œil (cron Bureau), sans attendre son passage des 10 minutes.</div>';
+  host.innerHTML=tx('<div class="rl-n">Revoir tes PR maintenant</div><div class="rl-s">Relance tout de suite le relevé de l\'Œil (cron Bureau), sans attendre son passage des 10 minutes.</div>');
   const b=document.createElement('button');b.textContent='↻ Revoir';b.title='Relever tes PR maintenant';
   b.setAttribute('data-kronn-action','bureau-relaunch');b.setAttribute('data-kronn-bindings',JSON.stringify({wf_id:w.wf,params:w.wf}));
-  host.appendChild(b);box.appendChild(host);kronnModal(host,b,'Relancer le relevé de l\'Œil',{ico:'👁',tag:'↻ Revoir'});
+  host.appendChild(b);box.appendChild(host);kronnModal(host,b,tx('Relancer le relevé de l\'Œil'),{ico:'👁',tag:'↻ Revoir'});
 }
 function oeHead(box,label,n,k){box.insertAdjacentHTML('beforeend',`<div class="oe-sec${k?' s-'+k:''}"><span>${esc(label)}</span><span>${n}</span></div>`);} // k : la couleur du bandeau
 function renderOeil(side){
   const all=oeRound(T), aside=oeAside(), box=document.createElement('div');
   const vu=OEIL&&OEIL.generated_at?' · vu à '+hm(ms(OEIL.generated_at)):'';
   // la scène des fiches (51-scene.js) : la tour sur la lave, ce qui t'attend dans la bulle
-  sceneBanner(box,{fig:oeFace(),name:"L'Œil · Gardien de tes PR",say:all.length?plural(all.length,'chose t\'attend','choses t\'attendent'):'Rien ne t\'attend.',
+  sceneBanner(box,{fig:oeFace(),name:tx("L'Œil · Gardien de tes PR"),say:all.length?plural(all.length,'chose t\'attend','choses t\'attendent'):'Rien ne t\'attend.',
     sub:vu.replace(/^ · /,''),tag:all.length?[all.length+' pour toi','wait']:null,bg:'lave'}).classList.add('tour');
   oeRelaunch(box);
-  if(!oeLive())box.insertAdjacentHTML('beforeend','<div class="note">Loin de l\'heure de son relevé, l\'Œil ne regarde pas : ses PR sont celles du relevé.</div>');
+  if(!oeLive())box.insertAdjacentHTML('beforeend',tx('<div class="note">Loin de l\'heure de son relevé, l\'Œil ne regarde pas : ses PR sont celles du relevé.</div>'));
   for(const [k,label] of OE_SECS){const l=all.filter(t=>oeSec(t)===k);if(!l.length)continue;oeHead(box,label,l.length,k);for(const t of l)box.appendChild(oeCard(t));}
   if(oeLive()&&aside.notReady.length){oeHead(box,'⏸ Pas prêtes',aside.notReady.length,'wait');
     for(const p of aside.notReady)box.appendChild(oeCard({k:'n:'+p.id,kind:'notready',ico:'👀',since:ms(p.since),p},true));}
