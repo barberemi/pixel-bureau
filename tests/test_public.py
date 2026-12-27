@@ -60,6 +60,10 @@ class PublicTreeTest(unittest.TestCase):
         self.assertNotIn("à relever", credits)  # chaque planche fournie a ses calques (sprites/heralds.py)
         for name in cr.heralds.RECIPES:
             self.assertIn(f"`sprites/common/{name}/`, recette", credits)
+        for part in (cr.decor(), cr.personnages()):  # un crédit ajouté à la main dans CREDITS.md serait effacé au prochain rendu
+            titre = part[0]
+            section = credits[credits.index(titre + "\n"):].split("\n## ", 1)[0]
+            self.assertEqual(section.strip(), "\n".join(part).strip(), titre)
         if os.path.exists(cr.CSV):  # en local : CREDITS.md doit correspondre aux calques utilisés
             self.assertEqual(cr.main(["--check"]), 0)
 
