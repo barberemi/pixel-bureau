@@ -6,7 +6,7 @@ Les sources de page/src/ gardent leurs commentaires ; seule la page assemblée e
 Le JS est lu par un petit lecteur qui connaît les chaînes, les gabarits (`…${…}…`, imbriqués) et les expressions
 régulières (/…/ après un opérateur ou un mot-clé, division sinon) : un « // » dans « https:// » n'est pas un commentaire.
 """
-import re
+import functools, re
 
 # après ces mots, un « / » ouvre une expression régulière (pas une division)
 _RE_KEYWORDS = {"return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await"}
@@ -24,6 +24,7 @@ def _regex_allowed(out):
     return bool(m) and m.group(0) in _RE_KEYWORDS
 
 
+@functools.lru_cache(maxsize=8)  # une installation assemble plusieurs fois la même page
 def strip_js(src):
     """Le JS sans ses commentaires ni son indentation ; chaînes, gabarits et expressions régulières intacts."""
     out, i, n = [], 0, len(src)
@@ -185,6 +186,7 @@ ALIASES = (("document.createElement(", "_ce", "t=>document.createElement(t)"), (
 _BARE = re.compile(r"(?<![\w$.])")
 
 
+@functools.lru_cache(maxsize=8)
 def alias_js(js):
     """Remplace les appels répétés (3 fois au moins) par leur alias, défini en tête du script."""
     head = []

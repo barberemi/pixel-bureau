@@ -15,7 +15,7 @@ Une étape marquée "_requires": "jira" disparaît au rendu si l'installation n'
 références {{steps.<étape>.…}} dans l'entrée des étapes suivantes deviennent null.
 Les noms des emplacements ne ressemblent pas aux variables Kronn ({{steps.x}}, {{run_id}}), qui restent intactes.
 """
-import base64, copy, io, json, os, re, sys, tokenize, urllib.request
+import base64, copy, functools, io, json, os, re, sys, tokenize, urllib.request
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -333,6 +333,7 @@ SANS_SOCLE = ("workflows/deploy.py", "workflows/fastly_purge.py", "workflows/tra
 MAX_SCRIPT = 110 * 1024  # marge sous les 128 Kio d'un argument (tests/test_templates.py)
 
 
+@functools.lru_cache(maxsize=256)  # même script relu à chaque modèle et à chaque passe : tokenisé une fois par processus
 def without_comment_lines(code):
     """Le script sans ses lignes de commentaire seul (tokenize : jamais une ligne d'une chaîne, les prompts restent
     entiers) : elles ne servent qu'à la lecture du dépôt et pèsent sur les 128 Kio d'un argument."""

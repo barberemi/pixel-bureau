@@ -2,6 +2,7 @@
 
   python3 -W error::ResourceWarning tools/unittests.py            # tous les tests/test_*.py (lancé par tools/test.sh)
   python3 tools/unittests.py tests/test_mep.py tests/test_plan.py  # quelques fichiers
+  python3 tools/unittests.py --part=1/2                            # la moitié des tests (la CI en lance une par machine)
   BUREAU_TEST_JOBS=1 python3 tools/unittests.py                    # un seul processus (déboguer un test qui dépend d'un autre)
 
 Avant, une seule commande `python3 -m unittest` enchaînait tous les fichiers (12 à 13 min en CI, dont 3 pour
@@ -10,7 +11,7 @@ Les tests tournaient déjà tous dans le même processus : un worker en enchaîn
 Les plus gros fichiers partent en premier (taille du fichier), les petits bouchent les trous. La sortie d'un test n'est
 montrée que s'il échoue (buffer), suivie de sa trace ; les 5 tests les plus lents sont rappelés à la fin.
 """
-import glob, importlib, io, multiprocessing, os, sys, time, traceback, unittest
+import glob, importlib, io, multiprocessing, os, re, sys, time, traceback, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -40,6 +41,14 @@ def collect(paths):
     return ids
 
 
+def part(ids, spec):
+    """La part « i/n » des tests : un sur n, pour que chaque gros fichier soit réparti entre toutes les parts."""
+    m = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", spec)
+    if not m or int(m.group(1)) > int(m.group(2)):
+        sys.exit(f"--part={spec} : attendu i/n, avec i de 1 à n")
+    return ids[int(m.group(1)) - 1::int(m.group(2))]
+
+
 def init():
     os.chdir(ROOT)
     if ROOT not in sys.path:
@@ -67,8 +76,11 @@ def run_one(tid):
 
 def main(argv):
     init()
-    paths = argv or sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py")))
+    specs = [a[len("--part="):] for a in argv if a.startswith("--part=")]
+    paths = [a for a in argv if not a.startswith("--part=")] or sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py")))
     ids = collect(paths)
+    for spec in specs:
+        ids = part(ids, spec)
     jobs = max(1, min(int(os.environ.get("BUREAU_TEST_JOBS") or os.cpu_count() or 1), len(ids)))
     t0 = time.monotonic()
     # spawn partout (défaut de macOS) : même comportement en local et en CI ; les options -W passent aux workers

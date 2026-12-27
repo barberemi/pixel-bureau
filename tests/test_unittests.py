@@ -48,6 +48,16 @@ class UnittestsTest(unittest.TestCase):
         self.assertTrue(any(i.startswith("tests.test_unittests.") for i in ids))
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_parts_share_every_test_once(self):
+        ids = [f"t{i}" for i in range(7)]
+        self.assertEqual(sorted(unittests.part(ids, "1/2") + unittests.part(ids, "2/2")), ids)
+        self.assertEqual(unittests.part(ids, "1/1"), ids)
+        for bad in ("0/2", "3/2", "1", "a/b", ""):
+            with self.assertRaises(SystemExit):
+                unittests.part(ids, bad)
+        p = run("--part=2/2", FIXTURE)  # l'option passe jusqu'au lancement
+        self.assertIn("Ran 2 tests", p.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

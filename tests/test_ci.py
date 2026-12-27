@@ -20,11 +20,11 @@ class CiTest(unittest.TestCase):
             self.assertIn("persist-credentials: false", (WF / name).read_text(), name)
         self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", (WF / "visual-refs.yml").read_text())
 
-    def test_the_required_check_waits_for_both_halves(self):
-        """« tests » (contrôle exigé pour merger) n'est vert que si « code » et « page » le sont ; à eux deux, ils lancent
+    def test_the_required_check_waits_for_every_part(self):
+        """« tests » (contrôle exigé pour merger) n'est vert que si « code-1 », « code-2 » et « page » le sont ; à eux trois, ils lancent
         tout tools/test.sh."""
         t = (WF / "tests.yml").read_text()
-        self.assertIn("partie: [code, page]", t)
+        self.assertIn("partie: [code-1, code-2, page]", t)
         job = t[t.index("\n  tests:\n"):]
         self.assertIn("needs: partie\n    if: always()", job)
         self.assertIn('test "$RESULTAT" = success', job)
@@ -37,8 +37,11 @@ class CiTest(unittest.TestCase):
             env = {**os.environ, "PATH": d + os.pathsep + os.environ["PATH"]}
             lance = lambda *a: subprocess.run(["sh", "tools/test.sh", "--chrome", *a], cwd=d, env=env, capture_output=True, text=True, check=True).stdout.splitlines()  # noqa: E731
             code, page, tout = lance("--partie=code"), lance("--partie=page"), lance()
+            un, deux = lance("--partie=code-1"), lance("--partie=code-2")
         self.assertEqual(code + page, tout)
         self.assertEqual((len(code), len(page)), (2, 4), tout)
+        self.assertEqual(un, [code[0], code[1] + " --part=1/2"])
+        self.assertEqual(deux, [code[1] + " --part=2/2"])
 
     def test_captures_body_and_fork(self):
         t = (WF / "captures.yml").read_text()
