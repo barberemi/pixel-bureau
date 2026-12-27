@@ -50,6 +50,32 @@ class TemplatesTest(unittest.TestCase):
             for m in sorted(mods):
                 self.assertNotRegex(out, rf"(?m)^from {m} import", f"{rel} : {m} n'est pas recopié dans le script publié")
 
+    def test_every_rendered_script_defines_the_names_it_uses(self):
+        """Un nom jamais défini dans le script publié ne se voit qu'à l'exécution : « from _lib import x as y » perdait son
+        alias à la recopie, et le récap d'Angela s'arrêtait sur « name '_lit' is not defined » (2026-12-24)."""
+        import builtins, glob, symtable
+        cfg = json.loads(Path(os.path.join(ROOT, "tests", "fixtures", "bureau.config.json")).read_text())
+
+        def tables(t):
+            yield t
+            for c in t.get_children():
+                yield from tables(c)
+        for f in sorted(glob.glob(os.path.join(ROOT, "workflows", "*.py"))):
+            if os.path.basename(f).startswith("_"):
+                continue
+            rel = os.path.relpath(f, ROOT)
+            top = symtable.symtable(templates.script_code(rel, cfg), rel, "exec")
+            known = set(dir(builtins)) | {"__file__"}
+            used = set()
+            for t in tables(top):
+                for s in t.get_symbols():
+                    if t is top or s.is_global():
+                        if s.is_assigned() or s.is_imported() or s.is_namespace():
+                            known.add(s.get_name())
+                        if s.is_referenced():
+                            used.add(s.get_name())
+            self.assertEqual(used - known, set(), rel)
+
     def test_every_rendered_script_fits_in_one_linux_argument(self):
         """Kronn passe chaque script en un seul argument « python3 -c » : sous Linux, 128 Kio au plus par argument
         (MAX_ARG_STRLEN), au-delà « Argument list too long » (CI de la PR #210 : chaine.py rendu à 137 Ko). Chaque script

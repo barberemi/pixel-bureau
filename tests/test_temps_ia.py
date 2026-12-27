@@ -2,7 +2,7 @@
 avec des jetons, deux gates, pas créé sans réglage ou sans Jira), et workflows/temps_ia.py : garde-fous du départ (pas de
 ticket, pas la semaine de fin de sprint, tableau déjà rempli), relevé des sessions de Claude Code (projets d'outillage,
 sans ticket, temps actif, déjà vues), proposition, tri de la page (code TPIA1), aperçu et corps du PUT Jira."""
-import base64, contextlib, copy, datetime, importlib, io, json, os, sys, tempfile, unittest
+import base64, contextlib, copy, datetime, importlib, io, json, os, sys, tempfile, types, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -174,6 +174,15 @@ class TempsIaTest(unittest.TestCase):
         l = {"date": "1/12", "workflow": "W", "action": "Création", "detail": "D", "minutes": 30, "pr": ""}
         self.assertTrue(self.t.tableau("Texte", [l]).endswith("||Date||Workflow||Action||Détail||\n| 1/12 | W | Création | D · ~30 min |"))
         self.assertEqual([self.t.points_de(m) for m in (30, 60, 150, 300, 419, 629, 630)], [1, 2, 3, 8, 8, 13, 21])
+
+
+class TempsIaPublieTest(TempsIaTest):
+    """Les mêmes passages avec le script publié dans Kronn (modules recopiés, config injectée), pas celui du dépôt."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.t = types.ModuleType("temps_ia_publie")
+        exec(compile(templates.script_code("workflows/temps_ia.py", cls.cfg), "temps_ia_publie", "exec"), cls.t.__dict__)
 
 
 if __name__ == "__main__":
