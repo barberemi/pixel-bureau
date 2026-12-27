@@ -61,6 +61,28 @@ def asset(path):
     return "/".join(p for p in parts if p not in ANIMS)
 
 
+def decor():
+    """La section du décor, sans le CSV du générateur LPC : contrôlée aussi en CI (tests/test_public.py)."""
+    return ["## Décor LPC Revised", "",
+            "Les sols, les murs et les meubles du plan sont des tuiles du [LPC Revised](https://github.com/ElizaWy/LPC), "
+            "sous licence OGA-BY 3.0 (fondée sur CC-BY 3.0) : utilisables et redistribuables en créditant les artistes. "
+            "Feuilles embarquées dans la page : `sprites/decor/` (" + ", ".join(f"`{f}`" for f in DECOR) + ") ; licence et "
+            "remerciements du pack : `sprites/decor/LICENCE-LPC-Revised.txt`. Le plateau du Bureau de poche en reprend deux morceaux : "
+            "`poche/decor/sol.png` (parquet, de `wood.png`) et `poche/decor/bureau.png` (bureau de `desk.png` et couvercle de "
+            "portable de `laptop.png`).", "",
+            "Artistes : " + ", ".join(DECOR_ARTISTS) + "."]
+
+
+def personnages():
+    """La dernière section, sans le CSV elle non plus."""
+    return ["## Personnages", "",
+            "La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*), à Gandalf"
+            ", au Nazgûl et au Balrog (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a "
+            "aucun lien avec eux, ni leur approbation, et n'en fait aucun usage commercial.", "",
+            "Les chiffres des textes du Bureau de poche (`poche/index.html`) sont ceux de la police **Silkscreen** (Jason Kottke, "
+            "SIL Open Font License 1.1), réduite aux dix chiffres et embarquée dans la page.", ""]
+
+
 def render(used, rows):
     groups = {}
     for p in used:
@@ -90,12 +112,7 @@ def render(used, rows):
         g = groups[a]
         src = " ".join(f"[{i + 1}]({u})" for i, u in enumerate(sorted(g["urls"])))
         lines.append(f"| `{a}` | {', '.join(byname(g['authors'])) or 'non renseigné dans le CSV du générateur'} | {', '.join(sorted(g['licenses']))} | {src} |")
-    lines += ["", "## Décor LPC Revised", "",
-              "Les sols, les murs et les meubles du plan sont des tuiles du [LPC Revised](https://github.com/ElizaWy/LPC), "
-              "sous licence OGA-BY 3.0 (fondée sur CC-BY 3.0) : utilisables et redistribuables en créditant les artistes. "
-              "Feuilles embarquées dans la page : `sprites/decor/` (" + ", ".join(f"`{f}`" for f in DECOR) + ") ; licence et "
-              "remerciements du pack : `sprites/decor/LICENCE-LPC-Revised.txt`.", "",
-              "Artistes : " + ", ".join(DECOR_ARTISTS) + "."]
+    lines += ["", *decor()]
     lines += ["", "## Planches fournies", ""]
     for d, (name, files) in HERALDS.items():
         if files:
@@ -115,10 +132,7 @@ def render(used, rows):
         lines.append(f"- {name} (`sprites/common/{n}/`) : planche générée par IA pour le Bureau, découpée en poses sans "
                      "fouet par `sprites/decoupe.py fouet`.")
     lines.append("- Le sorcier du pack d'exemple (`tests/fixtures/pack-exemple/sprites/sorcier/`) : copie du mage, mêmes crédits.")
-    lines += ["", "## Personnages", "",
-              "La démo et les agents sont un clin d'œil de fan à *The Office*, les hérauts à Yoda, Palpatine et l'amiral Ackbar (*Star Wars*), à Gandalf"
-              ", au Nazgûl et au Balrog (*Le Seigneur des anneaux*). Ces noms et ces personnages appartiennent à leurs ayants droit ; Le Bureau n'a "
-              "aucun lien avec eux, ni leur approbation, et n'en fait aucun usage commercial.", ""]
+    lines += ["", *personnages()]
     return "\n".join(lines)
 
 
