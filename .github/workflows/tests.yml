@@ -1,6 +1,6 @@
 # Tests du Bureau sur chaque PR et chaque push sur main (KT-37) : les mêmes que `sh tools/test.sh --chrome` en local,
-# en deux jobs parallèles : « code » (tests Node et Python) et « page » (smokes, démo et régression visuelle dans Chrome).
-# Le job « tests » réunit les deux : c'est le contrôle exigé pour merger, son nom ne change pas.
+# en trois jobs parallèles : « code-1 » (tests Node et une moitié des tests Python), « code-2 » (l'autre moitié) et « page » (smokes, démo et régression visuelle dans Chrome).
+# Le job « tests » réunit les trois : c'est le contrôle exigé pour merger, son nom ne change pas.
 # Versions minimales annoncées par le README : Node 20, Python 3.9.
 name: Tests
 
@@ -24,11 +24,11 @@ jobs:
   partie:
     name: ${{ matrix.partie }}
     strategy:
-      fail-fast: false  # un échec d'un côté ne cache pas l'autre
+      fail-fast: false  # un échec d'un côté ne cache pas les autres
       matrix:
-        partie: [code, page]
+        partie: [code-1, code-2, page]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20  # « code » prend 8 à 11 min selon la machine ; d'un seul bloc, le tout dépassait parfois 15 min
+    timeout-minutes: 20  # large : la durée varie de moitié selon la machine de GitHub
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,11 +83,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Les deux parties sont vertes
+      - name: Toutes les parties sont vertes
         env:
           RESULTAT: ${{ needs.partie.result }}
         run: |
-          echo "code et page : $RESULTAT"
+          echo "code-1, code-2 et page : $RESULTAT"
           test "$RESULTAT" = success
 
       # tests relancés par visual-refs.yml (workflow_dispatch) : GitHub ne compte pas ce run dans le récapitulatif des
