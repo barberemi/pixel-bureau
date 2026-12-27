@@ -532,13 +532,29 @@ class TicketChainTest(unittest.TestCase):
         self.assertIn("liens « Blocks » posés", ap)
         lot = lambda i, key: (Path(self.tmp, ".kronn").mkdir(exist_ok=True), Path(self.tmp, ".kronn", "current_task.json").write_text(json.dumps({"run": "l1", "i": i})),  # noqa: E731
                               self.t("lot", "resultat", key), json.loads(self.t("lot", "liens", key).stdout))[-1]
-        self.assertEqual(lot(0, "DM-1"), {"body": {"fields": {}}, "n": 0, "texte": "aucun lien"}, "le premier créé n'a rien à lier")
+        self.assertEqual(lot(0, "DM-1"), {"items": [], "n": 0, "texte": "aucun lien"}, "le premier créé n'a rien à lier : aucun appel")
         b = lot(1, "DM-2")
-        self.assertEqual(b["body"]["update"]["issuelinks"], [{"add": {"type": {"name": "Blocks"}, "inwardIssue": {"key": "DM-1"}}}])
+        self.assertEqual(b["items"], [{"body": {"update": {"issuelinks": [{"add": {"type": {"name": "Blocks"}, "inwardIssue": {"key": "DM-1"}}}]}}}])
         self.assertEqual(b["texte"], "bloqué par DM-1", "T3 pas encore créé : son lien viendra avec lui")
         b = lot(2, "DM-3")
-        self.assertEqual(b["body"]["update"]["issuelinks"], [{"add": {"type": {"name": "Blocks"}, "outwardIssue": {"key": "DM-2"}}}])
+        self.assertEqual(b["items"], [{"body": {"update": {"issuelinks": [{"add": {"type": {"name": "Blocks"}, "outwardIssue": {"key": "DM-2"}}}]}}}])
         self.assertEqual(b["texte"], "bloque DM-2")
+
+    def test_several_links_go_one_request_each(self):
+        """Jira refuse plus d'une opération issuelinks par PUT (« Trop d'opérations (3) ») : un ticket bloqué par
+        trois autres a trois corps, d'une opération chacun."""
+        self.t("dossier", "l3", "Trois puis la bascule", "Story", "8", "dm/api", "", "backlog", "")
+        four = {"tickets": [{"summary": s, "description": "h2. x", "composant": "dm/api", "points": 2, "bloque_par": b}
+                            for s, b in (("A", []), ("B", [1]), ("C", [1]), ("Bascule", [1, 2, 3]))]}
+        self.t("rapport", "redaction", "l3", stdin=json.dumps(four))
+        lot = lambda i, key: (Path(self.tmp, ".kronn").mkdir(exist_ok=True), Path(self.tmp, ".kronn", "current_task.json").write_text(json.dumps({"run": "l3", "i": i})),  # noqa: E731
+                              self.t("lot", "resultat", key), json.loads(self.t("lot", "liens", key).stdout))[-1]
+        for i, k in enumerate(("DM-1", "DM-2", "DM-3")):
+            lot(i, k)
+        b = lot(3, "DM-4")
+        self.assertEqual(b["n"], 3)
+        self.assertEqual([len(x["body"]["update"]["issuelinks"]) for x in b["items"]], [1, 1, 1])
+        self.assertEqual([x["body"]["update"]["issuelinks"][0]["add"]["inwardIssue"]["key"] for x in b["items"]], ["DM-1", "DM-2", "DM-3"])
 
     def test_history_never_fails_the_step(self):
         Path(self.tmp, ".local/share/pixel-bureau/historique").mkdir(parents=True)

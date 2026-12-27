@@ -37,7 +37,7 @@ refuse une gate dans un sous-workflow) : sa création. Le dossier du run
                                              rédaction) ; sinon .kronn/tickets.json, un élément par ticket (foreach)
   python3 -c <ce script> apercus <run>         les tickets tels qu'ils seront créés, pour ta validation (gate du parent)
   python3 -c <ce script> lot <champs|resultat|liens> [<sprints JSON> | <clé créée>]   un ticket (.kronn/current_task.json) ;
-                                             liens : le corps qui le lie (« Blocks ») aux tickets déjà créés du run
+                                             liens : un corps par lien (« Blocks ») avec les tickets déjà créés du run
   python3 -c <ce script> bilan <run>          {key, url, title, meta} des tickets créés, pour la page (run.res) ; relance
                                              le cron redaction_bilan (page « Rédaction · bilan » à jour tout de suite)
 
@@ -994,18 +994,18 @@ def link_type():
 
 
 def liens(run, i, key):
-    """Le corps du PUT /rest/api/2/issue/<key> qui lie le ticket créé à ceux déjà créés du même run : il est bloqué par
-    ceux de son bloque_par, et bloque ceux qui l'attendent. Vu du ticket mis à jour (comme Jira les montre sur sa fiche) :
-    inwardIssue = « is blocked by » ce ticket-là, outwardIssue = « blocks » ce ticket-là. Les tickets sont créés l'un
-    après l'autre : chaque lien est posé quand le second des deux existe. Rien à lier : {"fields": {}}, sans effet
-    (un corps {} vaut un 400 « one of 'fields' or 'update' required »)."""
+    """Les corps des PUT /rest/api/2/issue/<key> qui lient le ticket créé à ceux déjà créés du même run, un par lien
+    (items, lus par l'étape BatchApiCall liens : Jira refuse plus d'une opération issuelinks par requête) : il est bloqué
+    par ceux de son bloque_par, et bloque ceux qui l'attendent. Vu du ticket mis à jour (comme Jira les montre sur sa
+    fiche) : inwardIssue = « is blocked by » ce ticket-là, outwardIssue = « blocks » ce ticket-là. Les tickets sont créés
+    l'un après l'autre : chaque lien est posé quand le second des deux existe. Rien à lier : items vide, aucun appel."""
     t = (dget(run, "tickets.json") or {}).get("tickets") or []
     made = {int(m["i"]): m["key"] for m in dget(run, "crees.json", []) if m.get("key") and m.get("i") is not None and int(m["i"]) != i}
     me = t[i] if 0 <= i < len(t) else {}
     ty = {"name": link_type()}
     adds = [{"add": {"type": ty, "inwardIssue": {"key": made[k - 1]}}} for k in me.get("bloque_par") or [] if k - 1 in made]
     adds += [{"add": {"type": ty, "outwardIssue": {"key": made[j]}}} for j, x in enumerate(t) if j in made and i + 1 in (x.get("bloque_par") or [])]
-    return {"body": {"update": {"issuelinks": adds}} if adds else {"fields": {}}, "n": len(adds),
+    return {"items": [{"body": {"update": {"issuelinks": [a]}}} for a in adds], "n": len(adds),
             "texte": ", ".join([f"bloqué par {made[k - 1]}" for k in me.get("bloque_par") or [] if k - 1 in made] +
                                [f"bloque {made[j]}" for j, x in enumerate(t) if j in made and i + 1 in (x.get("bloque_par") or [])]) or "aucun lien"}
 
