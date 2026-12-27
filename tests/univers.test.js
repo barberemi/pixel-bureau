@@ -24,7 +24,7 @@ test('aucun univers au départ : le Bureau garde son décor et ses mots', () => 
 });
 
 test('chaque univers a tout ce que le moteur dessine', () => {
-  assert.ok(IDS.includes('ecole'));
+  assert.deepEqual([...IDS].sort(), ['ecole', 'orbite']);
   for (const id of IDS) {
     for (const k of ['sol', 'tapis', 'cap', 'face', 'verre', 'seuil', 'lampe', 'baie', 'cadre', 'trone', 'meubles', 'dessus', 'tenue', 'vehicule', 'rideau', 'paysage'])
       assert.equal(run(`typeof UNI.liste['${id}'].${k}`), 'function', id + '.' + k);
@@ -79,6 +79,10 @@ test('les mots : ceux de la page, jamais une donnée', () => {
   assert.equal(run(`tx("Messager de l'Œil")`), 'Messager du Grand-duc');
   assert.equal(run('CS_HELP.moments').includes('camion'), false);
   assert.equal(run('METIERS_ICO = FLOOR_NAME(-1)'), '🐉 -1 caserne');
+  run(`UNI.set('orbite')`); // accordés au féminin : la navette, la Sentinelle
+  assert.equal(run('tx("Le camion part, le rideau se ferme sur lui")'), 'La navette part, le rideau se ferme sur elle');
+  assert.equal(run(`tx("L'Œil · Gardien de tes PR")`), 'La Sentinelle · Gardienne de tes PR');
+  assert.equal(run('CS_HELP.ou + CS_HELP.moments').includes('camion'), false);
   run(`UNI.set('')`);
   assert.equal(run('CS_HELP.moments').includes('camion'), true);
   // tx n'entoure jamais une donnée du relevé : que des textes écrits dans la page

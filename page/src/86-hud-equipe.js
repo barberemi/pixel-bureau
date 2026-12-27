@@ -17,7 +17,7 @@ function heqOeil(){const f=oeFace();if(!f)return null;const c=document.createEle
 // « Le bureau » : les objets et lieux du plan, avec leur état [texte, classe sctag] ; cv : leur portrait en toile
 function heqObjects(){
   const o=[], on=oeilOn(), all=on?oeRound(T):[];
-  if(on)o.push({k:'oeil',n:tx('L\'Œil'),r:'Gardien de tes PR',cv:heqOeil,ico:'👁',bg:'lave',tag:all.length?[all.length+' pour toi','wait']:['Calme','']});
+  if(on)o.push({k:'oeil',n:tx('L\'Œil'),r:tx('Gardien de tes PR'),cv:heqOeil,ico:'👁',bg:'lave',tag:all.length?[all.length+' pour toi','wait']:['Calme','']});
   if(BAL_CFG){const b=balStatus(T);o.push({k:'balrog',n:'Le Balrog',r:'Gardien des jetons',cv:()=>balPortrait(64),bg:'lave',tag:b.out?['Plus de jetons','err']:['Dans sa faille','abs']});}
   if(on){const z=nazStatus();o.push({k:'nazgul',n:'Le Nazgûl',r:tx('Messager de l\'Œil'),cv:()=>nazPortrait(64,true),tag:z.fly?['En vol','work']:[z.txt,'']});}
   o.push({k:'duck',n:'Le canard',r:'Il écoute',cv:()=>duckFace(64),ico:'🦆',bg:'mare',tag:['Dispo','']});
