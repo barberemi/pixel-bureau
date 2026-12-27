@@ -321,6 +321,7 @@ _RV_VERSION = {}
 
 
 LIB_IMPORT = re.compile(r"^from (_lib|_cfg|_plan|_checks|_chaine|_releves|_lecteurs|_vars|_defs|_memoire|_noms|_gate|_ia|_repro|_poche|_discussion) import [\w, *]+(?:  #.*)?$", re.M)
+LIB_ALIAS = re.compile(r"(\w+) as (\w+)")
 # la chaîne d'implémentation : trois scripts et leur commun (_chaine.py, recopié dans chacun). Kronn passe un script en un
 # seul argument « python3 -c » : sous Linux, 128 Kio au plus (MAX_ARG_STRLEN) ; ils ne reçoivent que leur part de la config
 CHAINE_SCRIPTS = ("workflows/chaine.py", "workflows/chaine_controles.py", "workflows/chaine_pr.py", "workflows/chaine_repro.py")
@@ -352,12 +353,14 @@ def script_code(path, cfg):
     seen = set()
 
     def lib(m):  # une seule copie par module, même importé par un autre (_chaine importe _lib et _checks)
+        # « import x as y » : la ligne disparaît avec le module recopié, l'alias devient une affectation (NameError sinon)
+        alias = "".join(f"\n{y} = {x}" for x, y in LIB_ALIAS.findall(m.group(0).split("#")[0]))
         if m.group(1) in seen:
-            return ""
+            return alias.lstrip("\n")
         seen.add(m.group(1))
         body = Path(os.path.join(ROOT, "workflows", m.group(1) + ".py")).read_text()
         assert "@@" not in body and "{{" not in body, m.group(1) + ".py : ni @@ ni {{ (Kronn rendrait ses propres variables)"
-        return LIB_IMPORT.sub(lib, body)
+        return LIB_IMPORT.sub(lib, body) + alias
     code = LIB_IMPORT.sub(lib, code)
     code = without_comment_lines(code)
     # clés de premier niveau triées : même script, que les réglages d'équipe soient dans la config ou dans le pack (#32)
